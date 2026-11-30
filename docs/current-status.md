@@ -1,6 +1,13 @@
 # Bindu — Current project status
 
-## Latest update — 22 November 2026
+## Latest update — 23 November 2026
+
+- **Bench wiring:** finished, including the DRV2605L, motor, buzzer and buttons ([diagram](bench-wiring.svg)).
+- **Console:** the demo build now logs over USB (USB-Serial-JTAG primary console); earlier captures were empty because logs went to UART0.
+- **demo3.log:** boots cleanly to `Bindu ready`, but the MPU-6050 (0x68) and DRV2605L (0x5A) are not found on I²C. The MPU is powered (LED on), so the suspect is the D4/D5 → SDA/SCL wiring. There was no beep; the buzzer middle lead is probably VCC and is left open. Details are in Phase 2.
+- **Next:** fix SDA/SCL, connect the buzzer VCC to 3V3, refit the button, then capture demo4.
+
+## Previous update — 22 November 2026
 
 Level 1 prototype deadline: 25 November 2026, 11:59 PM IST.
 
