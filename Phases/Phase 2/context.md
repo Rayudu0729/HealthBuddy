@@ -1,6 +1,6 @@
 # Phase 2 — Local safety and obstacle assistance
 
-Planned: 13 November 2026 (Asia/Calcutta). Status: in progress — Fall + SOS firmware boots on the board (23 November), but the MPU-6050 and DRV2605L are not detected on I²C (bench wiring fault). Not yet demonstrated end to end.
+Planned: 13 November 2026 (Asia/Calcutta). Status: in progress — Fall + SOS firmware boots on the board. A pin-check firmware (2 December) confirmed the buzzer and both buttons work, but I²C (MPU-6050, VL53L1X, DRV2605L) is still not reached because of a bench wiring fault on D4/D5. Not yet demonstrated end to end.
 
 Build the local watch behaviours for blind/low-vision users and older adults after Phase 1 sensor validation. Obstacle work waits on the Phase 1 ToF accuracy issue.
 
@@ -60,7 +60,7 @@ Next bench check: with USB unplugged, check for a 3V3-to-GND short and verify th
 
 ### 23 November 2026 first hardware runs
 
-- **Console fix.** demo.log and demo2.log held only a 24-byte bootloader fragment. The demo build used UART0 as the primary console and USB-Serial-JTAG as a secondary console, so app logs went to unwired TX/RX pins. The console is now USB-Serial-JTAG primary (`sdkconfig` and `sdkconfig.defaults`, matching tof-check). Rebuilt with no warnings; the binary is 0x41da0. The `sdkconfig.defaults` change is not yet committed.
+- **Console fix.** demo.log and demo2.log held only a 24-byte bootloader fragment. The demo build used UART0 as the primary console and USB-Serial-JTAG as a secondary console, so app logs went to unwired TX/RX pins. The console is now USB-Serial-JTAG primary (`sdkconfig` and `sdkconfig.defaults`, matching tof-check). Rebuilt with no warnings; the binary is 0x41da0. Committed in e441eff.
 - **demo3.log** ([sample](../../data/samples/fallsos-2026-11-23-demo3-usb-console.txt)) shows a clean boot to `Bindu ready` with no crash or reboot loop:
   - I²C is up on GPIO5/6 at 100 kHz.
   - `DRV2605L not found at 0x5A` → haptics off.
@@ -69,6 +69,28 @@ Next bench check: with USB unplugged, check for a 3V3-to-GND short and verify th
 - **Diagnosis.** The MPU red LED is on, so it has power. Both devices NACK and the bus is not stuck low, so the likely cause is XIAO D4/D5 not reaching the module SDA/SCL rows: a wrong XIAO pin, SDA and SCL swapped, or a jumper not seated. This is a regression: the MPU answered (WHO_AM_I 0x74) before the rewiring. For the silent buzzer, the suspect is the yellow middle lead (probably VCC) left open; connect it to 3V3.
 
 Next: trace D4→SDA and D5→SCL (swap at the XIAO if unsure), re-seat the jumpers, refit the button, connect the buzzer middle lead to 3V3, then flash and capture `demo4` (RESET, SOS hold, fall with CANCEL, fall left to send). Expect no `not found` lines.
+
+### 1–2 December 2026 wiring diagnosis with a pin-check firmware
+
+- **demo4 / demo5 (demo firmware):** still `MPU-6050 not found` and `DRV2605L not found`, with no `SOS pressed` or `CANCEL pressed` lines. One line in demo5 from before a reset showed an `i2c.master: probe device timeout`, so the lines were briefly held low while being rewired.
+- **Wiring diagram:** [bench-wiring-full.svg](../../docs/bench-wiring-full.svg) (commit 0795ebe). It has a pin-to-pin schematic (XIAO top view) and a breadboard layout with a pre-power checklist. It replaces the earlier [bench-wiring.svg](../../docs/bench-wiring.svg) as the reference.
+- **Pin-check firmware:** `firmware/diagnostics/pin-check` (ESP-IDF, USB console, 0x350b0). At boot it beeps D0 three times. It logs every change on D1 or D2. Every 1 s it reports, for SDA (D4) and SCL (D5), whether an external pull-up is present, meaning a powered module is attached, or the line is shorted to GND. It then scans 0x08–0x77. Flash and capture from `D:\Bindu\pincheck-flash` on the personal PC.
+- **XIAO orientation on this board.** USB points right along the board and the Seeed shield faces up. The D edge is next to the top + and − rails: D0 is nearest USB, then D1–D6. The power edge reads 5V, GND, 3V3, D10–D7 from the USB end. The user reports D4 in column 58 and D5 in column 57 on that half; the earlier ToF-era table had 57 and 56, so the XIAO has probably moved one column. MPU SDA is column 24 and SCL is column 25.
+
+| Capture | Change before it | D0 buzzer | D1 / D2 | SDA (D4) | SCL (D5) | I²C scan |
+|---|---|---|---|---|---|---|
+| pincheck–pincheck3 | none, then a direct-jumper test | 3 beeps | no LOW | no module | no module | nothing |
+| pincheck4 | rewired per the SVG | 3 beeps | **LOW on press** ✅ | no module | no module | nothing |
+| pincheck5 | new D4→MPU SDA and D5→MPU SCL jumpers | 3 beeps | — | **pull-up seen** ✅ | no module | nothing |
+| pincheck6 | SCL jumper moved | 3 beeps | — | no module | no module | nothing |
+| pincheck7 | both jumpers moved one pin towards USB | 3 beeps | — | no module | no module | nothing |
+
+- **Status.** The buzzer (D0) and both buttons (D1/D2) are confirmed working. I²C is not working: the D4/D5 jumpers or the MPU's power jumpers moved after pincheck5. The MPU has not been detected on the bench since the 22 November rewiring.
+- **Next:**
+  1. Confirm the MPU red LED is on, since the pull-up test needs the MPU powered.
+  2. Run a timed sweep with the MPU end fixed in column 24 and the XIAO end moved 57 → 58 → 59 → 56, about 15 s each. The log timestamps show the correct column. Repeat for SCL using column 25.
+  3. Chain the VL53L1X and DRV2605L SDA/SCL onto the same strips and expect `I2C found: 0x29 0x5A 0x68`.
+  4. Reflash the Fall + SOS demo from `D:\Bindu\fallsos-flash` and capture the SOS, fall and CANCEL tests.
 
 ## Completion evidence
 

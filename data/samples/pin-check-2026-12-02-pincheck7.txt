@@ -1,0 +1,140 @@
+﻿I (1639) pincheck: HealthBuddy pin check: D0 buzzer, D1 SOS, D2 ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40377d82
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x142c
+load:0x403c8700,len:0xc94
+load:0x403cb700,len:0x2ee8
+entry 0x403c8914
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (24) boot: compile time Dec  2 2026 00:17:36
+I (25) boot: chip revision: v0.2
+I (25) boot.esp32s3: Boot SPI Speed : 80MHz
+I (25) boot.esp32s3: SPI Mode       : DIO
+I (25) boot.esp32s3: SPI Flash Size : 16MB
+I (26) boot: Partition Table:
+I (26) boot: ## Label            Usage          Type ST Offset   Length
+I (26) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (26) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (27) boot:  2 factory          factory app      00 00 00010000 00100000
+I (27) esp_image: segment 0: paddr=00010020 vaddr=3c020020 size=0ae34h ( 44596) map
+I (36) esp_image: segment 1: paddr=0001ae5c vaddr=3fc92700 size=02dd0h ( 11728) load
+I (39) esp_image: segment 2: paddr=0001dc34 vaddr=40374000 size=023e4h (  9188) load
+I (41) esp_image: segment 3: paddr=00020020 vaddr=42000020 size=18dc0h (101824) map
+I (60) esp_image: segment 4: paddr=00038de8 vaddr=403763e4 size=0c274h ( 49780) load
+I (71) esp_image: segment 5: paddr=00045064 vaddr=50000000 size=00020h (    32) load
+I (77) boot: Loaded app from partition at offset 0x10000
+I (78) cpu_start: Multicore app
+I (87) cpu_start: Pro cpu start user code
+I (87) cpu_start: cpu freq: 160000000 Hz
+I (88) app_init: Application information:
+I (88) app_init: Project name:     bindu_pin_check
+I (88) app_init: App version:      0795ebe
+I (88) app_init: Compile time:     Dec  2 2026 00:16:38
+I (88) app_init: ELF file SHA256:  c61e50f07...
+I (88) app_init: ESP-IDF:          v5.5.6
+I (88) efuse_init: Min chip rev:     v0.0
+I (89) efuse_init: Max chip rev:     v0.99
+I (89) efuse_init: Chip rev:         v0.2
+I (89) heap_init: Initializing. RAM available for dynamic allocation:
+I (89) heap_init: At 3FC95DE8 len 00053928 (334 KiB): RAM
+I (89) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (90) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (90) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (91) spi_flash: detected chip: generic
+I (91) spi_flash: flash io: dio
+I (92) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (92) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (93) main_task: Started on CPU0
+I (93) main_task: Calling app_main()
+I (1593) pincheck: HealthBuddy pin check: D0 buzzer, D1 SOS, D2 CANCEL, D4 SDA, D5 SCL
+I (1593) pincheck: D0: beeping the buzzer 3 times now
+I (2493) pincheck: D1 (SOS)    = HIGH (released)
+I (2493) pincheck: D2 (CANCEL) = HIGH (released)
+I (2493) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (2493) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (2503) pincheck: I2C found: nothing
+I (3503) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (3503) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (3513) pincheck: I2C found: nothing
+I (4513) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (4513) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (4523) pincheck: I2C found: nothing
+I (5523) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (5523) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (5533) pincheck: I2C found: nothing
+I (6533) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (6533) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (6543) pincheck: I2C found: nothing
+I (7543) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (7543) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (7553) pincheck: I2C found: nothing
+I (8553) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (8553) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (8563) pincheck: I2C found: nothing
+I (9563) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (9563) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (9573) pincheck: I2C found: nothing
+I (10573) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (10573) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (10583) pincheck: I2C found: nothing
+I (11583) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (11583) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (11593) pincheck: I2C found: nothing
+I (12593) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (12593) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (12603) pincheck: I2C found: nothing
+I (13603) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (13603) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (13613) pincheck: I2C found: nothing
+I (14613) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (14613) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (14623) pincheck: I2C found: nothing
+I (15623) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (15623) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (15633) pincheck: I2C found: nothing
+I (16633) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (16633) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (16643) pincheck: I2C found: nothing
+I (17643) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (17643) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (17653) pincheck: I2C found: nothing
+I (18653) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (18653) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (18663) pincheck: I2C found: nothing
+I (19663) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (19663) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (19673) pincheck: I2C found: nothing
+I (20673) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (20673) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (20683) pincheck: I2C found: nothing
+I (21683) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (21683) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (21693) pincheck: I2C found: nothing
+I (22693) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (22693) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (22703) pincheck: I2C found: nothing
+I (23703) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (23703) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (23713) pincheck: I2C found: nothing
+I (24713) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (24713) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (24723) pincheck: I2C found: nothing
+I (25723) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (25723) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (25733) pincheck: I2C found: nothing
+I (26733) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (26733) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (26743) pincheck: I2C found: nothing
+I (27743) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (27743) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (27753) pincheck: I2C found: nothing
+I (28753) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (28753) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (28763) pincheck: I2C found: nothing
+I (29763) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)
+I (29763) pincheck: SCL (D5): NO module seen (wire not reaching a powered module)
+W (29773) pincheck: I2C found: nothing
+I (30773) pincheck: SDA (D4): NO module seen (wire not reaching a powered module)

@@ -34,3 +34,4 @@ tmp/
 # Bindu backend local device token
 backend/.device-token
 firmware/diagnostics/tof-check/build-*/
+firmware/diagnostics/pin-check/build-*/

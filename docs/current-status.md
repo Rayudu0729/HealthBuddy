@@ -1,6 +1,13 @@
 # Bindu — Current project status
 
-## Latest update — 23 November 2026
+## Latest update — 2 December 2026
+
+- **Wiring reference:** [bench-wiring-full.svg](bench-wiring-full.svg) has a pin-to-pin schematic, a breadboard layout and a pre-power checklist.
+- **Pin-check firmware** (`firmware/diagnostics/pin-check`): beeps D0, logs D1/D2 presses, checks SDA/SCL for a powered module's pull-up and scans I²C.
+- **Bench result:** the buzzer (D0) and the SOS (D1) and CANCEL (D2) buttons work. I²C is still not connected. SDA reached the MPU once (pincheck5) and was lost again when the jumpers were moved. No I²C device has been detected since the 22 November rewiring.
+- **Next:** confirm MPU power (LED), run a timed column sweep to place the SDA/SCL jumpers, chain the VL53L1X and DRV2605L, then reflash and capture the Fall + SOS demo. Details are in Phase 2.
+
+## Earlier update — 23 November 2026
 
 - **Bench wiring:** finished, including the DRV2605L, motor, buzzer and buttons ([diagram](bench-wiring.svg)).
 - **Console:** the demo build now logs over USB (USB-Serial-JTAG primary console); earlier captures were empty because logs went to UART0.
