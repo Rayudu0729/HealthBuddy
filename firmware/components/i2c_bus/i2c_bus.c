@@ -1,5 +1,12 @@
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "i2c_bus.h"
+
+// Boot-time probes can run before the modules answer (seen on the bench: not found at
+// 0.84 s after reset, found by the pin-check firmware later), so retry before giving up.
+#define I2C_BUS_PROBE_TRIES     10
+#define I2C_BUS_PROBE_RETRY_MS  100
 
 static const char *TAG = "i2c_bus";
 static i2c_master_bus_handle_t s_bus;
@@ -33,7 +40,18 @@ esp_err_t i2c_bus_probe(uint8_t addr)
     if (s_bus == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
-    return i2c_master_probe(s_bus, addr, I2C_BUS_TIMEOUT_MS);
+    esp_err_t err = ESP_FAIL;
+    for (int i = 0; i < I2C_BUS_PROBE_TRIES; i++) {
+        err = i2c_master_probe(s_bus, addr, I2C_BUS_TIMEOUT_MS);
+        if (err == ESP_OK) {
+            if (i > 0) {
+                ESP_LOGI(TAG, "0x%02X answered on try %d", addr, i + 1);
+            }
+            return ESP_OK;
+        }
+        vTaskDelay(pdMS_TO_TICKS(I2C_BUS_PROBE_RETRY_MS));
+    }
+    return err;
 }
 
 esp_err_t i2c_bus_add_device(uint8_t addr, i2c_master_dev_handle_t *out)

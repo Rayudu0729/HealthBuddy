@@ -1,15 +1,15 @@
 # Phase 2 — Local safety and obstacle assistance
 
-Planned: 13 November 2026 (Asia/Calcutta). Status: in progress — Fall + SOS firmware boots on the board. A pin-check firmware (2 December) confirmed the buzzer and both buttons work, but I²C (MPU-6050, VL53L1X, DRV2605L) is still not reached because of a bench wiring fault on D4/D5. Not yet demonstrated end to end.
+Planned: 13 November 2026 (Asia/Calcutta). Status: in progress — Fall + SOS demonstrated end to end on the bench (2 December, demo10): all I²C modules found, SOS sent, a fall cancelled with CANCEL, and a fall sent after the 10 s countdown. Sending is still a log stub, and obstacle work has not started.
 
 Build the local watch behaviours for blind/low-vision users and older adults after Phase 1 sensor validation. Obstacle work waits on the Phase 1 ToF accuracy issue.
 
 ## Requirements and work
 
 - [ ] Import the validated local VL53L1X diagnostic into the main firmware, preserving the ST license and version.
-- [~] Integrate MPU6050 readings, DRV2605L/motor, buzzer and debounced physical buttons. (Code builds; hardware run pending.)
-- [~] Implement physical SOS activation and clear acknowledgement; reserve the SOS control for emergencies. (1.5 s hold; hardware run pending.)
-- [~] Implement the cancel/test interaction without ambiguous button actions. (Separate CANCEL button; hardware run pending.)
+- [x] Integrate MPU6050 readings, DRV2605L/motor, buzzer and debounced physical buttons. (Hardware run 2 Dec, demo10; buzzer loudness and motor feel still to be confirmed by ear and hand.)
+- [~] Implement physical SOS activation and clear acknowledgement; reserve the SOS control for emergencies. (1.5 s hold works on hardware; the SOS line read LOW right at boot in demo8/demo10 and pincheck9 — check for a stuck button; the mode stays ALERT after an SOS.)
+- [x] Implement the cancel/test interaction without ambiguous button actions. (Separate CANCEL button; cancelled a fall countdown on hardware, demo10.)
 - [ ] Implement forearm-forward obstacle scanning and evaluate the proposed wrist-bending activation; add a sensor only if evidence shows the IMU cannot detect the interaction.
 - [ ] Provide distinct activation/deactivation patterns, distance-dependent vibration and optional sound.
 - [ ] Reject invalid/stale distance readings and signal sensing failure instead of implying a clear path.
@@ -91,6 +91,26 @@ Next: trace D4→SDA and D5→SCL (swap at the XIAO if unsure), re-seat the jump
   2. Run a timed sweep with the MPU end fixed in column 24 and the XIAO end moved 57 → 58 → 59 → 56, about 15 s each. The log timestamps show the correct column. Repeat for SCL using column 25.
   3. Chain the VL53L1X and DRV2605L SDA/SCL onto the same strips and expect `I2C found: 0x29 0x5A 0x68`.
   4. Reflash the Fall + SOS demo from `D:\Bindu\fallsos-flash` and capture the SOS, fall and CANCEL tests.
+
+### 2 December 2026 Fall + SOS demonstrated on hardware
+
+- **I²C fixed on the bench.** pincheck8 and pincheck9 found `0x29 0x5A 0x68` every second with both pull-ups seen.
+- **Boot-probe retry.** demo6 and demo7 still logged `not found` even though the wiring was good. `i2c_bus_probe` now retries up to 10 times, 100 ms apart. In demo8 and demo10 every device answered on the first try, so the boot misses were probably a contact that settled. The retry stays as a safeguard.
+- **Buzzer drive.** On a steady DC level the 3-pin buzzer module gave no beep or only a very quiet one. `feedback.c` now drives D0 with a 2.7 kHz, 50 % LEDC tone (works for passive and active buzzers), and BOOT_READY is 3 × 150 ms. Loudness has not been confirmed by the user yet. If it is still quiet, move the module's middle lead from 3V3 to XIAO 5V.
+- **demo8** ([sample](../../data/samples/fallsos-2026-12-02-demo8-full-flow.txt)): first run with every module found. It recorded an SOS and a fall at 7.2 g cancelled at 9 s.
+- **demo10** ([sample](../../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)), the full demo:
+  1. DRV2605L (id 7) and MPU-6050 (WHO_AM_I 0x74) ready at boot.
+  2. `SOS held 1500 ms` → `ALERT SENT (stub): SOS`.
+  3. Fall at 8.8 g → countdown from 10 s → CANCEL at 7 s → `CANCELLED - nothing sent`.
+  4. Fall at 8.1 g → full countdown → `ALERT SENT (stub): FALL 8.1 g`.
+- **Open issues:**
+  - SOS fires about 0.9 s after boot: the line is LOW at power-up. The user still needs to confirm whether SOS was held during RESET.
+  - The mode stays ALERT after an SOS.
+  - Alerts only go to the log: no backend or SMS yet.
+  - Fall thresholds are untuned.
+  - Buzzer volume and motor vibration are not yet confirmed.
+
+Next: confirm the buzzer and motor by ear and hand, and fix or replace the SOS button. Then send alerts from the firmware to the backend over Wi-Fi (Phase 3/4) and tune the fall thresholds with controlled recordings.
 
 ## Completion evidence
 

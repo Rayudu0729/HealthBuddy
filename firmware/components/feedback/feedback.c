@@ -3,7 +3,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "esp_log.h"
 #include "binduos.h"
 #include "feedback.h"
@@ -22,7 +22,7 @@ typedef struct {
 } pattern_t;
 
 static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
-    [FEEDBACK_BOOT_READY]          = { "BOOT_READY",          { 80, 80, 80 },                          { 1 } },
+    [FEEDBACK_BOOT_READY]          = { "BOOT_READY",          { 150, 100, 150, 100, 150 },                        { 1 } },
     [FEEDBACK_SOS_CONFIRMED]       = { "SOS_CONFIRMED",       { 300, 150, 300, 150, 300 },             { 14 } },
     [FEEDBACK_FALL_COUNTDOWN_TICK] = { "FALL_COUNTDOWN_TICK", { 80 },                                  { 1 } },
     [FEEDBACK_ALERT_CANCELLED]     = { "ALERT_CANCELLED",     { 600 },                                 { 10 } },
@@ -31,9 +31,41 @@ static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
 
 static QueueHandle_t s_queue;
 
+// The buzzer is driven with a square-wave tone, not a steady level: a passive buzzer only
+// clicks on a DC level, and an active buzzer still sounds when its supply is chopped.
+#define BUZZER_TONE_HZ   2700
+#define BUZZER_LEDC_MODE LEDC_LOW_SPEED_MODE
+#define BUZZER_LEDC_CH   LEDC_CHANNEL_0
+#define BUZZER_DUTY_ON   512   // 50 % of 10-bit
+
 static void buzzer_set(bool on)
 {
-    gpio_set_level(BUZZER_GPIO, on ? BUZZER_ACTIVE_LEVEL : !BUZZER_ACTIVE_LEVEL);
+    ledc_set_duty(BUZZER_LEDC_MODE, BUZZER_LEDC_CH, on ? BUZZER_DUTY_ON : 0);
+    ledc_update_duty(BUZZER_LEDC_MODE, BUZZER_LEDC_CH);
+}
+
+static esp_err_t buzzer_init(void)
+{
+    ledc_timer_config_t timer = {
+        .speed_mode = BUZZER_LEDC_MODE,
+        .duty_resolution = LEDC_TIMER_10_BIT,
+        .timer_num = LEDC_TIMER_0,
+        .freq_hz = BUZZER_TONE_HZ,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    esp_err_t err = ledc_timer_config(&timer);
+    if (err != ESP_OK) {
+        return err;
+    }
+    ledc_channel_config_t ch = {
+        .gpio_num = BUZZER_GPIO,
+        .speed_mode = BUZZER_LEDC_MODE,
+        .channel = BUZZER_LEDC_CH,
+        .timer_sel = LEDC_TIMER_0,
+        .duty = 0,
+        .hpoint = 0,
+    };
+    return ledc_channel_config(&ch);
 }
 
 static void play_pattern(const pattern_t *p)
@@ -66,14 +98,7 @@ static void feedback_task(void *arg)
 
 esp_err_t feedback_init(void)
 {
-    gpio_config_t io = {
-        .pin_bit_mask = 1ULL << BUZZER_GPIO,
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    ESP_ERROR_CHECK(gpio_config(&io));
+    ESP_ERROR_CHECK(buzzer_init());
     buzzer_set(false);
 
     esp_err_t err = drv2605_init();

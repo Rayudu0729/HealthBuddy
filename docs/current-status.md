@@ -1,6 +1,22 @@
 # Bindu — Current project status
 
-## Latest update — 2 December 2026
+## Latest update — 2 December 2026 (evening)
+
+- **Fall + SOS works on the bench** ([demo10 log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)):
+  - all I²C modules are found at boot;
+  - SOS hold → alert;
+  - a fall is cancelled with CANCEL;
+  - a fall left alone is sent after the 10 s countdown.
+- **Firmware changes:** an I²C boot-probe retry, and the buzzer driven with a 2.7 kHz tone with a longer boot beep.
+- **Open:**
+  - Sending is a log stub; there's no backend or SMS link yet.
+  - The SOS line reads LOW at boot (possible stuck button).
+  - The mode stays ALERT after an SOS.
+  - Fall thresholds are untuned.
+  - Buzzer and motor are not yet confirmed by ear and hand.
+- **Next:** firmware → backend over Wi-Fi, then Phase 4 deployment and SMS.
+
+## Earlier update — 2 December 2026
 
 - **Wiring reference:** [bench-wiring-full.svg](bench-wiring-full.svg) has a pin-to-pin schematic, a breadboard layout and a pre-power checklist.
 - **Pin-check firmware** (`firmware/diagnostics/pin-check`): beeps D0, logs D1/D2 presses, checks SDA/SCL for a powered module's pull-up and scans I²C.
