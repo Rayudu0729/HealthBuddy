@@ -17,6 +17,50 @@ Reviewed 13 November 2026; receipt evidence is from 1 November. This list supers
 
 Prices paid, invoice quantities and exact delivery dates still need recording. Complete initial-list receipt was reported on 1 November 2026; this is not necessarily the delivery date. These links identify the ordered products; current stock and pricing are not guaranteed.
 
+## Order list — 2 December 2026
+
+Planned purchases for the remaining phases, grouped by urgency. Not yet ordered; stock and prices not checked.
+
+### A. Order today — needed for this week's demo
+
+| Part | Spec / note | Qty | Ordered |
+| --- | --- | --- | --- |
+| LiPo battery | 3.7 V, 400–600 mAh, JST-PH 2.0 (XIAO charges it) | 2 | [ ] |
+| Slide switch | Small SPDT, battery on/off | 2 | [ ] |
+| Tactile buttons | 6 mm and 12 mm | 1 pack each | [ ] |
+| Velcro wrist strap | 20–25 mm | 2 | [ ] |
+| F-F jumpers + solid-core wire | Spares | 1 set | [ ] |
+| Small perfboard + heat-shrink | Solder the bench circuit down | 2 | [ ] |
+| Double-sided foam tape + Kapton tape | Wrist mount and insulation | 1 each | [ ] |
+| Multimeter | Skip if available | 1 | [ ] |
+| SIM for httpSMS gateway phone | Cheap SMS plan; own Android phone runs httpSMS | 1 | [ ] |
+
+### B. Order now (shipping lead time) — LTE, Phase 5
+
+| Part | Spec / note | Qty | Ordered |
+| --- | --- | --- | --- |
+| SIM7600G-H 4G module board | Indian bands B40/B41 (Jio/Airtel), 5 V input, antenna included | 1 | [ ] |
+| LTE antenna + u.FL cable | Only if not included with the board | 1 | [ ] |
+| Data SIM | Jio or Airtel 4G with active data | 1 | [ ] |
+| 5 V / 2 A USB supply | Existing 5 V / 3 A charger is fine if the cable carries data | – | – |
+
+### C. Order now — sensors for later phases
+
+| Part | Purpose | Qty | Ordered |
+| --- | --- | --- | --- |
+| MAX30102 (I²C 0x57) | Removal detection (skin contact); heart rate later | 1 | [ ] |
+| Flex sensor 2.2" | Wrist-bend gesture if the IMU cannot detect it | 1 | [ ] |
+| Spare MPU-6050 + coin motor | Backups (motor leads are fragile) | 1 each | [ ] |
+| Second ESP32-S3 DevKit | Wi-Fi CSI room-motion node (Phase 8) | 1 | [ ] |
+
+### D. Later — not this week
+
+- Custom PCB and enclosure (JLCPCB or similar, about 1–2 weeks delivery) once the design is final.
+- Final battery size after measuring current draw.
+- GNSS and voice parts (extensions).
+
+If money or time is tight: buy group A and the SIM7600G-H today; the rest is optional.
+
 ## Pending hardware and equipment
 
 
