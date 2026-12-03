@@ -2,7 +2,7 @@
 
 Delivery PIN: 400601, Thane, Maharashtra. Nothing in this document records a purchase. Reuse the existing XIAO ESP32-S3 Plus, MPU6050, VL53L1X, DRV2605L, motor, buzzer, SOS/Cancel buttons, headers, soldering equipment, multimeter, and 5 V / 3 A USB-C charger. Do not order another multimeter or its battery.
 
-This supersedes the 2 December shopping recommendations in parts-list.md. The user has now requested a case, strap-opening detection, a live caregiver conversation and an API-based AI voice assistant. This is a bulky wrist/forearm demonstration build, not a finished compact watch. Final mechanical fit, battery runtime, charging isolation and call operation are untested. Retain normal-phone-call audio provisionally: the question about accepting caregiver web-app calls is still unanswered. No Raspberry Pi or AI accelerator is needed for the proposed server-based assistant.
+This supersedes the 2 December shopping recommendations in parts-list.md. The user accepted shared digital audio for live caregiver web-app calls and an API-based AI voice assistant. Keep one INMP441 microphone, one MAX98357A amplifier and one 4-ohm speaker for both modes; remove the separate analog modem microphone, receiver and coupling spares. The caregiver must use our web app with internet access; this design does not place ordinary phone-number calls. This is a bulky wrist/forearm demonstration build, not a finished compact watch. Final mechanical fit, battery runtime, charging isolation and call operation are untested. No Raspberry Pi or AI accelerator is needed for the proposed server-based assistant.
 
 ## Valetron
 
@@ -33,14 +33,12 @@ The catalog reported the following products available when checked. Prices inclu
 | [4 × 1.5 mm neodymium magnets, pack of ten](https://www.indianhobbycenter.com/products/4x1-5-mm-neodymium-disc-strong-magnet-pack-of-10) | 1 pack | 39.00 |
 | [10k ohm 1/4 W resistor listing, for pull-up/prototyping](https://www.indianhobbycenter.com/products/10k-ohm-carbon-film-resistors-0-25-watt-tolerance-5) | 1 listing | 6.00 |
 | [100 nF ceramic capacitors, pack of ten](https://www.indianhobbycenter.com/products/104pf-50v-ceramic-disc-capacitor) | 1 pack | 15.00 |
-| [Electret microphone with leads, candidate call-audio part](https://www.indianhobbycenter.com/products/9-7mm-2-pin-condenser-mic) | 1 | 12.00 |
-| [Extra tactile button, dedicated caregiver call control](https://www.indianhobbycenter.com/products/12x12x15mm-tactile-push-button-switch) | 1 | 3.00 |
-| [47 uF / 25 V capacitors, audio coupling spares](https://www.indianhobbycenter.com/products/47uf-25v-electrolytic-capacitor) | 2 | 6.00 |
-| [INMP441 I2S digital microphone, AI audio capture](https://www.indianhobbycenter.com/products/inmp441-mems-high-precision-omnidirectional-microphone-module-i2s) | 1 | 249.00 |
-| [40 mm 4-ohm 3 W speaker, AI playback](https://www.indianhobbycenter.com/products/round-bass-speaker-4ohm-3w-full-range-audio-speaker-dia-40mm-stereo-woofer-loudspeaker-for-bluetooth-speaker-and-radio) | 1 | 69.00 |
-| Products subtotal | | **1,611.00** |
+| [Extra tactile button, caregiver call / AI control](https://www.indianhobbycenter.com/products/12x12x15mm-tactile-push-button-switch) | 1 | 3.00 |
+| [INMP441 I2S digital microphone, shared AI / caregiver audio capture](https://www.indianhobbycenter.com/products/inmp441-mems-high-precision-omnidirectional-microphone-module-i2s) | 1 | 249.00 |
+| [40 mm 4-ohm 3 W speaker, shared AI / caregiver playback](https://www.indianhobbycenter.com/products/round-bass-speaker-4ohm-3w-full-range-audio-speaker-dia-40mm-stereo-woofer-loudspeaker-for-bluetooth-speaker-and-radio) | 1 | 69.00 |
+| Products subtotal | | **1,593.00** |
 | Standard surface shipping, store quoted for 400601 | | 75.00 |
-| Total | | **1,686.00** |
+| Total | | **1,668.00** |
 
 Protection board is protection, not a CC/CV charger. Reuse the XIAO onboard charger for slow charging. Do not pass modem current through the XIAO 3V3 output. The modem branch and its signal lines need isolation review while charging, not just a switch on VBAT. Respect the board's documented 3.7 V operating minimum under load; a BMS emergency cutoff is not the modem operating cutoff.
 
@@ -56,7 +54,7 @@ The reed switch and magnet are a proposed strap-open sensor. Enclose the glass r
 | Shipping reference: switch-only cart to Maharashtra | | 99.00 |
 | Planning total, if that rate remains after adding the case | | **217.00** |
 
-The case is a cheap candidate for a forearm/wrist mockup. Internal dimensions, mounting bosses, screw/lid contents, strap slots, and the full stack have not been validated. Cutouts are required for buttons, sensor, USB, microphone and receiver. A 118 mm case is substantially larger than a normal watch. Do not buy a small watch shell expecting the development boards to fit. The earlier 97 mm listing had contradictory dimensions and is not selected. Shipping must be recalculated with the case included.
+The case is a cheap candidate for a forearm/wrist mockup. Internal dimensions, mounting bosses, screw/lid contents, strap slots, and the full stack have not been validated. Cutouts are required for buttons, sensor, USB, microphone and speaker. A 118 mm case is substantially larger than a normal watch. Do not buy a small watch shell expecting the development boards to fit. The earlier 97 mm listing had contradictory dimensions and is not selected. Shipping must be recalculated with the case included.
 
 ## ThinkRobotics — strap
 
@@ -66,15 +64,7 @@ The case is a cheap candidate for a forearm/wrist mockup. Internal dimensions, m
 
 Green variant explicitly reported available in live store data; black and blue were unavailable. These are fastening straps, not a finished watch band. Two allow prototype attachment/extension, but actual wrist circumference and slot routing must be checked. Provide a soft insulating pad under the case and keep the hook side away from skin. Shipping to 400601 is **not confirmed**; the store policy tool could not supply a fee, and the two-strap cart redirects to account sign-in before checkout. No sign-in or purchase was performed. Do not call the delivered strap total verified.
 
-## Punoscho — candidate voice receiver
-
-| Product | Qty | INR |
-| --- | ---: | ---: |
-| [40 mm, 32 ohm, 112 mW headphone receiver](https://punoscho.in/product/40mm-32ohm-112mw-headphone-speaker-driver-dynamic-audio-speaker/) | 1 | **189.00** |
-
-Seller reports stock. Shipping is **not confirmed**. This is an earphone receiver candidate, not a loud speakerphone. Verify the exact Valetron board revision, analog output load, microphone bias and coupling network before ordering/final wiring. Do not connect an arbitrary 4-ohm speaker to EAR_P/EAR_N, or tie either differential output to ground. The 47 uF parts above are inexpensive test spares, not a verified Valetron audio schematic.
-
-## KSP Electronics — AI audio amplifier
+## KSP Electronics — shared AI / caregiver audio amplifier
 
 | Product | Qty | INR |
 | --- | ---: | ---: |
@@ -89,22 +79,21 @@ Live page reported nine in stock. The cart showed Rs 367 with Standard Delivery 
 | Group | INR |
 | --- | ---: |
 | Valetron including earlier verified shipping | 1,376.00 |
-| IHC including quoted shipping | 1,686.00 |
+| IHC including quoted shipping | 1,668.00 |
 | Electronic Spices products plus earlier switch-only shipping reference | 217.00 |
 | ThinkRobotics straps, before shipping | 59.98 |
-| Punoscho receiver, before shipping | 189.00 |
 | KSP amplifier including verified shipping | 367.00 |
-| **Planning subtotal** | **3,894.98** |
+| **Planning subtotal** | **3,687.98** |
 
-Add ThinkRobotics and Punoscho shipping, any change in Electronic Spices shipping, a verified matching battery lead if connectors are retained, and mounting/padding hardware if not available. **Rs 3,894.98 is not a final delivered checkout total.** Reserving Rs 200 for the two unknown courier fees gives about Rs 4,095, before unpriced mounting/connector parts; that reserve is an estimate, not a quote. The three AI audio parts add Rs 568 in products plus Rs 117 additional shipping, or Rs 685 total. The previous Rs 2,942 estimate did not cover this expanded build. SIM/data/voice, AI API usage, hosting and gateway-phone SMS costs are separate. Reuse the USB-C-to-USB-C cable already used with the existing charger and XIAO; no new power adapter or PD-trigger cable is proposed. If that cable is unavailable, its replacement is not priced here. Skip tape or other supplies only if equivalent suitable insulation/materials are already available.
+Add ThinkRobotics shipping, any change in Electronic Spices shipping, a verified matching battery lead if connectors are retained, and mounting/padding hardware if not available. **Rs 3,687.98 is not a final delivered checkout total.** This uses the previously checked prices and shipping assumptions, not a fresh checkout quote. Sharing audio removes the Rs 12 analog microphone, Rs 189 receiver and Rs 6 coupling spares: Rs 207 saved, plus the entire Punoscho shipment. Five vendors remain. The shared audio set costs Rs 568 in products plus Rs 117 amplifier shipping, or Rs 685 total. The previous Rs 2,942 estimate did not cover this expanded build. SIM data, AI API usage, live-call service/hosting and gateway-phone SMS costs are separate. Reuse the USB-C-to-USB-C cable already used with the existing charger and XIAO; no new power adapter or PD-trigger cable is proposed. If that cable is unavailable, its replacement is not priced here. Skip tape or other supplies only if equivalent suitable insulation/materials are already available.
 
 Battery pack mating connector/polarity remains unverified; the modem documentation specifies JST-XH at VBAT. Do not substitute a JST-PH or JST-SM cable on name alone. Do not modify a live battery connector without appropriate assembly precautions. No purchase or soldering should be treated as approved electrical/mechanical verification.
 
 ## Live conversation and AI
 
-- User confirmed live caregiver conversation, not recorded voice messages. Proposed behavior: a separate Call button starts a normal cellular voice call; both people can speak. True walkie-talkie push-to-talk is a different protocol and is not implemented.
-- The selected modem is advertised for calls and has MIC/EAR pins. The exact shipped revision/firmware, VoLTE support on the chosen SIM, audio circuit, receive volume and call controls still need confirmation/test. This shopping list is a prototype/test BOM, not a guarantee of working voice calls on arrival. Keep the existing SOS/Cancel actions distinct.
-- Current firmware caregiver uploads/voice are stubs; removal detection and cellular calls are not implemented. Do not mark those features working because parts have been identified.
+- User accepted live caregiver conversations through our web app over internet data, sharing the AI microphone and speaker. The caregiver opens the web app on their phone; the watch uses LTE or Wi-Fi. This is live audio, not recorded voice messages or a normal phone-number call. Keep the existing SOS/Cancel actions distinct.
+- A7670C provides the data link; its analog MIC/EAR pins are unused in this design. Retain the previously checked modem rather than silently substituting a different board. This shopping list is a prototype/test BOM, not a guarantee of working live audio on arrival.
+- Current firmware caregiver uploads/voice are stubs; removal detection and live web-app calls are not implemented. Do not mark those features working because parts have been identified.
 - Current fall detection uses thresholds; the repository has no trained fall model. Small on-device ML experiments can use the existing XIAO/MPU6050, with data collection and validation first. No additional AI accelerator is proposed.
 - AI audio path is now priced: INMP441 -> XIAO -> LTE/Wi-Fi -> authenticated HTTPS/WSS backend -> speech recognition, language model and speech synthesis -> XIAO -> MAX98357A -> 4-ohm speaker. ESP32-S3 has suitable I2S support: https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/peripherals/i2s.html . A base URL alone does not implement voice; the backend needs audio endpoints/protocols, supported formats and authentication. Keep provider API keys on the server. Start with button-controlled recording/playback; wake word and acoustic echo handling are additional software work. The call button can have a separate long-press AI action while idle; do not repurpose SOS/Cancel.
-- The modem's analog microphone/receiver and the ESP32's digital AI microphone/speaker are separate paths in this proposal. They cannot simply be wired together. If the user accepts live caregiver calls through our web app over data, the digital audio path could serve both features; removing the analog mic, receiver and coupling spares saves Rs 207 plus Punoscho shipping. That is a conditional design saving, not an accepted requirement change. Real-time streaming and caregiver browser software would still need implementation; simultaneous speakerphone conversation needs echo control.
+- Shared caregiver path: INMP441 -> XIAO -> LTE/Wi-Fi -> authenticated live-audio service -> caregiver browser; returning caregiver audio -> XIAO -> MAX98357A -> speaker. AI mode uses the same hardware with the AI backend instead. Pause AI while a caregiver call is active. Real-time streaming, call signaling/session access and caregiver browser software still need implementation; simultaneous speakerphone conversation needs echo control. Taking turns speaking is a simpler initial live mode, but does not demonstrate simultaneous two-way speech. An AI base URL alone does not provide the live-call service. Do not connect the I2S microphone or speaker directly to the modem's analog audio pins.
