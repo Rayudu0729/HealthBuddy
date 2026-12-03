@@ -1,5 +1,9 @@
 # Bindu — Hardware order status
 
+## Current purchase proposal — 4 December 2026
+
+See [the grouped prototype order list](order-list-2026-12-04.md) for the battery-input A7670C, battery/protection, case, straps, strap-opening sensor, candidate live-call audio parts and API-based AI audio (INMP441, MAX98357A and 4-ohm speaker). The current planning subtotal is Rs 3,894.98 with some shipping and assembly items still unpriced; it is not a delivered checkout quote. The user already has a multimeter and 5 V / 3 A USB-C charger. No new order is confirmed. This proposal supersedes the 2 December shopping recommendations below; final case fit, battery mating lead, audio compatibility and some shipping costs remain unverified. The expanded proposal exceeds Rs 3,000; do not present the previous Rs 2,942 estimate as a complete wearable/voice budget.
+
 Reviewed 13 November 2026; receipt evidence is from 1 November. This list supersedes the earlier shopping alternatives and spare quantities. All ten items below are confirmed ordered by the user; all ten initial-list items are now reported received and soldered as of 1 November. XIAO initial boot and memory checks passed; VL53L1X ranging is demonstrated but accuracy and intermittent I2C errors remain unresolved; other peripheral tests are pending. Quantities are those requested, pending invoice checks.
 
 | Part | Requested quantity | Ordered | Received | Tested |
@@ -17,7 +21,7 @@ Reviewed 13 November 2026; receipt evidence is from 1 November. This list supers
 
 Prices paid, invoice quantities and exact delivery dates still need recording. Complete initial-list receipt was reported on 1 November 2026; this is not necessarily the delivery date. These links identify the ordered products; current stock and pricing are not guaranteed.
 
-## Order list — 2 December 2026
+## Historical order list — 2 December 2026 (superseded)
 
 Planned purchases for the remaining phases, grouped by urgency. Not yet ordered; stock and prices not checked.
 
@@ -59,7 +63,7 @@ Planned purchases for the remaining phases, grouped by urgency. Not yet ordered;
 - Final battery size after measuring current draw.
 - GNSS and voice parts (extensions).
 
-If money or time is tight: buy group A and the SIM7600G-H today; the rest is optional.
+The above recommendations are historical. Use the 4 December proposal and its explicit unresolved checks instead of ordering the old SIM7600G-H/battery alternatives.
 
 ## Pending hardware and equipment
 
