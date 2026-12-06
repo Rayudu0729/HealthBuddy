@@ -1,6 +1,19 @@
 # Bindu — proposed prototype order, 4 December 2026
 
-Delivery PIN: 400601, Thane, Maharashtra. Nothing in this document records a purchase. Reuse the existing XIAO ESP32-S3 Plus, MPU6050, VL53L1X, DRV2605L, motor, buzzer, SOS/Cancel buttons, headers, soldering equipment, multimeter, and 5 V / 3 A USB-C charger. Do not order another multimeter or its battery.
+Delivery PIN: 400601, Thane, Maharashtra. The remaining-purchase table uses Robu prices checked on 6 December; the older full-build tables retain 4 December planning figures. Neither records amounts paid. Reuse the existing XIAO ESP32-S3 Plus, MPU6050, VL53L1X, DRV2605L, motor, buzzer, SOS/Cancel buttons, headers, soldering equipment, multimeter, and 5 V / 3 A USB-C charger. Do not order another multimeter or its battery.
+
+## Remaining purchases — user update, 6 December 2026
+
+The user reports that only the following items remain pending. The other items in this proposal are no longer on the pending-purchase list; their individual order dates, receipt, quantities and test status have not been confirmed. Do not reorder them from the historical cost tables below.
+
+| Pending product — all from Robu.in | Qty | INR |
+| --- | ---: | ---: |
+| [KCD1-202-B SHOU HAN power switch, listed 20A / 12V DC](https://robu.in/product/kcd1-202-b-shou-han-spst-10000-times-20a-solder-12v-plugin-rocker-switches-rohs/) | 1 | 39.00 |
+| [ABS plastic enclosure, listed 100 × 48 × 70 mm](https://robu.in/product/plastic-lithium-battery-enclosure-box-for-6v/) | 1 | 72.00 |
+| [Pro-Range 30 cm × 20 mm fastening strap](https://robu.in/product/pro-range-30cm-lipo-battery-strap-belt-reusable-cable-tie-wrap/) | 2 | 112.00 |
+| **Pending products subtotal including GST, before shipping** | | **223.00** |
+
+All three listings showed in stock when checked on 6 December. The user selected these alternatives to consolidate the remaining purchase at one website. Robu shipping to 400601 is not confirmed and must be calculated at checkout; do not reuse either earlier supplier's shipping fee. No Robu purchase is confirmed. The switch is a single unit, not the earlier pack of two; straps cost Rs 56 each. The case is an empty battery enclosure: its “6V” designation does not include a battery or change the project's 1S supply. It is bulkier than the earlier case and is only a forearm-demo candidate. Internal fit, complete component stack, insulated mounting, cutouts and strap attachment remain unverified. The full proposal below is retained as historical technical/cost reference, not as a list to order again.
 
 This supersedes the 2 December shopping recommendations in parts-list.md. The user accepted shared digital audio for live caregiver web-app calls and an API-based AI voice assistant. Keep one INMP441 microphone, one MAX98357A amplifier and one 4-ohm speaker for both modes; remove the separate analog modem microphone, receiver and coupling spares. The caregiver must use our web app with internet access; this design does not place ordinary phone-number calls. This is a bulky wrist/forearm demonstration build, not a finished compact watch. Final mechanical fit, battery runtime, charging isolation and call operation are untested. No Raspberry Pi or AI accelerator is needed for the proposed server-based assistant.
 
@@ -44,7 +57,7 @@ Protection board is protection, not a CC/CV charger. Reuse the XIAO onboard char
 
 The reed switch and magnet are a proposed strap-open sensor. Enclose the glass reed against bending/impact and retain the magnet securely at the opening. Use a GPIO pull-up, filtering/debounce and a deliberate charging/removal mode. Opening the strap can be detected after firmware implementation; slipping a closed band off cannot be reliably identified. This is not confirmed skin-contact sensing.
 
-## Electronic Spices
+## Electronic Spices — historical, replaced by Robu above
 
 | Product | Qty | INR |
 | --- | ---: | ---: |
@@ -56,7 +69,7 @@ The reed switch and magnet are a proposed strap-open sensor. Enclose the glass r
 
 The case is a cheap candidate for a forearm/wrist mockup. Internal dimensions, mounting bosses, screw/lid contents, strap slots, and the full stack have not been validated. Cutouts are required for buttons, sensor, USB, microphone and speaker. A 118 mm case is substantially larger than a normal watch. Do not buy a small watch shell expecting the development boards to fit. The earlier 97 mm listing had contradictory dimensions and is not selected. Shipping must be recalculated with the case included.
 
-## ThinkRobotics — strap
+## ThinkRobotics — historical strap, replaced by Robu above
 
 | Product | Qty | INR |
 | --- | ---: | ---: |
@@ -74,7 +87,7 @@ Green variant explicitly reported available in live store data; black and blue w
 
 Live page reported nine in stock. The cart showed Rs 367 with Standard Delivery selected and the Thane postcode applied. No purchase was placed. IHC's Rs 249 MAX98357 is sold out, so it is not the selected source. Use this digital amplifier with the 4-ohm speaker above, not the modem EAR output. Its specified supply range is 2.5–5.5 V; battery operation gives less maximum speaker power than the advertised 5 V rating. INMP441 requires a suitable 3.3 V supply. Final GPIO allocation and power/charging isolation must be checked against existing peripherals before assembly.
 
-## Cost summary and unresolved purchasing details
+## Historical full-build cost summary and unresolved assembly details
 
 | Group | INR |
 | --- | ---: |

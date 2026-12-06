@@ -1,6 +1,13 @@
 # Bindu — Current project status
 
-## Latest update — 2 December 2026 (evening)
+## Latest context update — 6 December 2026
+
+- **Remaining purchases:** user reports only the switch, case and straps remain pending. Buy these together from Robu.in: one KCD1-202-B switch (Rs 39), one empty ABS enclosure listed 100 × 48 × 70 mm (Rs 72), and two Pro-Range 30 cm × 20 mm straps (Rs 56 each). **Rs 223 in products including GST, plus unconfirmed shipping to 400601.** Direct links: [current order table](order-list-2026-12-04.md#remaining-purchases--user-update-6-december-2026). This replaces the Electronic Spices/ThinkRobotics split order. No Robu order is confirmed; other proposed parts are no longer pending, but receipt/test status is not confirmed.
+- **Voice architecture accepted:** share one INMP441 microphone, MAX98357A amplifier and 4-ohm speaker between the API-based AI assistant and live caregiver web-app calls. A7670C supplies internet data; caregiver uses our web app, not an ordinary phone-number call. Separate modem analog microphone/receiver/coupling spares were removed. AI computation runs on the backend; voice endpoints and a live-call service still require implementation.
+- **Mechanical/power limits:** Robu case is a bulkier forearm-demo candidate, not a validated watch enclosure. Check internal fit, mounting, strap attachment, antenna clearance, GPIO allocation, battery mating lead and charging isolation before assembly. Reuse existing XIAO, multimeter and 5V/3A USB-C charger.
+- **Implementation status:** this is a purchase/context update, not new bench evidence. Latest bench findings remain the 2 December entry below; LTE delivery, removal detection and live/AI voice are not demonstrated. Simultaneous speakerphone conversation requires echo control.
+
+## Latest bench update — 2 December 2026 (evening)
 
 - **Fall + SOS works on the bench** ([demo10 log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)):
   - all I²C modules are found at boot;

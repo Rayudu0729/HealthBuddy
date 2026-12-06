@@ -1,6 +1,10 @@
 # Bindu — Hardware order status
 
-## Current purchase proposal — 4 December 2026
+## Remaining purchases — 6 December 2026
+
+User reports only the switch, case and straps remain pending, and selected Robu.in for all three. Order one [KCD1-202-B DC power switch](https://robu.in/product/kcd1-202-b-shou-han-spst-10000-times-20a-solder-12v-plugin-rocker-switches-rohs/) (Rs 39), one [100 × 48 × 70 mm empty ABS enclosure](https://robu.in/product/plastic-lithium-battery-enclosure-box-for-6v/) (Rs 72), and two [Pro-Range 30 cm × 20 mm straps](https://robu.in/product/pro-range-30cm-lipo-battery-strap-belt-reusable-cable-tie-wrap/) (Rs 56 each). Products total Rs 223 including GST; Robu shipping to 400601 is unconfirmed. All showed in stock when checked on 6 December. No Robu purchase is confirmed. See [the remaining-purchase table](order-list-2026-12-04.md#remaining-purchases--user-update-6-december-2026) for fit/assembly caveats. Other proposed items are no longer pending per the user; individual receipt and test status are not confirmed. Earlier Electronic Spices/ThinkRobotics recommendations and the proposal below are historical and must not trigger duplicate orders.
+
+## Historical purchase proposal — 4 December 2026
 
 See [the grouped prototype order list](order-list-2026-12-04.md) for the battery-input A7670C, battery/protection, case, straps, strap-opening sensor, shared audio for caregiver web-app calls and API-based AI (one INMP441, MAX98357A and 4-ohm speaker). Separate analog modem audio parts are removed, saving Rs 207 plus Punoscho shipping. The current planning subtotal is Rs 3,687.98 with some shipping and assembly items still unpriced; it is not a delivered checkout quote. The user already has a multimeter and 5 V / 3 A USB-C charger. No new order is confirmed. This proposal supersedes the 2 December shopping recommendations below; final case fit, battery mating lead, audio compatibility and some shipping costs remain unverified. The expanded proposal exceeds Rs 3,000; do not present the previous Rs 2,942 estimate as a complete wearable/voice budget.
 

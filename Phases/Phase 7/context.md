@@ -6,6 +6,12 @@ Turn the validated bench prototype into a battery-powered wrist device. Work is 
 
 ## Requirements and work
 
+### Purchase/context update — 6 December 2026
+
+Only switch, case and straps remain pending per the user. Consolidate them at Robu.in: one KCD1-202-B 20A/12V DC switch, one empty ABS enclosure listed 100 × 48 × 70 mm, and two Pro-Range 30 cm × 20 mm fastening straps. Products total Rs 223 including GST; shipping to 400601 is unconfirmed. See [current order links and quantities](../../docs/order-list-2026-12-04.md#remaining-purchases--user-update-6-december-2026). These replace the previous Electronic Spices case/switch and ThinkRobotics straps. No Robu order is confirmed; other parts' receipt is not established by their removal from the pending list.
+
+This is a forearm demonstration enclosure, with internal fit, full stack, cutouts and attachment unvalidated. Keep one shared INMP441 / MAX98357A / 4-ohm speaker path for API AI and live caregiver web-app calls over LTE/Wi-Fi. Firmware/backend live audio and echo handling remain implementation work. Reuse the existing charger and multimeter. No change to the completion evidence required below.
+
 - [ ] Measure idle, sensing, vibration and LTE transmit consumption.
 - [ ] Select protected LiPo dimensions/capacity and peak-current capability.
 - [ ] Design charging, protection, power-path and regulators together.
