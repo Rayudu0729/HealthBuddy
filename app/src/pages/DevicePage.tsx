@@ -1,40 +1,86 @@
+import { BatteryCharging, ChevronLeft, Clock, History, Languages, ListTree, MapPin, MessageCircle, Phone } from 'lucide-react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { useCall } from '../call'
-import { AlertBanner } from '../components/AlertBanner'
-import { Battery } from '../components/Battery'
+import { AlertBanner, AlertStack } from '../components/AlertBanner'
+import { BatteryGauge, BatterySkeleton, LOW_BATTERY } from '../components/Battery'
+import { Bone, PanelSkeleton } from '../components/brand/Loader'
 import { LanguageSelect } from '../components/LanguageSelect'
-import { VitalsPanel } from '../components/VitalsPanel'
+import { Location } from '../components/Location'
+import { VitalsPanel, VitalsSkeleton } from '../components/VitalsPanel'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
+import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
 import { computeStatus, fmtTime, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
-import type { Alert, VoiceAction } from '../types'
+import type { Alert, DeviceEvent, ToolCallDetail, VoiceAction } from '../types'
 
-const ACTION_LABEL: Record<VoiceAction, string | null> = { none: null, sos: 'SOS requested', measure_vitals: 'measure vitals' }
+const ACTION_LABEL: Record<VoiceAction, string | null> = { none: null, sos: 'device.actionSos', measure_vitals: 'device.actionVitals' }
+const ACTION_TONE: Record<VoiceAction, PillTone> = { none: 'neutral', sos: 'alert', measure_vitals: 'ok' }
 
-/** Event types shown with a friendlier label in the history table. */
-const EVENT_LABEL: Record<string, string> = {
-  STANDUP_WARNING: 'Stand-up warning',
-  BATTERY_LOW: 'Battery low',
-  VITALS: 'Vitals',
+/** Translated timeline label; unknown types show as sent. */
+function eventLabel(e: DeviceEvent, t: TFunction): string {
+  const label = t(`event.${e.type}`, { defaultValue: e.type })
+  if (e.type === 'MCP_TOOL_CALL' && e.detail && typeof e.detail.tool === 'string') {
+    const d = e.detail as ToolCallDetail
+    return `${label}: ${d.server} · ${d.tool} (${t(d.ok ? 'event.toolOk' : 'event.toolFailed')})`
+  }
+  if (e.type !== 'MISSED_CALL' || !e.direction) return label
+  return `${label} (${t(e.direction === 'incoming' ? 'event.missedIncoming' : 'event.missedOutgoing')})`
 }
 
-function alertState(a: Alert): string {
-  if (a.state === 'open') return 'open'
-  if (a.state === 'cancelled') return 'cancelled'
-  return `acknowledged by ${a.acknowledged_by ?? 'unknown'} at ${fmtTime(a.acknowledged_at)}`
+/** Timeline dot colour: red only for emergencies, amber for warnings. */
+function eventTone(type: string): string {
+  if (type === 'SOS' || type === 'FALL') return 'bg-alert'
+  if (['STRAP_OPEN', 'BATTERY_LOW', 'STANDUP_WARNING', 'MISSED_CALL'].includes(type)) return 'bg-warn'
+  if (type === 'HEARTBEAT') return 'bg-muted'
+  return 'bg-primary'
 }
 
-function smsText(a: Alert): string {
+const alertTone = (t: Alert['type']): PillTone => (t === 'SOS' || t === 'FALL' ? 'alert' : 'warn')
+
+function alertState(a: Alert, t: TFunction): string {
+  if (a.state === 'open') return t('alert.stateOpen')
+  if (a.state === 'cancelled') return t('alert.stateCancelled')
+  return t('alert.stateAcked', { who: a.acknowledged_by ?? t('alert.someone'), time: fmtTime(a.acknowledged_at) })
+}
+
+function smsText(a: Alert, t: TFunction): string {
   const s = a.sms
-  if (!s || s.status === 'none') return 'none'
-  const n = `${s.attempts} attempt${s.attempts === 1 ? '' : 's'}`
-  return `${s.status} (${n})${s.status === 'failed' && s.last_error ? ` – ${s.last_error}` : ''}`
+  if (!s || s.status === 'none') return t('alert.smsNone')
+  const n = t('alert.attempts', { count: s.attempts })
+  const status = t(`alert.smsStatus.${s.status}`, { defaultValue: s.status })
+  return `${status} (${n})${s.status === 'failed' && s.last_error ? ` – ${s.last_error}` : ''}`
+}
+
+/** Loading layout in the shape of the device page: title, vitals + timeline, battery + call. */
+function DeviceSkeleton() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-4 sm:gap-5" role="status" aria-label={t('app.loading')}>
+      <div>
+        <Bone className="h-9 w-64 max-w-full" />
+        <Bone className="mt-3 h-4 w-40" />
+      </div>
+      <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-3 lg:items-start">
+        <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-2">
+          <VitalsSkeleton />
+          <PanelSkeleton lines={4} media={false} className="max-lg:hidden" />
+        </div>
+        <div className="flex flex-col gap-4 sm:gap-5">
+          <BatterySkeleton />
+          <PanelSkeleton lines={1} />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 const byTimeDesc = (a: string | null, b: string | null) => (Date.parse(b ?? '') || 0) - (Date.parse(a ?? '') || 0)
 
 export default function DevicePage() {
+  const { t } = useTranslation()
   const { deviceId = '' } = useParams()
   const { devices, events, alerts, voices, vitals, loaded, error, refresh, upsertAlert, upsertDevice } = useLive()
   const call = useCall()
@@ -56,119 +102,178 @@ export default function DevicePage() {
     .sort((a, b) => byTimeDesc(a.measured_at, b.measured_at))
     .slice(0, 50)
   const open = devAlerts.filter((a) => a.state === 'open')
+  // Newest alert / event that carried a GPS fix.
+  const located = [
+    ...devAlerts.map((a) => ({ lat: a.lat, lon: a.lon, fix: a.fix_age_s, at: a.created_at, what: a.type as string })),
+    ...devEvents.map((e) => ({ lat: e.lat, lon: e.lon, fix: e.fix_age_s, at: e.received_at, what: e.type })),
+  ]
+    .filter((l) => l.lat != null && l.lon != null)
+    .sort((a, b) => byTimeDesc(a.at, b.at))[0]
+
+  const startCall = () => device && void call.start(device.id)
+  const callLabel = callBusy && call.deviceId === device?.id ? t('call.inCallShort') : t('call.callWatch')
 
   return (
-    <section>
-      <p>
-        <Link to="/">← Devices</Link>
-      </p>
-      {error && (
-        <p className="error">
-          {error} <button className="secondary" onClick={() => void refresh()}>Retry</button>
-        </p>
-      )}
-      {!loaded && <p className="muted">Loading…</p>}
-      {loaded && !device && !error && <p className="muted">Device not found.</p>}
+    <section className="relative flex flex-col gap-4 sm:gap-5">
+      <Reveal className="self-start">
+        <Link to="/" className="group inline-flex min-h-11 items-center gap-1 font-semibold text-primary">
+          <ChevronLeft className="size-5 transition-transform duration-200 group-hover:-translate-x-0.5" aria-hidden />
+          {t('device.back')}
+        </Link>
+      </Reveal>
+      {error && <ErrorNote message={error} onRetry={() => void refresh()} />}
+      {!loaded && !error && <DeviceSkeleton />}
+      {loaded && !device && !error && <p className="text-muted">{t('device.notFound')}</p>}
       {device && (
         <>
-          <div className="title-row">
-            <h2>
-              {device.name || device.id} <StatusBadge status={computeStatus(device.last_seen, now)} />
-            </h2>
-            <button onClick={() => void call.start(device.id)} disabled={callBusy}>
-              {callBusy && call.deviceId === device.id ? 'In call…' : 'Call watch'}
-            </button>
-          </div>
-          <div className="meta-row">
-            <span className="muted">Last update: {timeAgo(device.last_seen, now)}</span>
-            <Battery percent={device.battery} />
-            <LanguageSelect device={device} onSaved={upsertDevice} />
-          </div>
+          {/* Alerts first, never part of the staggered entrance. */}
+          <AlertStack items={open}>
+            {(a) => <AlertBanner alert={a} onAcknowledged={upsertAlert} onCall={startCall} callBusy={callBusy} />}
+          </AlertStack>
 
-          {open.map((a) => (
-            <AlertBanner key={a.id} alert={a} onAcknowledged={upsertAlert} />
-          ))}
+          {/* slides up smoothly when an acknowledged alert above leaves */}
+          {/* own Stagger: this block mounts after data loads, when the route's Stagger has already run */}
+          <Stagger layout="position" className="flex flex-col gap-4 sm:gap-5">
+            <Reveal className="min-w-0">
+              <h2 className="text-display flex flex-wrap items-center gap-3">
+                <span className="min-w-0 truncate">{device.name || device.id}</span> <StatusBadge status={computeStatus(device.last_seen, now)} />
+              </h2>
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-muted">
+                <Clock className="size-4" aria-hidden />
+                {t('common.lastUpdate', { ago: timeAgo(device.last_seen, now) })}
+              </p>
+            </Reveal>
 
-          <VitalsPanel device={device} history={devVitals} now={now} />
+            {/* Phone: one column in `order`. Desktop: main column (2/3) + side column (1/3). */}
+            <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-3 lg:items-start">
+              <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-5">
+                <div className="order-2 lg:order-none">
+                  <VitalsPanel device={device} history={devVitals} now={now} />
+                </div>
 
-          <h3>Alert history</h3>
-          {devAlerts.length === 0 ? (
-            <p className="muted">No alerts recorded.</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Type</th>
-                    <th>Time</th>
-                    <th>State</th>
-                    <th>SMS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {devAlerts.map((a) => (
-                    <tr key={a.id}>
-                      <td>
-                        <span className={`badge type-${a.type}`}>{a.type.replace('_', ' ')}</span> <SimulatedBadge source={a.source} />
-                      </td>
-                      <td>{fmtTime(a.created_at)}</td>
-                      <td>{alertState(a)}</td>
-                      <td>{smsText(a)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                <Card className="order-6 lg:order-none">
+                  <CardTitle icon={ListTree}>{t('device.timeline')}</CardTitle>
+                  {devEvents.length === 0 ? (
+                    <p className="text-muted">{t('device.noEvents')}</p>
+                  ) : (
+                    <ol className="relative ml-1.5 border-l-2 border-line">
+                      {devEvents.map((e) => (
+                        <li key={e.id} className="relative pb-4 pl-6 last:pb-0">
+                          <span className={`absolute top-2 -left-[7px] size-3 rounded-full ring-4 ring-surface ${eventTone(e.type)}`} aria-hidden="true" />
+                          <div className="flex flex-wrap items-center gap-x-2">
+                            <strong>{eventLabel(e, t)}</strong> <SimulatedBadge source={e.source} />{' '}
+                            <Location lat={e.lat} lon={e.lon} fixAgeS={e.fix_age_s} />
+                          </div>
+                          <div className="text-sm text-muted">
+                            {t('event.meta', {
+                              time: fmtTime(e.device_ts),
+                              value: e.value ?? '—',
+                              mode: e.mode ? t(`mode.${e.mode}`, { defaultValue: e.mode }) : t('event.modeUnknown'),
+                            })}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </Card>
+
+                <Card className="order-7 lg:order-none">
+                  <CardTitle icon={History}>{t('device.alertHistory')}</CardTitle>
+                  {devAlerts.length === 0 ? (
+                    <p className="text-muted">{t('device.noAlerts')}</p>
+                  ) : (
+                    <ul className="divide-y divide-line">
+                      {devAlerts.map((a) => (
+                        <li key={a.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
+                          <div className="flex shrink-0 items-center gap-2 sm:w-44">
+                            <Pill tone={alertTone(a.type)}>{t(`alertShort.${a.type}`, { defaultValue: a.type })}</Pill> <SimulatedBadge source={a.source} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold">{fmtTime(a.created_at)}</div>
+                            <div className="text-muted">
+                              {alertState(a, t)} · {t('alert.sms', { text: smsText(a, t) })}
+                            </div>
+                            {a.lat != null && <Location lat={a.lat} lon={a.lon} fixAgeS={a.fix_age_s} />}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              </div>
+
+              <div className="contents lg:flex lg:flex-col lg:gap-5">
+                <Card className="order-1 lg:order-none">
+                  <CardTitle icon={Phone}>{t('call.title')}</CardTitle>
+                  <p className="mb-3 text-muted">{t('call.help')}</p>
+                  <button className={btn('primary', 'min-h-13 w-full text-lg')} onClick={startCall} disabled={callBusy}>
+                    <Phone className="size-5" aria-hidden />
+                    {callLabel}
+                  </button>
+                </Card>
+
+                <Card className="order-3 lg:order-none">
+                  <CardTitle
+                    icon={BatteryCharging}
+                    right={device.battery != null && device.battery < LOW_BATTERY ? <Pill tone="alert">{t('battery.low')}</Pill> : undefined}
+                  >
+                    {t('battery.title')}
+                  </CardTitle>
+                  <BatteryGauge percent={device.battery} />
+                  <p className="mt-2 text-sm text-muted">
+                    {device.battery == null ? t('battery.unknown') : t('battery.reported', { ago: timeAgo(device.battery_at, now) })}
+                  </p>
+                </Card>
+
+                <Card className="order-4 lg:order-none">
+                  <CardTitle icon={MapPin}>{t('location.title')}</CardTitle>
+                  {located ? (
+                    <>
+                      <p className="font-semibold tabular-nums" aria-label={t('location.coords')}>
+                        {located.lat!.toFixed(5)}, {located.lon!.toFixed(5)}
+                      </p>
+                      <p className="text-sm text-muted">
+                        {t('location.from', { what: t(`event.${located.what}`, { defaultValue: located.what }), ago: timeAgo(located.at, now) })}
+                      </p>
+                      <div className="text-primary">
+                        <Location lat={located.lat} lon={located.lon} fixAgeS={located.fix} />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-muted">{t('location.none')}</p>
+                  )}
+                </Card>
+
+                <Card className="order-8 lg:order-none">
+                  <CardTitle icon={Languages}>{t('watchLang.title')}</CardTitle>
+                  <LanguageSelect device={device} onSaved={upsertDevice} />
+                </Card>
+
+                <Card className="order-9 lg:order-none">
+                  <CardTitle icon={MessageCircle}>{t('device.assistant')}</CardTitle>
+                  {devVoices.length === 0 ? (
+                    <p className="text-muted">{t('device.noAssistant')}</p>
+                  ) : (
+                    <ul className="flex flex-col gap-3">
+                      {devVoices.map((v) => {
+                        const action = ACTION_LABEL[v.action ?? 'none']
+                        return (
+                          <li key={v.id} className="rounded-2xl border border-line/60 bg-sunken/70 p-3">
+                            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                              {fmtTime(v.created_at)} {action && <Pill tone={ACTION_TONE[v.action]}>{t(action)}</Pill>}
+                            </div>
+                            <div className="mt-1 font-semibold">“{v.transcript || t('device.nothingHeard')}”</div>
+                            {v.reply && <div className="mt-1">{v.reply}</div>}
+                            {v.error && <div className="mt-1 text-sm font-semibold text-alert-ink">{t('device.failed', { error: v.error })}</div>}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </Card>
+              </div>
             </div>
-          )}
-
-          <h3>Recent assistant conversations</h3>
-          {devVoices.length === 0 ? (
-            <p className="muted">No assistant conversations yet.</p>
-          ) : (
-            <ul className="voice-list">
-              {devVoices.map((v) => (
-                <li key={v.id}>
-                  <div className="muted">
-                    {fmtTime(v.created_at)}{' '}
-                    {ACTION_LABEL[v.action ?? 'none'] && <span className={`badge action-${v.action}`}>{ACTION_LABEL[v.action]}</span>}
-                  </div>
-                  <div className="q">“{v.transcript || '(nothing heard)'}”</div>
-                  {v.reply && <div>{v.reply}</div>}
-                  {v.error && <div className="err">Failed: {v.error}</div>}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <h3>Recent events</h3>
-          {devEvents.length === 0 ? (
-            <p className="muted">No events yet.</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Type</th>
-                    <th>Value</th>
-                    <th>Mode</th>
-                    <th>Device time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {devEvents.map((e) => (
-                    <tr key={e.id}>
-                      <td>
-                        {EVENT_LABEL[e.type] ?? e.type} <SimulatedBadge source={e.source} />
-                      </td>
-                      <td>{e.value ?? '—'}</td>
-                      <td>{e.mode ?? 'unknown'}</td>
-                      <td>{fmtTime(e.device_ts)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          </Stagger>
         </>
       )}
     </section>

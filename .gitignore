@@ -35,3 +35,9 @@ tmp/
 backend/.device-token
 firmware/diagnostics/tof-check/build-*/
 firmware/diagnostics/pin-check/build-*/
+
+# Firebase / FCM credentials (see app/README.md "Mobile app (Capacitor)")
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+backend/secrets/

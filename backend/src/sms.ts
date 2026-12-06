@@ -21,3 +21,6 @@ export class HttpSmsAdapter implements SmsAdapter {
     if (!res.ok) throw new Error(`httpSMS ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
 }
+
+/** Google Maps link for a location (6 decimals ~ 0.1 m). */
+export const mapsLink = (lat: number, lon: number) => `https://maps.google.com/?q=${lat.toFixed(6)},${lon.toFixed(6)}`;

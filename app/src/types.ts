@@ -39,19 +39,31 @@ export interface DeviceEvent {
   source: 'device' | 'simulated'
   device_ts: string | null
   received_at: string
+  /** GPS location the watch attached (SOS / FALL with a fix < 10 min old), else null */
+  lat?: number | null
+  lon?: number | null
+  /** age of the GPS fix at the event, seconds */
+  fix_age_s?: number | null
+  /** MCP_TOOL_CALL only: server, tool, ok/error, duration */
+  detail?: ToolCallDetail | Record<string, unknown> | null
+  /** MISSED_CALL only, from the watch's view */
+  direction?: 'incoming' | 'outgoing' | null
 }
 
 export interface Alert {
   id: number
   device_id: string
   event_id: string
-  type: 'SOS' | 'FALL' | 'STRAP_OPEN'
+  type: 'SOS' | 'FALL' | 'STRAP_OPEN' | 'MISSED_CALL'
   value: number | null
   source: 'device' | 'simulated'
   state: 'open' | 'acknowledged' | 'cancelled'
   created_at: string
   acknowledged_at: string | null
   acknowledged_by: string | null
+  lat?: number | null
+  lon?: number | null
+  fix_age_s?: number | null
   sms: {
     status: 'pending' | 'sent' | 'failed' | 'none'
     attempts: number
@@ -81,4 +93,46 @@ export interface Caregiver {
   id: number | string
   email: string
   name: string
+}
+
+/** MCP_TOOL_CALL event detail (never contains the tool arguments) */
+export interface ToolCallDetail {
+  server: string
+  tool: string
+  ok: boolean
+  error: string | null
+  duration_ms: number
+}
+
+export interface McpTool {
+  id: number
+  name: string
+  description: string
+  input_schema: Record<string, unknown>
+  enabled: boolean
+  /** true = the watch asks the wearer to say "yes" before running it */
+  is_action: boolean
+  read_only_hint: boolean
+}
+
+export interface McpServer {
+  id: number
+  device_id: string
+  name: string
+  url: string
+  auth_header_name: string | null
+  /** masked, e.g. "••••1234"; the secret is never returned */
+  auth_header_value: string | null
+  enabled: boolean
+  status: 'unknown' | 'connected' | 'error'
+  last_error: string | null
+  last_checked_at: string | null
+  tools: McpTool[]
+}
+
+export interface McpServerInput {
+  name: string
+  url: string
+  header_name?: string | null
+  header_value?: string | null
 }

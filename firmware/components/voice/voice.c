@@ -491,8 +491,12 @@ static void tone_tick(void)
     }
 #endif
     if (now > s_call_deadline_us) {
+        bool missed = s_state == ST_RING_IN;
         call_send_ctrl("hangup");
         end_call("local timeout");
+        if (missed) {
+            bindu_publish(BINDU_EVT_MISSED_CALL, 0);   // alerts: feedback; voice: prompt
+        }
     }
 }
 
@@ -611,7 +615,11 @@ static void handle_msg(voice_msg_type_t m)
         break;
     case VMSG_CALL_END:
         if (s_state == ST_RING_IN || s_state == ST_DIALING || s_state == ST_IN_CALL) {
+            bool missed = s_state == ST_RING_IN;   // caregiver gave up / backend ring timeout
             end_call("remote");
+            if (missed) {
+                bindu_publish(BINDU_EVT_MISSED_CALL, 0);
+            }
         }
         break;
     case VMSG_WS_DOWN:
@@ -644,6 +652,9 @@ static void handle_bus(const qitem_t *it)
         break;
     case BINDU_EVT_LOW_BATTERY:
         play_prompt(PROMPT_LOW_BATTERY, it->t_us);
+        break;
+    case BINDU_EVT_MISSED_CALL:
+        play_prompt(PROMPT_MISSED_CALL, it->t_us);
         break;
     case BINDU_EVT_WAKE_WORD:
         if (s_state == ST_IDLE && bindu_get_mode() == BINDU_MODE_DAY &&
@@ -740,6 +751,7 @@ esp_err_t voice_init(void)
     bindu_subscribe(BINDU_EVT_FALL, on_event, NULL);
     bindu_subscribe(BINDU_EVT_SOS_SENT, on_event, NULL);
     bindu_subscribe(BINDU_EVT_LOW_BATTERY, on_event, NULL);
+    bindu_subscribe(BINDU_EVT_MISSED_CALL, on_event, NULL);
     bindu_subscribe(BINDU_EVT_WAKE_WORD, on_event, NULL);
     bindu_subscribe(BINDU_EVT_CALL_BUTTON, on_event, NULL);
 

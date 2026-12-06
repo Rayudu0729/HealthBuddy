@@ -42,6 +42,7 @@ static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
     [FEEDBACK_STANDUP_WARNING]     = { "STANDUP_WARNING",     { 0 },                                   { 7, 7 } },
     [FEEDBACK_VOICE_LISTEN]        = { "VOICE_LISTEN",        { 0 },                                   { 1 } },
     [FEEDBACK_CALL_RING]           = { "CALL_RING",           { 0 },                                   { 47, 47 } },
+    [FEEDBACK_MISSED_CALL]         = { "MISSED_CALL",         { 120, 120, 120 },                       { 10, 10 } },
 };
 
 static QueueHandle_t s_queue;

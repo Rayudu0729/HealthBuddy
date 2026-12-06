@@ -51,6 +51,7 @@ typedef enum {
     PROMPT_SOS_SENT,
     PROMPT_FALL_CHECK,
     PROMPT_LOW_BATTERY,
+    PROMPT_MISSED_CALL,
     PROMPT_COUNT
 } prompt_id_t;
 

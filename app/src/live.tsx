@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import i18n from './i18n'
 import { api } from './lib/api'
+import { notifyAlert } from './lib/notifications'
+import { isNative, streamUrl } from './lib/platform'
 import type { Alert, CallNotice, Device, DeviceEvent, Vitals, VoiceExchange } from './types'
 
 export type Connection = 'connected' | 'reconnecting' | 'offline'
@@ -50,6 +53,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [connection, setConnection] = useState<Connection>('reconnecting')
   const seq = useRef(0)
+  const devicesRef = useRef<Device[]>([])
+  useEffect(() => {
+    devicesRef.current = devices
+  }, [devices])
 
   const refresh = useCallback(async () => {
     const my = ++seq.current
@@ -76,7 +83,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setLoaded(true)
     } catch (e) {
       if (my !== seq.current) return
-      setError(e instanceof Error ? e.message : 'Failed to load data')
+      setError(e instanceof Error ? e.message : i18n.t('common.loadFailed'))
       setLoaded(true)
     }
   }, [])
@@ -86,7 +93,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let stopped = false
     const connect = () => {
-      es = new EventSource('/api/v1/stream', { withCredentials: true })
+      es = new EventSource(streamUrl(), { withCredentials: !isNative })
       es.onopen = () => {
         setConnection('connected')
         void refresh()
@@ -111,7 +118,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     })
     es.addEventListener('alert', (m) => {
       const a = parse<Alert>(m)
-      if (a) setAlerts((l) => upsertById(l, a))
+      if (!a) return
+      setAlerts((l) => upsertById(l, a))
+      notifyAlert(a, devicesRef.current.find((d) => d.id === a.device_id)?.name)
     })
     es.addEventListener('voice', (m) => {
       const v = parse<VoiceExchange>(m)

@@ -31,6 +31,7 @@ typedef enum {
     FEEDBACK_STANDUP_WARNING,       // gentle "sit down" nudge
     FEEDBACK_VOICE_LISTEN,          // call button held: short haptic click (no buzzer, the mic is open)
     FEEDBACK_CALL_RING,             // incoming call: haptic buzz (the speaker plays the ringtone)
+    FEEDBACK_MISSED_CALL,           // incoming call stopped ringing unanswered: two short beeps + soft double buzz
     FEEDBACK_PATTERN_COUNT
 } feedback_pattern_t;
 

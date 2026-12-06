@@ -14,7 +14,9 @@ export const testVoice: VoiceConfig = {
   ttsModel: 'tts-m', ttsVoice: 'v1', ttsFormat: 'wav', ttsPcmRate: 24000, language: '', timeZone: 'Asia/Kolkata',
 };
 
-export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist'>> } = {}) {
+export const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost'];
+
+export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp'>>; pushEnabled?: boolean } = {}) {
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;
@@ -22,7 +24,7 @@ export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?:
   const bus = new Bus();
   const sms = new FakeSmsAdapter();
   const smsTo = opts.smsTo ?? '+15550001111';
-  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo, voice: opts.voice, ...opts.config }, fetch: opts.fetch });
+  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo, voice: opts.voice, nativeOrigins: NATIVE_ORIGINS, ...opts.config }, fetch: opts.fetch, pushEnabled: () => !!opts.pushEnabled });
   const q = db.query.bind(db) as Db['query'];
 
   async function addDevice(id: string) {

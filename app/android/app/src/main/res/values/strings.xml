@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Bindu</string>
+    <string name="title_activity_main">Bindu</string>
+    <string name="package_name">in.bindu.caregiver</string>
+    <string name="custom_url_scheme">in.bindu.caregiver</string>
+</resources>

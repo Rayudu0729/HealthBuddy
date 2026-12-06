@@ -27,7 +27,7 @@ Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER
 - `POST /api/v1/voice/ask` (device): 16 kHz mono 16-bit WAV in, spoken reply WAV (same format) out. Pipeline via OpenRouter, server-side key only: speech-to-text (`POST /audio/transcriptions`, base64 `input_audio`) -> chat completion (short replies for an elderly user; advises SOS on emergencies) -> text-to-speech (`POST /audio/speech`). TTS output is converted/resampled to 16 kHz in TypeScript (`src/wav.ts`), no ffmpeg. Each exchange is stored in `voice_exchanges` and shown on the dashboard.
 - `/api/v1/call/ws` (WebSocket on the same HTTP server, `ws` package): two-way 16 kHz PCM between watch and dashboard. Call state is in memory, so run one API process. Call start/end are logged as `CALL_STARTED` / `CALL_ENDED` events.
 - Assistant extras: replies in the per-device language (`en`/`hi`/`te`, set on the dashboard), gets the latest vitals and battery as context, and returns `X-Action: none|sos|measure_vitals`. SOS is decided by the chat model (structured JSON output) plus a keyword fallback ("help", "bachao", "madad karo", "kapadandi", "sahayam", native script); the backend never creates the alert — the watch raises its normal SOS.
-- `GET /api/v1/voice/prompt/:name` (device): fixed prompts (`sit_down`, `sos_sent`, `fall_check`, `low_battery`) generated once via TTS per name+language+voice, cached in the `voice_prompts` table, served with an ETag.
+- `GET /api/v1/voice/prompt/:name` (device): fixed prompts (`sit_down`, `sos_sent`, `fall_check`, `low_battery`, `missed_call`) generated once via TTS per name+language+voice, cached in the `voice_prompts` table, served with an ETag.
 - Multilingual TTS limits: OpenRouter's speech API has no language parameter; Gemini 2.5 Flash TTS detects the language from the text. Hindi is a GA locale; Telugu is listed but quality/accent can be weaker — test on the device before relying on it. Other TTS models (e.g. OpenAI voices) may pronounce Hindi/Telugu text poorly. Whisper STT handles all three; mixed-language speech (Hinglish) is transcribed as spoken.
 - Exact device contract: [API.md](API.md).
 - Hosting (Docker, Cloudflare quick tunnel, VPS): [deploy/README.md](deploy/README.md).
@@ -49,6 +49,24 @@ Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER
 | `APP_DIST` | (empty) | Path to the built dashboard (`app/dist`). Set = serve it at `/` on the same origin (production) |
 
 To use a non-Gemini TTS model set `VOICE_TTS_FORMAT=pcm` and the provider's PCM rate. Docs used: [STT](https://openrouter.ai/docs/guides/overview/multimodal/stt), [TTS](https://openrouter.ai/docs/guides/overview/multimodal/tts), [Audio](https://openrouter.ai/docs/guides/overview/multimodal/audio).
+
+## MCP integrations (assistant tools)
+
+Caregivers can connect remote [MCP](https://modelcontextprotocol.io) servers per watch (dashboard → Settings → Integrations); the voice assistant can then call their tools. The backend is the MCP client (`src/mcp.ts`, `@modelcontextprotocol/sdk`, Streamable HTTP only, no stdio, no OAuth). The watch keeps using `/voice/ask` unchanged.
+
+1. Set `MCP_SECRET_KEY` in `.env` (64 hex chars; see `.env.example`). Without it the routes return 503 `mcp_disabled`.
+2. In the dashboard add the server: name, `https://…` URL, optional header (a bare token is sent as `Authorization: Bearer <token>`).
+3. Press **Test / refresh** to list the tools, then turn on the ones the assistant may use. Tools start **off**; tools without `readOnlyHint: true` start as "ask wearer before running".
+4. Ask the watch. Read-only tools run at once; action tools are read back to the wearer, who must say "yes" (or haan / avunu / sari…) within 60 s.
+
+Every tool run is logged as an `MCP_TOOL_CALL` event (server, tool, ok/error, duration; no arguments). API: [API.md](API.md).
+
+**Safety:** only connect servers you trust. Tool output is untrusted text from a third party; the prompt treats it as data, but a model can still be misled, so keep write-type tools on "ask wearer". Emergencies always win: a spoken SOS keyword skips tools and drops any pending action. Auth headers are stored AES-256-GCM encrypted and only shown masked, but a URL that embeds a key (`?key=…`) is stored and shown in plain text — prefer a header. URLs must be HTTPS; addresses that resolve to private, loopback, link-local or cloud-metadata ranges are refused at connect time and redirects are not followed. `MCP_ALLOW_INSECURE=1` relaxes this for local testing only. Timeouts: 10 s connect, 15 s per tool call; responses over 1 MB are rejected. Pending confirmations live in memory (one API process).
+
+| Env var | Default | Purpose |
+| - | - | - |
+| `MCP_SECRET_KEY` | (empty) | 32-byte key (hex or base64) encrypting MCP auth headers; empty = MCP disabled |
+| `MCP_ALLOW_INSECURE` | (empty) | `1` = allow `http://` and private/localhost MCP servers (dev only) |
 
 ## Still stubbed
 

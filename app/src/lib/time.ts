@@ -1,3 +1,4 @@
+import i18n, { currentLanguage, intlLocale } from '../i18n'
 import type { DeviceStatus } from '../types'
 
 export const ONLINE_MS = 2 * 60_000
@@ -14,21 +15,45 @@ export function computeStatus(lastSeen: string | null, now: number): DeviceStatu
   return 'offline'
 }
 
+/** Intl formatters are costly to build; keep one per language + kind. */
+const cache = new Map<string, unknown>()
+function cached<T>(key: string, make: (locale: string) => T): T {
+  const lng = currentLanguage()
+  const k = `${lng}|${key}`
+  if (!cache.has(k)) cache.set(k, make(intlLocale(lng)))
+  return cache.get(k) as T
+}
+
+const relative = () => cached('rel', (l) => new Intl.RelativeTimeFormat(l, { numeric: 'auto', style: 'long' }))
+const dateTime = () => cached('dt', (l) => new Intl.DateTimeFormat(l, { dateStyle: 'medium', timeStyle: 'medium' }))
+const integer = () => cached('int', (l) => new Intl.NumberFormat(l, { maximumFractionDigits: 0 }))
+const percent = () => cached('pct', (l) => new Intl.NumberFormat(l, { style: 'percent', maximumFractionDigits: 0 }))
+const unit = (u: 'second' | 'minute') =>
+  cached(`unit-${u}`, (l) => new Intl.NumberFormat(l, { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: 0 }))
+
+/** "5 seconds ago", "3 minutes ago" … in the current UI language. */
 export function timeAgo(iso: string | null, now: number): string {
-  if (!iso) return 'No data yet'
+  if (!iso) return i18n.t('time.noData')
   const t = Date.parse(iso)
-  if (Number.isNaN(t)) return 'unknown'
+  if (Number.isNaN(t)) return i18n.t('time.unknown')
   const s = Math.max(0, Math.floor((now - t) / 1000))
-  if (s < 60) return `${s} s ago`
+  const rtf = relative()
+  if (s < 60) return rtf.format(-s, 'second')
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m} min ago`
+  if (m < 60) return rtf.format(-m, 'minute')
   const h = Math.floor(m / 60)
-  if (h < 48) return `${h} h ago`
-  return `${Math.floor(h / 24)} d ago`
+  if (h < 48) return rtf.format(-h, 'hour')
+  return rtf.format(-Math.floor(h / 24), 'day')
 }
 
 export function fmtTime(iso: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '—' : dateTime().format(d)
 }
+
+export const fmtInt = (n: number) => integer().format(n)
+/** 0–100 -> "42%" in the current language. */
+export const fmtPercent = (p: number) => percent().format(p / 100)
+/** Age as a short duration: "42 sec" / "3 min". */
+export const fmtAge = (s: number) => (s < 60 ? unit('second').format(Math.round(s)) : unit('minute').format(Math.round(s / 60)))

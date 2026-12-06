@@ -14,7 +14,14 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
   - stand-up guard, battery ADC, ALERT mode exits after SOS
   - I2S audio, OpenRouter AI voice (hold = talk, double-tap = call caregiver, press = accept/hang up), optional wake word
   - pins allocated in Kconfig, listed in [firmware/README.md](../firmware/README.md)
-- **Backend and dashboard:** support for all of the above, voice assistant, live-call WebSocket relay and call panel; deploy files in [backend/deploy](../backend/deploy/README.md). Tests: backend 39/39, app 10/10 pass.
+  - optional NEO-6M GPS (off by default): SOS/FALL carry the last fix if < 10 min old; missed-call cue and prompt on the watch
+- **Backend and dashboard:** support for all of the above, voice assistant, live-call WebSocket relay and call panel, location (Map link in SMS and dashboard) and missed calls (logged both ways; SMS when the wearer's call is unanswered); deploy files in [backend/deploy](../backend/deploy/README.md). Dashboard restyled with Tailwind v4 (responsive: desktop sidebar, phone tab bar, safe-area ready for Capacitor); screenshots in [docs/ui](ui/). Premium redesign with motion (reduced-motion safe) and UI in 6 languages (en/hi/te/mr/ta/kn; translations need native review). Tests: backend 67/67, app 28/28 pass.
+- **Dashboard redesign + languages (uncommitted):** premium teal look with light/dark, motion (`motion/react`, reduced-motion respected, alerts never delayed) and app UI in en/hi/te/mr/ta/kn (lazy-loaded; translations need native-speaker review). See [app/README](../app/README.md).
+- **Caregiver mobile app (Capacitor 9, uncommitted):** Android/iOS projects in `app/`. Native build uses `VITE_API_BASE` with a bearer token. Local notification for SOS/FALL/MISSED_CALL alerts that arrive over SSE. Optional FCM push (Android; backend firebase-admin via `FIREBASE_SERVICE_ACCOUNT_FILE`). See [app/README](../app/README.md). `gradlew assembleDebug` needs SDK platform android-37 (only 36 is installed here). Not run on any phone. iOS push is not wired.
+
+- **MCP integrations (uncommitted):** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant can use their enabled tools (read-only run at once, actions need a spoken "yes"; SOS always wins). Backend-only, no firmware change; needs `MCP_SECRET_KEY`. Tested against an in-process MCP server only, no real third-party server. See [backend/README](../backend/README.md).
+
+- **Brand (uncommitted):** dot + pulse-ring logo in teal and gold, app icons and splash screens for web/PWA/Android/iOS, branded loaders and login hero. Guide: [brand.md](brand.md).
 
 ## Bench evidence (hardware)
 
@@ -26,6 +33,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 
 - Back-pad GPIO numbers; fall/obstacle thresholds, mic gain and volume are guesses.
 - No real OpenRouter or httpSMS calls; Docker image not built.
+- Mobile app: no APK built yet, no phone run, no real FCM send.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
 - SOS line read LOW at boot (possible stuck button); buzzer loudness and motor feel unconfirmed.
 
@@ -33,7 +41,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 
 - OpenRouter API key.
 - Android httpSMS gateway phone with SIM.
-- Optional: NEO-6M GPS.
+- Optional: NEO-6M GPS (driver written, untested; wiring in [firmware/README.md](../firmware/README.md)).
 
 ## Next
 

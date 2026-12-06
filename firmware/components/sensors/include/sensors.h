@@ -1,7 +1,7 @@
 #pragma once
 
-// Vitals (MAX30102, MLX90614) and GPS (NEO-6M) readings.
-// Owner: Member 2.
+// Sensor start-up: starts the NEO-6M GPS reader when enabled (see gps.h).
+// Vitals are in components/vitals.
 
 #include "esp_err.h"
 

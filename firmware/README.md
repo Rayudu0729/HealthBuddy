@@ -90,9 +90,16 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | Call / AI button | 11 (back pad D11) | buttons -> voice (gestures below) |
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
+| GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default |
 
 Avoid: GPIO0 (BOOT), 45/46 (strapping), 3 is only a JTAG strapping pin at reset (fine for the button), 19/20 (USB D-/D+), 21 (user LED), 26-37 (flash/PSRAM). The Plus's back pads D11+ are free GPIOs; the ADC1 battery pin must be GPIO1-10 (Wi-Fi owns ADC2). Verify the back-pad numbers against your board revision before soldering.
 The mic and amp share BCLK/WS (one I2S bus, full duplex). Code uses these symbols, not literals.
+
+## GPS location (NEO-6M, component `gps`, compile-only until the module arrives)
+- Off by default: `CONFIG_BINDU_GPS_ENABLE` (menu *Bindu GPS (NEO-6M)*). Disabled or without a fix, events are sent exactly as before.
+- Wiring: NEO-6M VCC to 3V3 (or 5V if the breakout has its own regulator, check it), GND, module TX → GPIO40 (ESP RX), module RX ← GPIO39 (ESP TX, optional, `-1` = not wired). UART2, 9600 baud. Pins are in *Bindu pin allocation*; with LTE enabled, the modem keeps UART1 on GPIO43/44 (LTE on UART2 is a build error).
+- Parses `$GPRMC/$GNRMC` (status A) and `$GPGGA/$GNGGA` (quality, satellites, HDOP) with checksum check; `gps_get_last_fix()` returns the last valid fix and its age.
+- SOS and FALL events get `"lat"`, `"lon"`, `"fix_age_s"` when the fix is younger than `BINDU_GPS_MAX_FIX_AGE_S` (default 600 s). The location is fixed when the event is queued and stored in NVS (blob layout `SYN2`; older `SYN1` queues are still restored). Untested on hardware.
 
 ## Obstacle warning (VL53L1X, component `obstacle`)
 - VL53L1X at 0x29 on the shared I2C bus (100 kHz), ST ULD v3.5.5 vendored in `components/obstacle/vl53l1x` with its licence. Long-distance mode, 8x8 SPAD ROI, ~14 Hz. Absent sensor: logged, task ends.
@@ -132,7 +139,8 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 **Call / AI button gestures**
 - Idle: hold (>= 0.3 s) and speak, release to send to the assistant (max 15 s). Shorter taps are ignored.
 - Idle: double-tap = call the caregiver (ringback tone until they accept).
-- Incoming call (ringtone + haptic): press = accept. In ALERT mode the watch auto-answers after 5 s.
+- Incoming call (ringtone + haptic): press = accept. In ALERT mode the watch auto-answers after 5 s. If it stops ringing unanswered (caregiver hangs up or 30 s timeout), the watch publishes MISSED_CALL: two beeps + soft buzz and the cached `missed_call` prompt. The backend logs the missed call.
+- Unanswered double-tap call (timeout or reject): error tone; the backend logs it and SMSes the caregiver "Bindu (<name>) tried to call you" (with a map link if a location is known).
 - Dialing or in a call: press = hang up.
 - While the assistant is talking: press = stop it and start a new question.
 - SOS and CANCEL buttons are unchanged.
@@ -141,7 +149,7 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 
 **Calls**: WebSocket `/api/v1/call/ws` (Authorization header), kept open while Wi-Fi is up, reconnect backoff 1-30 s. JSON control `call/ring/accept/reject/hangup/busy`; audio = 20 ms binary frames (640 bytes s16le), jitter buffer (prefill 3 frames), mic ducked to 10 % while the caregiver talks (simple echo control, no AEC).
 
-**Prompts**: `sit_down` (STANDUP_WARNING), `fall_check` (fall countdown starts), `sos_sent` (after SOS is queued), `low_battery` (LOW_BATTERY) are fetched from `/api/v1/voice/prompt/<name>` with If-None-Match, cached on the `storage` FAT partition (`/store/prompts`), refreshed at boot and every 24 h. Not cached = silent (buzzer/haptic as before). Played only when the voice task is idle.
+**Prompts**: `sit_down` (STANDUP_WARNING), `fall_check` (fall countdown starts), `sos_sent` (after SOS is queued), `low_battery` (LOW_BATTERY), `missed_call` (MISSED_CALL: an incoming call stopped ringing unanswered) are fetched from `/api/v1/voice/prompt/<name>` with If-None-Match, cached on the `storage` FAT partition (`/store/prompts`), refreshed at boot and every 24 h. Not cached = silent (buzzer/haptic as before). Played only when the voice task is idle.
 
 **Wake word** (off by default): ESP-SR WakeNet, built-in English "Hi ESP" (`wn9_hiesp`). Build:
 `idf.py -B build-ww -DSDKCONFIG=build-ww/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.wakeword" build`;

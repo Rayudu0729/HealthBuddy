@@ -54,6 +54,36 @@ describe('device ingestion', () => {
     expect((await c.q('SELECT * FROM alerts')).rows).toHaveLength(1);
   });
 
+  it('stores an optional GPS location, returns it and adds a map link to the SMS', async () => {
+    const r = await post(tokenA, ev('SOS', { lat: 17.385, lon: 78.4867, fix_age_s: 42 }));
+    expect(r.status).toBe(201);
+    expect(r.body.event).toMatchObject({ lat: 17.385, lon: 78.4867, fix_age_s: 42, direction: null });
+    expect(r.body.alert).toMatchObject({ lat: 17.385, lon: 78.4867, fix_age_s: 42 });
+    const sms = (await c.q('SELECT content FROM sms_outbox')).rows[0].content as string;
+    expect(sms).toContain(' Location: https://maps.google.com/?q=17.385000,78.486700 (GPS fix 42 s old)');
+
+    const plain = await post(tokenA, ev('FALL', { value: 3.1 }));
+    expect(plain.body.event).toMatchObject({ lat: null, lon: null, fix_age_s: null });
+    const sms2 = (await c.q('SELECT content FROM sms_outbox ORDER BY id')).rows[1].content as string;
+    expect(sms2).not.toContain('maps.google.com');
+
+    const agent = await login('a@x.io');
+    const events = (await agent.get('/api/v1/devices/dev-a/events')).body.events;
+    expect(events[1]).toMatchObject({ type: 'SOS', lat: 17.385, lon: 78.4867, fix_age_s: 42 });
+    const alerts = (await agent.get('/api/v1/devices/dev-a/alerts')).body.alerts;
+    expect(alerts[1]).toMatchObject({ type: 'SOS', lat: 17.385, lon: 78.4867, fix_age_s: 42 });
+  });
+
+  it('validates the location fields', async () => {
+    expect((await post(tokenA, ev('SOS', { lat: 91, lon: 0 }))).status).toBe(400);
+    expect((await post(tokenA, ev('SOS', { lat: 0, lon: 181 }))).status).toBe(400);
+    expect((await post(tokenA, ev('SOS', { lat: 10 }))).status).toBe(400);
+    expect((await post(tokenA, ev('SOS', { fix_age_s: 5 }))).status).toBe(400);
+    expect((await post(tokenA, ev('SOS', { lat: 1, lon: 2, fix_age_s: -1 }))).status).toBe(400);
+    expect((await post(tokenA, ev('SOS', { lat: 1, lon: 2, fix_age_s: 1.5 }))).status).toBe(400);
+    expect((await post(tokenA, ev('MISSED_CALL'))).status).toBe(201);
+  });
+
   it('updates last_seen on heartbeat and creates no alert', async () => {
     const r = await post(tokenA, ev('HEARTBEAT', { source: 'simulated' }));
     expect(r.status).toBe(201);

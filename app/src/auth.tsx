@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './lib/api'
+import { unregisterPush } from './lib/notifications'
 import type { Caregiver } from './types'
 
 interface AuthCtx {
@@ -34,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await unregisterPush()
       await api.logout()
     } finally {
       setCaregiver(null)

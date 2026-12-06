@@ -13,6 +13,10 @@ export const config = {
   databaseUrl: e.DATABASE_URL || 'postgres://bindu:bindu@localhost:5432/bindu',
   sessionSecret: e.SESSION_SECRET || 'dev-only-insecure-secret',
   dashboardOrigin: e.DASHBOARD_ORIGIN || 'http://localhost:5173',
+  /** Capacitor app webview origins (Android https://localhost, iOS capacitor://localhost): CORS without cookies, bearer token auth. */
+  nativeOrigins: (e.NATIVE_ORIGINS ?? 'capacitor://localhost,https://localhost').split(',').map((s) => s.trim()).filter(Boolean),
+  /** Firebase service-account JSON for FCM pushes; empty = push disabled. Never commit the file. */
+  firebaseServiceAccountFile: e.FIREBASE_SERVICE_ACCOUNT_FILE || '',
   httpsmsApiKey: e.HTTPSMS_API_KEY || '',
   httpsmsFrom: e.HTTPSMS_FROM || '',
   caregiverSmsTo: e.CAREGIVER_SMS_TO || '',
@@ -30,6 +34,12 @@ export const config = {
     language: e.VOICE_LANGUAGE || '',
     /** IANA time zone used for "current time" / "measured at" in the assistant prompt. */
     timeZone: e.VOICE_TIMEZONE || 'Asia/Kolkata',
+  },
+  mcp: {
+    /** 32-byte AES-256-GCM key for MCP server auth headers (64 hex chars or base64). Empty = MCP integrations disabled. */
+    secretKey: e.MCP_SECRET_KEY || '',
+    /** Dev only: allow http:// to localhost / private addresses and skip the SSRF address guard. */
+    allowInsecure: e.MCP_ALLOW_INSECURE === '1' || e.MCP_ALLOW_INSECURE === 'true',
   },
   /** Express 'trust proxy' (X-Forwarded-Proto/For from Cloudflare tunnel, nginx, Docker). */
   trustProxy: parseTrustProxy(e.TRUST_PROXY),

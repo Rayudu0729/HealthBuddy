@@ -88,4 +88,22 @@ menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
             ADC1 covers GPIO1..GPIO10 only (Wi-Fi blocks ADC2). Default GPIO10 = the
             Plus back pad D16 / "ADC_BAT" in Seeed's pin map.
 
+    config BINDU_PIN_GPS_RX
+        int "GPS UART RX (ESP32 <- NEO-6M TX)"
+        depends on BINDU_GPS_ENABLE
+        range 0 48
+        default 40
+        help
+            Back pad GPIO40 (verify the pad label against your board revision).
+            NMEA arrives here at 9600 baud on UART2.
+
+    config BINDU_PIN_GPS_TX
+        int "GPS UART TX (ESP32 -> NEO-6M RX), -1 = not wired"
+        depends on BINDU_GPS_ENABLE
+        range -1 48
+        default 39
+        help
+            Back pad GPIO39. The driver only listens (NMEA defaults of the NEO-6M);
+            wire it to send UBX configuration later, or set -1 to leave it free.
+
 endmenu

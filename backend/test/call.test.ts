@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import type { BusMessage } from '../src/bus';
 import { attachCallServer } from '../src/call';
-import { setup } from './helpers';
+import { NATIVE_ORIGINS, setup } from './helpers';
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
 let c: Ctx;
@@ -67,7 +67,7 @@ beforeEach(async () => {
   busLog = [];
   c.bus.subscribe((m) => busLog.push(m));
   server = http.createServer(c.app);
-  calls = attachCallServer(server, { db: c.db, bus: c.bus, sessionMiddleware: c.app.locals.sessionMiddleware, dashboardOrigin: 'http://localhost:5173', ringTimeoutMs: 300 });
+  calls = attachCallServer(server, { db: c.db, bus: c.bus, sessionMiddleware: c.app.locals.sessionMiddleware, dashboardOrigin: 'http://localhost:5173', nativeOrigins: NATIVE_ORIGINS, caregiverSmsTo: '+15550001111', ringTimeoutMs: 300 });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
   cookie = await loginCookie('a@x.io');
@@ -90,6 +90,19 @@ describe('call websocket auth', () => {
     expect(d.ws.readyState).toBe(WebSocket.OPEN);
     expect(g.ws.readyState).toBe(WebSocket.OPEN);
     expect(calls.isDeviceConnected('dev-a')).toBe(true);
+  });
+
+  it('native app origin authenticates with ?access_token= and never with the cookie', async () => {
+    const res = await request(c.app).post('/api/v1/auth/login').send({ email: 'a@x.io', password: 'pw12345', client: 'native' });
+    const t = res.body.token as string;
+    const native = { Origin: 'capacitor://localhost' };
+    await expect(connect({ ...native, Cookie: cookie }, '?device=dev-a')).rejects.toThrow('HTTP 401');
+    await expect(connect(native, '?device=dev-a&access_token=wrong')).rejects.toThrow('HTTP 401');
+    await expect(connect(native, `?device=dev-b&access_token=${t}`)).rejects.toThrow('HTTP 404');
+    // the query token is not accepted from the web origin (cookie only there)
+    await expect(connect({ Origin: 'http://localhost:5173' }, `?device=dev-a&access_token=${t}`)).rejects.toThrow('HTTP 401');
+    const g = await connect({ Origin: 'https://localhost' }, `?device=dev-a&access_token=${t}`);
+    expect(g.ws.readyState).toBe(WebSocket.OPEN);
   });
 });
 
@@ -161,7 +174,51 @@ describe('call flow', () => {
     expect(await g.next()).toEqual({ type: 'hangup' });
     expect(calls.state('dev-a')).toBe('idle');
     await tick();
-    expect((await c.q('SELECT * FROM events')).rows).toHaveLength(0); // never active -> nothing logged
+    // never active -> no CALL_STARTED/ENDED; the timeout is a missed incoming call (no alert, no SMS)
+    const evs = (await c.q('SELECT type, direction FROM events')).rows;
+    expect(evs).toEqual([{ type: 'MISSED_CALL', direction: 'incoming' }]);
+    expect((await c.q('SELECT * FROM alerts')).rows).toHaveLength(0);
+    const missed = busLog.find((m) => m.kind === 'event');
+    expect(missed?.data).toMatchObject({ type: 'MISSED_CALL', direction: 'incoming', device_id: 'dev-a' });
+  });
+
+  it('wearer call nobody answers -> MISSED_CALL outgoing, alert and SMS with last known location', async () => {
+    await c.q(
+      `INSERT INTO events (device_id, event_id, type, device_ts, lat, lon, fix_age_s) VALUES ('dev-a', 'e1', 'SOS', now(), 17.385, 78.4867, 12)`,
+    );
+    const d = await device();
+    d.send({ type: 'call' });
+    expect(await d.next()).toEqual({ type: 'hangup' }); // ring timeout
+    await tick(100);
+    const ev = (await c.q("SELECT type, direction FROM events WHERE type = 'MISSED_CALL'")).rows;
+    expect(ev).toEqual([{ type: 'MISSED_CALL', direction: 'outgoing' }]);
+    const alerts = (await c.q('SELECT * FROM alerts')).rows;
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({ type: 'MISSED_CALL', state: 'open' });
+    const sms = (await c.q('SELECT * FROM sms_outbox')).rows;
+    expect(sms).toHaveLength(1);
+    expect(sms[0].content).toMatch(/^Bindu \(Watch dev-a\) tried to call you\. Last known location: https:\/\/maps\.google\.com\/\?q=17\.385000,78\.486700 /);
+    expect(busLog.some((m) => m.kind === 'alert' && (m.data as { type: string }).type === 'MISSED_CALL')).toBe(true);
+  });
+
+  it('caregiver rejecting the wearer call is a missed outgoing call; wearer cancelling is not', async () => {
+    const d = await device();
+    const g = await caregiver();
+    d.send({ type: 'call' });
+    expect(await g.next()).toEqual({ type: 'ring' });
+    d.send({ type: 'hangup' }); // wearer gave up
+    expect(await g.next()).toEqual({ type: 'hangup' });
+    await tick();
+    expect((await c.q('SELECT * FROM events')).rows).toHaveLength(0);
+
+    d.send({ type: 'call' });
+    expect(await g.next()).toEqual({ type: 'ring' });
+    g.send({ type: 'reject' });
+    expect(await d.next()).toEqual({ type: 'reject' });
+    await tick(100);
+    expect((await c.q('SELECT type, direction FROM events')).rows).toEqual([{ type: 'MISSED_CALL', direction: 'outgoing' }]);
+    const sms = (await c.q('SELECT content FROM sms_outbox')).rows;
+    expect(sms).toEqual([{ content: 'Bindu (Watch dev-a) tried to call you' }]);
   });
 
   it('a dropped connection hangs up the other side', async () => {

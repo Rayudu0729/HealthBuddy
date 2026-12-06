@@ -7,6 +7,7 @@ import { Bus } from './bus';
 import { attachCallServer } from './call';
 import { config } from './config';
 import { startOutboxWorker } from './outbox';
+import { createFcmSender, startPushNotifier } from './push';
 import { FakeSmsAdapter, HttpSmsAdapter } from './sms';
 
 const db = new Pool({ connectionString: config.databaseUrl });
@@ -15,13 +16,21 @@ const useHttp = !!config.httpsmsApiKey;
 const sms = useHttp ? new HttpSmsAdapter(config.httpsmsApiKey, config.httpsmsFrom) : new FakeSmsAdapter();
 const PgStore = connectPgSimple(session);
 
-const app = createApp({ db, bus, config, sessionStore: new PgStore({ pool: db, tableName: 'session' }) });
+let pushOn = false;
+createFcmSender(config.firebaseServiceAccountFile).then((sender) => {
+  if (!sender) return;
+  startPushNotifier({ db, bus, sender });
+  pushOn = true;
+  console.log('[push] FCM push enabled');
+}).catch((e) => console.error('[push] FCM init failed, push disabled:', (e as Error).message));
+const app = createApp({ db, bus, config, sessionStore: new PgStore({ pool: db, tableName: 'session' }), pushEnabled: () => pushOn });
 const worker = startOutboxWorker({ db, sms, bus });
 const server = http.createServer(app);
-const calls = attachCallServer(server, { db, bus, sessionMiddleware: app.locals.sessionMiddleware, dashboardOrigin: config.dashboardOrigin });
+const calls = attachCallServer(server, { db, bus, sessionMiddleware: app.locals.sessionMiddleware, dashboardOrigin: config.dashboardOrigin, nativeOrigins: config.nativeOrigins, caregiverSmsTo: config.caregiverSmsTo });
 server.listen(config.port, () => {
   console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'fake'}, voice: ${config.voice.apiKey ? 'OpenRouter' : 'disabled'})`);
   if (config.sessionSecret === 'dev-only-insecure-secret') console.warn('SESSION_SECRET not set: using insecure dev secret');
+  if (config.mcp.allowInsecure) console.warn('[mcp] MCP_ALLOW_INSECURE=1: http and private MCP server addresses allowed (dev only)');
 });
 
 function shutdown() {

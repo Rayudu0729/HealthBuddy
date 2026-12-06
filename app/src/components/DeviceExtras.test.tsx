@@ -30,7 +30,7 @@ it('renders latest vitals with age, sparklines and the uncalibrated label', () =
   expect(screen.getByText('uncalibrated demo readings')).toBeInTheDocument()
   expect(screen.getByText('80')).toBeInTheDocument()
   expect(screen.getByText('95')).toBeInTheDocument()
-  expect(screen.getByText('Measured 5 min ago')).toBeInTheDocument()
+  expect(screen.getByText('Measured 5 minutes ago')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Heart rate trend' })).toBeInTheDocument()
   expect(screen.getByText('History (2)')).toBeInTheDocument()
 })

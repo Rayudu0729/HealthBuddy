@@ -2,6 +2,9 @@ import type { Db } from './db';
 
 type Q = Db['query'];
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string | Date).toISOString());
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+/** lat / lon / fix_age_s columns (events and alerts); all null when no GPS fix was attached. */
+const location = (r: any) => ({ lat: num(r.lat), lon: num(r.lon), fix_age_s: num(r.fix_age_s) });
 
 export function deviceStatus(lastSeen: Date | string | null, now = Date.now()): 'online' | 'stale' | 'offline' {
   if (!lastSeen) return 'offline';
@@ -62,7 +65,13 @@ export function mapEvent(r: any) {
     id: r.id, device_id: r.device_id, event_id: r.event_id, type: r.type,
     value: r.value == null ? null : Number(r.value), mode: r.mode ?? null, source: r.source,
     device_ts: iso(r.device_ts), received_at: iso(r.received_at),
+    ...location(r), direction: r.direction ?? null, detail: parseDetail(r.detail),
   };
+}
+
+function parseDetail(v: unknown): Record<string, unknown> | null {
+  if (v == null) return null;
+  try { return JSON.parse(String(v)); } catch { return null; }
 }
 
 export async function listEvents(q: Q, deviceId: string, limit: number) {
@@ -81,6 +90,7 @@ export function mapAlert(r: any) {
     id: r.id, device_id: r.device_id, event_id: r.event_id, type: r.type,
     value: r.value == null ? null : Number(r.value), source: r.source, state: r.state,
     created_at: iso(r.created_at), acknowledged_at: iso(r.acknowledged_at), acknowledged_by: r.acked_by_email ?? null,
+    ...location(r),
     sms: {
       status: r.sms_status ?? 'none', attempts: Number(r.sms_attempts ?? 0),
       last_error: r.sms_last_error ?? null, sent_at: iso(r.sms_sent_at),
@@ -123,15 +133,25 @@ export async function listVoice(q: Q, deviceId: string, limit: number) {
   return rows.map(mapVoice);
 }
 
-/** Server-generated event (e.g. CALL_STARTED / CALL_ENDED): no alert, no SMS. */
-export async function insertServerEvent(q: Q, deviceId: string, type: string, value: number | null, eventId: string) {
+/** Server-generated event (e.g. CALL_STARTED / CALL_ENDED / MISSED_CALL / MCP_TOOL_CALL): no alert, no SMS. */
+export async function insertServerEvent(q: Q, deviceId: string, type: string, value: number | null, eventId: string, direction: string | null = null,
+  detail: Record<string, unknown> | null = null) {
   const now = new Date();
   const { rows } = await q(
-    `INSERT INTO events (device_id, event_id, type, value, mode, source, device_ts, received_at)
-     VALUES ($1,$2,$3,$4,NULL,'device',$5,$5) RETURNING *`,
-    [deviceId, eventId, type, value, now],
+    `INSERT INTO events (device_id, event_id, type, value, mode, source, device_ts, received_at, direction, detail)
+     VALUES ($1,$2,$3,$4,NULL,'device',$5,$5,$6,$7) RETURNING *`,
+    [deviceId, eventId, type, value, now, direction, detail ? JSON.stringify(detail) : null],
   );
   return mapEvent(rows[0]);
+}
+
+/** Newest location the watch reported (any event carrying lat/lon), or null. */
+export async function lastLocation(q: Q, deviceId: string) {
+  const { rows } = await q(
+    'SELECT lat, lon, fix_age_s, device_ts FROM events WHERE device_id = $1 AND lat IS NOT NULL ORDER BY id DESC LIMIT 1',
+    [deviceId],
+  );
+  return rows[0] ? { lat: Number(rows[0].lat), lon: Number(rows[0].lon), at: iso(rows[0].device_ts)! } : null;
 }
 
 export function mapVitals(r: any) {

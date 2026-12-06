@@ -2,8 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b6e66" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#07110f" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Live SOS, fall and vitals alerts from the Bindu safety watch." />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Bindu – Caregiver dashboard</title>
+    <!-- Paint the brand canvas before CSS/JS load so the splash never flashes white in dark mode. -->
+    <style>
+      html { background: #edf4f1; }
+      @media (prefers-color-scheme: dark) { html { background: #07110f; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

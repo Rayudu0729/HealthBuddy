@@ -24,6 +24,12 @@ static const pin_t PINS[] = {
 #ifdef CONFIG_BINDU_STRAP_ENABLE
     { "strap reed", CONFIG_BINDU_STRAP_GPIO },
 #endif
+#ifdef CONFIG_BINDU_GPS_ENABLE
+    { "GPS RX", BINDU_PIN_GPS_RX },
+#if CONFIG_BINDU_PIN_GPS_TX >= 0
+    { "GPS TX", BINDU_PIN_GPS_TX },
+#endif
+#endif
 #ifdef CONFIG_BINDU_UPLINK_LTE
     { "modem TX", CONFIG_BINDU_LTE_TX_GPIO },
     { "modem RX", CONFIG_BINDU_LTE_RX_GPIO },

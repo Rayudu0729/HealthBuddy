@@ -18,6 +18,10 @@
 #define BINDU_PIN_CALL_BUTTON    CONFIG_BINDU_PIN_CALL_BUTTON
 #define BINDU_PIN_MPU_INT        CONFIG_BINDU_PIN_MPU_INT
 #define BINDU_PIN_BATTERY_ADC    CONFIG_BINDU_PIN_BATTERY_ADC
+#ifdef CONFIG_BINDU_GPS_ENABLE
+#define BINDU_PIN_GPS_RX         CONFIG_BINDU_PIN_GPS_RX
+#define BINDU_PIN_GPS_TX         CONFIG_BINDU_PIN_GPS_TX   // -1 = not wired
+#endif
 
 // Logs an error for every GPIO that is assigned twice. Call once at boot.
 void pins_check(void);

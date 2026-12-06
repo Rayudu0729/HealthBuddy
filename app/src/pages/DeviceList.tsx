@@ -1,48 +1,94 @@
-import { Link } from 'react-router-dom'
+import { ChevronRight, Clock, Watch } from 'lucide-react'
+import { motion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { useCall } from '../call'
+import { AlertBanner, AlertStack, isCritical } from '../components/AlertBanner'
 import { Battery } from '../components/Battery'
+import { devicePath, openAlertCount } from '../components/Nav'
 import { StatusBadge } from '../components/StatusBadge'
+import { CardsSkeleton } from '../components/brand/Loader'
+import { EmptyState, ErrorNote, PageTitle, Pill, REVEAL } from '../components/ui'
 import { useLive } from '../live'
 import { computeStatus, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
 
 export default function DeviceList() {
-  const { devices, alerts, loaded, error, refresh } = useLive()
+  const { t } = useTranslation()
+  const { devices, alerts, loaded, error, refresh, upsertAlert } = useLive()
+  const call = useCall()
+  const navigate = useNavigate()
   const now = useNow()
+  const callBusy = call.status !== 'idle' && call.status !== 'ended'
+  // Emergencies across all watches go first, newest on top.
+  const critical = alerts
+    .filter((a) => a.state === 'open' && isCritical(a))
+    .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
+  const nameOf = (id: string) => devices.find((d) => d.id === id)?.name || id
 
   return (
-    <section>
-      <h2>Devices</h2>
-      {error && (
-        <p className="error">
-          {error} <button className="secondary" onClick={() => void refresh()}>Retry</button>
-        </p>
-      )}
-      {!loaded && <p className="muted">Loading…</p>}
-      {loaded && !error && devices.length === 0 && <p className="muted">No devices are assigned to you yet.</p>}
-      <ul className="list">
-        {devices.map((d) => {
-          const mine = alerts.filter((a) => a.device_id === d.id)
-          const open = mine.length > 0 ? mine.filter((a) => a.state === 'open').length : d.open_alerts
-          return (
-            <li key={d.id}>
-              <Link to={`/devices/${encodeURIComponent(d.id)}`} className="card device-row">
-                <div>
-                  <strong>{d.name || d.id}</strong>
-                  <div className="muted">{d.id}</div>
-                  <div className="muted">Last update: {timeAgo(d.last_seen, now)}</div>
-                  <div className="muted">
+    <section className="relative flex flex-col gap-4 sm:gap-5">
+      <AlertStack items={critical}>
+        {(a) => (
+          <AlertBanner
+            alert={a}
+            deviceName={nameOf(a.device_id)}
+            onAcknowledged={upsertAlert}
+            callBusy={callBusy}
+            onCall={() => {
+              void call.start(a.device_id)
+              navigate(devicePath(a.device_id))
+            }}
+          />
+        )}
+      </AlertStack>
+      <motion.div layout="position" className="flex flex-col gap-4 sm:gap-5">
+        <PageTitle subtitle={t('devices.subtitle')}>{t('devices.title')}</PageTitle>
+        {error && <ErrorNote message={error} onRetry={() => void refresh()} />}
+        {!loaded && !error && <CardsSkeleton heading={false} />}
+        {loaded && !error && devices.length === 0 && (
+          <EmptyState icon={Watch} title={t('devices.empty')}>
+            {t('devices.emptyHelp')}
+          </EmptyState>
+        )}
+        <ul className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {devices.map((d) => {
+            const open = openAlertCount(d, alerts)
+            return (
+              <motion.li key={d.id} variants={REVEAL}>
+                <Link
+                  to={devicePath(d.id)}
+                  className={`lift group flex h-full flex-col gap-4 rounded-card border bg-surface p-5 shadow-card active:scale-[0.99] ${
+                    open > 0 ? 'border-alert/60' : 'border-line/80 hover:border-primary/50'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary-soft to-ok-soft text-primary-ink ring-1 ring-primary/10">
+                      <Watch className="size-6" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <strong className="block truncate font-display text-2xl leading-tight font-semibold">{d.name || d.id}</strong>
+                      <div className="truncate text-sm text-muted">{d.id}</div>
+                    </div>
+                    <ChevronRight className="size-6 shrink-0 text-muted transition-transform duration-200 group-hover:translate-x-1" aria-hidden />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={computeStatus(d.last_seen, now)} />
+                    {open > 0 && <Pill tone="alert">{t('devices.openAlerts', { count: open })}</Pill>}
+                  </div>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line/80 pt-3">
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <Clock className="size-4 shrink-0" aria-hidden />
+                      {t('common.lastUpdate', { ago: timeAgo(d.last_seen, now) })}
+                    </span>
                     <Battery percent={d.battery ?? null} />
                   </div>
-                </div>
-                <div className="right">
-                  <StatusBadge status={computeStatus(d.last_seen, now)} />
-                  {open > 0 && <span className="badge alerts">{open} open alert{open > 1 ? 's' : ''}</span>}
-                </div>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+                </Link>
+              </motion.li>
+            )
+          })}
+        </ul>
+      </motion.div>
     </section>
   )
 }

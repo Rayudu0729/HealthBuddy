@@ -9,7 +9,9 @@ import { z } from 'zod';
 import type { Bus } from './bus';
 import type { Config } from './config';
 import { tx, type Db } from './db';
+import { McpError, McpService, serverBody, serverPatch, toolPatch, type McpConfig } from './mcp';
 import * as repo from './repo';
+import { mapsLink } from './sms';
 import { MAX_PCM_BYTES, OUT_RATE, PROMPTS, ProviderError, promptEtag, runVoicePipeline, synthesize, type FetchFn, type VoiceConfig } from './voice';
 import { parseWav } from './wav';
 
@@ -25,8 +27,10 @@ declare global {
 export interface AppDeps {
   db: Db;
   bus: Bus;
-  config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig }
-    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist'>>;
+  config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig; mcp?: McpConfig }
+    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins'>>;
+  /** true when FCM push is configured (reported to the app by POST /push/register). */
+  pushEnabled?: () => boolean;
   /** express-session store; defaults to MemoryStore (tests). Server passes connect-pg-simple. */
   sessionStore?: session.Store;
   /** fetch used for OpenRouter calls (tests inject a mock). */
@@ -48,7 +52,7 @@ class HttpError extends Error {
 
 const eventBody = z.object({
   event_id: z.uuid(),
-  type: z.enum(['SOS', 'FALL', 'FALL_CANCELLED', 'HEARTBEAT', 'STRAP_OPEN', 'STRAP_CLOSED', 'VITALS', 'BATTERY_LOW', 'STANDUP_WARNING']),
+  type: z.enum(['SOS', 'FALL', 'FALL_CANCELLED', 'HEARTBEAT', 'STRAP_OPEN', 'STRAP_CLOSED', 'VITALS', 'BATTERY_LOW', 'STANDUP_WARNING', 'MISSED_CALL']),
   value: z.number().finite().optional(),
   ts: z.iso.datetime({ offset: true }),
   mode: z.enum(['DAY', 'NIGHT', 'ALERT', 'SAFETY']).optional(),
@@ -56,14 +60,34 @@ const eventBody = z.object({
   hr: z.number().int().min(20).max(250).optional(),
   spo2: z.number().int().min(50).max(100).optional(),
   battery: z.number().int().min(0).max(100).optional(),
+  lat: z.number().finite().min(-90).max(90).optional(),
+  lon: z.number().finite().min(-180).max(180).optional(),
+  fix_age_s: z.number().int().min(0).max(86400).optional(),
 }).superRefine((b, ctx) => {
+  if ((b.lat === undefined) !== (b.lon === undefined) || (b.fix_age_s !== undefined && b.lat === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['lat'], message: 'lat and lon must be sent together (fix_age_s only with them)' });
+  }
   if (b.type === 'VITALS' && (b.hr === undefined || b.spo2 === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250) and spo2 (50..100)' });
   }
 });
 const patchDeviceBody = z.object({ language: z.enum(repo.LANGUAGES) }).strict();
 const limitQuery = z.coerce.number().int().min(1).max(200).default(50);
-const loginBody = z.object({ email: z.string().min(1), password: z.string().min(1) });
+const loginBody = z.object({ email: z.string().min(1), password: z.string().min(1), client: z.enum(['web', 'native']).optional() });
+const pushRegisterBody = z.object({ token: z.string().min(1).max(4096), platform: z.enum(['android', 'ios']) });
+const pushUnregisterBody = z.object({ token: z.string().min(1).max(4096) });
+/** Native app bearer token lifetime (the web session cookie stays 7 days). */
+export const NATIVE_TOKEN_DAYS = 30;
+
+/** Caregiver for a native-app bearer token (valid, not revoked, not expired), or null. */
+export async function caregiverByToken(q: Db['query'], raw: string): Promise<{ id: number; email: string; name: string } | null> {
+  const { rows } = await q(
+    `SELECT c.id, c.email, c.name FROM caregiver_tokens t JOIN caregivers c ON c.id = t.caregiver_id
+     WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > $2`,
+    [hashToken(raw), new Date()],
+  );
+  return rows[0] ?? null;
+}
 
 // Valid bcrypt hash used to keep login timing similar for unknown emails.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 8);
@@ -74,7 +98,14 @@ export function createApp(deps: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ?? false);
-  app.use(cors({ origin: config.dashboardOrigin, credentials: true }));
+  // Web dashboard: cookies, credentialed CORS for DASHBOARD_ORIGIN only. Native app webview origins:
+  // CORS without credentials (they authenticate with a bearer token, never the cookie).
+  const nativeOrigins = new Set(config.nativeOrigins ?? []);
+  app.use(cors((req, cb) => {
+    const origin = req.headers.origin;
+    if (origin && origin !== config.dashboardOrigin && nativeOrigins.has(origin)) return cb(null, { origin, credentials: false });
+    cb(null, { origin: config.dashboardOrigin, credentials: true });
+  }));
   app.use(express.json({ limit: '32kb' }));
   const sessionMw = session({
     store: deps.sessionStore,
@@ -87,6 +118,9 @@ export function createApp(deps: AppDeps) {
   app.use(sessionMw);
   // Shared with the call WebSocket upgrade handler (src/call.ts).
   app.locals.sessionMiddleware = sessionMw;
+  const mcp = new McpService(q, bus, config.mcp);
+  app.locals.mcp = mcp;
+  if (config.mcp && !mcp.enabled) console.warn(`[mcp] ${mcp.disabledReason}`);
 
   const api = express.Router();
 
@@ -112,9 +146,9 @@ export function createApp(deps: AppDeps) {
       const existing = await tq('SELECT id FROM events WHERE device_id = $1 AND event_id = $2', [deviceId, b.event_id]);
       if (existing.rows[0]) return { duplicate: true as const };
       const ins = await tq(
-        `INSERT INTO events (device_id, event_id, type, value, mode, source, device_ts, received_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-        [deviceId, b.event_id, b.type, b.value ?? null, b.mode ?? null, source, new Date(b.ts), new Date()],
+        `INSERT INTO events (device_id, event_id, type, value, mode, source, device_ts, received_at, lat, lon, fix_age_s)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+        [deviceId, b.event_id, b.type, b.value ?? null, b.mode ?? null, source, new Date(b.ts), new Date(), b.lat ?? null, b.lon ?? null, b.fix_age_s ?? null],
       );
       const event = repo.mapEvent(ins.rows[0]);
       await tq('UPDATE devices SET last_seen = $2 WHERE id = $1', [deviceId, new Date()]);
@@ -137,9 +171,9 @@ export function createApp(deps: AppDeps) {
       const changed: number[] = [];
       if (ALERT_TYPES.has(b.type)) {
         const a = await tq(
-          `INSERT INTO alerts (device_id, event_id, type, value, source, state, created_at)
-           VALUES ($1,$2,$3,$4,$5,'open',$6) RETURNING id`,
-          [deviceId, b.event_id, b.type, b.value ?? null, source, new Date()],
+          `INSERT INTO alerts (device_id, event_id, type, value, source, state, created_at, lat, lon, fix_age_s)
+           VALUES ($1,$2,$3,$4,$5,'open',$6,$7,$8,$9) RETURNING id`,
+          [deviceId, b.event_id, b.type, b.value ?? null, source, new Date(), b.lat ?? null, b.lon ?? null, b.fix_age_s ?? null],
         );
         changed.push(a.rows[0].id);
         if (config.caregiverSmsTo) {
@@ -147,6 +181,9 @@ export function createApp(deps: AppDeps) {
           if (b.type === 'STRAP_OPEN') {
             const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
             content = `${d.rows[0]?.name || deviceId}: watch strap opened / watch removed`;
+          } else if (b.lat !== undefined && b.lon !== undefined) {
+            const age = b.fix_age_s !== undefined ? ` (GPS fix ${b.fix_age_s} s old)` : '';
+            content += ` Location: ${mapsLink(b.lat, b.lon)}${age}`;
           }
           await tq(
             'INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)',
@@ -202,8 +239,10 @@ export function createApp(deps: AppDeps) {
     bus.publish({ kind: 'device', deviceId, data: device });
     const ctx = { language: device.language, vitals: device.vitals, battery: device.battery, battery_at: device.battery_at };
 
+    const tools = await mcp.voiceHost(deviceId).catch((e) => { console.warn('[mcp] tools unavailable:', (e as Error).message); return null; });
+
     try {
-      const out = await runVoicePipeline(req.body, config.voice!, deps.fetch ?? fetch, ctx);
+      const out = await runVoicePipeline(req.body, config.voice!, deps.fetch ?? fetch, ctx, tools);
       const ex = await repo.insertVoice(q, deviceId, { transcript: out.transcript, reply: out.reply, error: null, action: out.action });
       bus.publish({ kind: 'voice', deviceId, data: ex });
       res.set({
@@ -263,12 +302,25 @@ export function createApp(deps: AppDeps) {
     const c = rows[0];
     const ok = await bcrypt.compare(p.data.password, c ? c.password_hash : DUMMY_HASH);
     if (!c || !ok) throw new HttpError(401, 'Invalid email or password');
+    const caregiver = { id: c.id, email: c.email, name: c.name };
+    if (p.data.client === 'native') {
+      // Native app: bearer token (shown once, stored hashed); no session cookie.
+      const token = crypto.randomBytes(32).toString('base64url');
+      await q('INSERT INTO caregiver_tokens (caregiver_id, token_hash, expires_at) VALUES ($1,$2,$3)',
+        [c.id, hashToken(token), new Date(Date.now() + NATIVE_TOKEN_DAYS * 86400_000)]);
+      return res.json({ caregiver, token });
+    }
     await new Promise<void>((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
     req.session.caregiverId = c.id;
-    res.json({ caregiver: { id: c.id, email: c.email, name: c.name } });
+    res.json({ caregiver });
   });
 
-  api.post('/auth/logout', (req, res, next) => {
+  api.post('/auth/logout', async (req, res, next) => {
+    const bearer = /^Bearer (.+)$/.exec(req.header('authorization') ?? '');
+    if (bearer) {
+      await q('UPDATE caregiver_tokens SET revoked_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL', [hashToken(bearer[1].trim()), new Date()]);
+      return res.status(204).end();
+    }
     req.session.destroy((e) => {
       if (e) return next(e);
       res.clearCookie('bindu.sid');
@@ -276,14 +328,21 @@ export function createApp(deps: AppDeps) {
     });
   });
 
-  const caregiverAuth = async (req: Request, res: Response, next: NextFunction) => {
+  /** Session cookie (web) or `Authorization: Bearer` native token. `allowQueryToken`: also
+   *  ?access_token= (only GET /stream: EventSource can't send headers). */
+  const caregiverAuthWith = (allowQueryToken: boolean) => async (req: Request, res: Response, next: NextFunction) => {
     const id = req.session.caregiverId;
     if (id) {
       const { rows } = await q('SELECT id, email, name FROM caregivers WHERE id = $1', [id]);
       if (rows[0]) { res.locals.caregiver = rows[0]; return next(); }
     }
+    const bearer = /^Bearer (.+)$/.exec(req.header('authorization') ?? '')?.[1].trim()
+      ?? (allowQueryToken && typeof req.query.access_token === 'string' ? req.query.access_token : undefined);
+    const c = bearer ? await caregiverByToken(q, bearer) : null;
+    if (c) { res.locals.caregiver = c; return next(); }
     throw new HttpError(401, 'Not signed in');
   };
+  const caregiverAuth = caregiverAuthWith(false);
   const cg = (res: Response) => res.locals.caregiver as { id: number; email: string; name: string };
 
   api.get('/auth/me', caregiverAuth, (_req, res) => {
@@ -357,8 +416,68 @@ export function createApp(deps: AppDeps) {
     res.json({ alert: fresh });
   });
 
+  // ---- MCP integrations (remote MCP servers the voice assistant may use; secrets never returned) ----
+  const mcpOn = (_req: Request, _res: Response, next: NextFunction) => { mcp.assertEnabled(); next(); };
+  const invalid = (e: z.ZodError) => new HttpError(400, 'Invalid body: ' + e.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '));
+  const ownedServer = async (req: Request, res: Response) => {
+    const row = await mcp.ownedServerRow(cg(res).id, Number(req.params.serverId));
+    if (!row) throw new HttpError(404, 'Server not found');
+    return row;
+  };
+  api.get('/devices/:deviceId/mcp/servers', caregiverAuth, mcpOn, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    res.json({ servers: await mcp.listServers(device.id) });
+  });
+  api.post('/devices/:deviceId/mcp/servers', caregiverAuth, mcpOn, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const p = serverBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    res.status(201).json({ server: await mcp.createServer(device.id, cg(res).id, p.data) });
+  });
+  api.patch('/mcp/servers/:serverId', caregiverAuth, mcpOn, async (req, res) => {
+    const row = await ownedServer(req, res);
+    const p = serverPatch.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    res.json({ server: await mcp.updateServer(row, p.data) });
+  });
+  api.delete('/mcp/servers/:serverId', caregiverAuth, mcpOn, async (req, res) => {
+    await mcp.deleteServer(await ownedServer(req, res));
+    res.status(204).end();
+  });
+  api.post('/mcp/servers/:serverId/refresh', caregiverAuth, mcpOn, async (req, res) => {
+    res.json({ server: await mcp.refresh(await ownedServer(req, res)) });
+  });
+  api.patch('/mcp/tools/:toolId', caregiverAuth, mcpOn, async (req, res) => {
+    const p = toolPatch.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const tool = await mcp.updateTool(cg(res).id, Number(req.params.toolId), p.data);
+    if (!tool) throw new HttpError(404, 'Tool not found');
+    res.json({ tool });
+  });
+
+  // ---- push (native app FCM tokens) ----
+  api.post('/push/register', caregiverAuth, async (req, res) => {
+    const p = pushRegisterBody.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'Invalid body: token (string) and platform (android|ios) required');
+    const { token, platform } = p.data;
+    // Check first (pg-mem mishandles ON CONFLICT); a phone that switches account moves to the new caregiver.
+    const upd = await q('UPDATE push_tokens SET caregiver_id = $2, platform = $3, updated_at = $4 WHERE token = $1 RETURNING token',
+      [token, cg(res).id, platform, new Date()]);
+    if (!upd.rows[0]) {
+      await q('INSERT INTO push_tokens (token, caregiver_id, platform) VALUES ($1,$2,$3)', [token, cg(res).id, platform])
+        .catch((e) => { if (e?.code !== '23505') throw e; });
+    }
+    res.json({ push_enabled: deps.pushEnabled?.() ?? false });
+  });
+  api.delete('/push/register', caregiverAuth, async (req, res) => {
+    const p = pushUnregisterBody.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'Invalid body: token required');
+    await q('DELETE FROM push_tokens WHERE token = $1 AND caregiver_id = $2', [p.data.token, cg(res).id]);
+    res.status(204).end();
+  });
+
   // ---- SSE ----
-  api.get('/stream', caregiverAuth, async (req, res) => {
+  api.get('/stream', caregiverAuthWith(true), async (req, res) => {
     const ids = new Set(await repo.caregiverDeviceIds(q, cg(res).id));
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
@@ -395,6 +514,7 @@ export function createApp(deps: AppDeps) {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return res.end();
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof McpError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err?.type === 'entity.too.large' || err?.status === 413) return res.status(413).json({ error: 'Request body too large' });
     if (err?.type === 'entity.parse.failed' || err?.status === 400) return res.status(400).json({ error: 'Invalid JSON' });
     console.error(err);

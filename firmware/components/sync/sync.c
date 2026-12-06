@@ -26,6 +26,7 @@
 #include "binduos.h"
 #include "sync.h"
 #include "power.h"
+#include "gps.h"
 #include "uplink_transport.h"
 
 static const char *TAG = "sync";
@@ -45,11 +46,16 @@ typedef struct {
     bindu_mode_t mode;
     int64_t mono_us;        // esp_timer time when reported
     int64_t wall_us;        // wall-clock time when known (restored from NVS), else 0
+    bool has_loc;           // SOS / FALL with a recent GPS fix
+    double lat, lon;
+    uint32_t fix_age_s;     // fix age when the event was reported
     char event_id[37];
 } pending_t;
 
 // NVS record: heartbeats are never stored, event_id stays stable across reboots.
-#define STORE_MAGIC 0x53594e31u   // "SYN1"
+// SYN2 adds the GPS location; SYN1 blobs (older firmware) are still read on boot.
+#define STORE_MAGIC_V1 0x53594e31u   // "SYN1"
+#define STORE_MAGIC    0x53594e32u   // "SYN2"
 typedef struct {
     uint8_t type;
     uint8_t has_value;
@@ -57,6 +63,22 @@ typedef struct {
     uint8_t pad;
     float value;
     int64_t wall_us;
+    char event_id[37];
+} stored_v1_t;
+typedef struct {
+    uint32_t magic;
+    uint32_t count;
+    stored_v1_t ev[QUEUE_LEN];
+} store_blob_v1_t;
+typedef struct {
+    uint8_t type;
+    uint8_t has_value;
+    uint8_t mode;
+    uint8_t has_loc;
+    float value;
+    int64_t wall_us;
+    double lat, lon;
+    uint32_t fix_age_s;
     char event_id[37];
 } stored_t;
 typedef struct {
@@ -155,6 +177,10 @@ static void persist_locked(void)
         e->has_value = p->has_value;
         e->mode = (uint8_t)p->mode;
         e->value = p->value;
+        e->has_loc = p->has_loc;
+        e->lat = p->lat;
+        e->lon = p->lon;
+        e->fix_age_s = p->fix_age_s;
         e->wall_us = p->wall_us ? p->wall_us : (valid ? wall - (mono - p->mono_us) : 0);
         memcpy(e->event_id, p->event_id, sizeof(e->event_id));
     }
@@ -184,16 +210,37 @@ static void persist_locked(void)
 // Boot: reload undelivered events before the uplink task starts.
 static void restore_queue(void)
 {
+    static union {
+        store_blob_t v2;
+        store_blob_v1_t v1;
+    } raw;
     static store_blob_t blob;
     nvs_handle_t h;
     if (nvs_open("sync", NVS_READONLY, &h) != ESP_OK) {
         return;
     }
-    size_t len = sizeof(blob);
-    esp_err_t err = nvs_get_blob(h, "queue", &blob, &len);
+    size_t len = sizeof(raw);
+    esp_err_t err = nvs_get_blob(h, "queue", &raw, &len);
     nvs_close(h);
-    if (err != ESP_OK || len < offsetof(store_blob_t, ev) || blob.magic != STORE_MAGIC ||
-        blob.count > QUEUE_LEN || len != offsetof(store_blob_t, ev) + blob.count * sizeof(stored_t)) {
+    bool ok = err == ESP_OK && len >= offsetof(store_blob_t, ev) && raw.v2.count <= QUEUE_LEN;
+    if (ok && raw.v2.magic == STORE_MAGIC &&
+        len == offsetof(store_blob_t, ev) + raw.v2.count * sizeof(stored_t)) {
+        blob = raw.v2;
+    } else if (ok && raw.v1.magic == STORE_MAGIC_V1 &&
+               len == offsetof(store_blob_v1_t, ev) + raw.v1.count * sizeof(stored_v1_t)) {
+        memset(&blob, 0, sizeof(blob));   // SYN1 has no location
+        blob.count = raw.v1.count;
+        for (uint32_t i = 0; i < blob.count; i++) {
+            const stored_v1_t *o = &raw.v1.ev[i];
+            stored_t *e = &blob.ev[i];
+            e->type = o->type;
+            e->has_value = o->has_value;
+            e->mode = o->mode;
+            e->value = o->value;
+            e->wall_us = o->wall_us;
+            memcpy(e->event_id, o->event_id, sizeof(e->event_id));
+        }
+    } else {
         if (err != ESP_ERR_NVS_NOT_FOUND) {
             ESP_LOGW(TAG, "stored queue unusable (%s) - ignored", esp_err_to_name(err));
         }
@@ -212,6 +259,10 @@ static void restore_queue(void)
             .mode = (bindu_mode_t)e->mode,
             .mono_us = esp_timer_get_time(),
             .wall_us = e->wall_us,
+            .has_loc = e->has_loc,
+            .lat = e->lat,
+            .lon = e->lon,
+            .fix_age_s = e->fix_age_s,
         };
         memcpy(p.event_id, e->event_id, sizeof(p.event_id));
         s_queue[(s_head + s_count) % QUEUE_LEN] = p;
@@ -251,6 +302,16 @@ static esp_err_t queue_event(pending_t *p)
     if (p->type == SYNC_EVT_HEARTBEAT || p->type == SYNC_EVT_BATTERY_LOW) {
         p->battery = (p->type == SYNC_EVT_BATTERY_LOW && p->has_value) ? (int)p->value : power_get_battery_pct();
     }
+#ifdef CONFIG_BINDU_GPS_ENABLE
+    gps_fix_t fix;
+    if ((p->type == SYNC_EVT_SOS || p->type == SYNC_EVT_FALL) && gps_get_last_fix(&fix) &&
+        fix.age_s < CONFIG_BINDU_GPS_MAX_FIX_AGE_S) {
+        p->has_loc = true;
+        p->lat = fix.lat;
+        p->lon = fix.lon;
+        p->fix_age_s = fix.age_s;
+    }
+#endif
 
     esp_err_t err = ESP_OK;
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -345,7 +406,7 @@ static void build_body(const pending_t *p, char *buf, size_t len)
     size_t n = strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M:%S", &tm);
     snprintf(ts + n, sizeof(ts) - n, ".%03dZ", (int)((wall_us / 1000) % 1000));
 
-    char value[72] = "";
+    char value[160] = "";
     if (p->type == SYNC_EVT_VITALS) {
         // {"type":"VITALS","value":<hr>,"hr":<bpm>,"spo2":<pct>,...}
         snprintf(value, sizeof(value), ",\"value\":%d,\"hr\":%d,\"spo2\":%d", p->hr, p->hr, p->spo2);
@@ -355,6 +416,11 @@ static void build_body(const pending_t *p, char *buf, size_t len)
     if (p->battery >= 0 && (p->type == SYNC_EVT_HEARTBEAT || p->type == SYNC_EVT_BATTERY_LOW)) {
         size_t vl = strlen(value);
         snprintf(value + vl, sizeof(value) - vl, ",\"battery\":%d", p->battery);
+    }
+    if (p->has_loc) {
+        size_t vl = strlen(value);
+        snprintf(value + vl, sizeof(value) - vl, ",\"lat\":%.6f,\"lon\":%.6f,\"fix_age_s\":%" PRIu32,
+                 p->lat, p->lon, p->fix_age_s);
     }
     snprintf(buf, len,
              "{\"device_id\":\"%s\",\"event_id\":\"%s\",\"type\":\"%s\"%s,\"ts\":\"%s\",\"mode\":\"%s\"}",
@@ -367,7 +433,7 @@ static void sync_task(void *arg)
     int64_t next_hb_us = esp_timer_get_time() + 5LL * 1000000;   // first heartbeat soon after boot
     int64_t link_up_since = -1;
     uint32_t backoff_ms = 0;
-    char body[256];
+    char body[384];
 
     for (;;) {
         int64_t now = esp_timer_get_time();

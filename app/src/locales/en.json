@@ -1,0 +1,269 @@
+{
+  "app": {
+    "caregiver": "Caregiver",
+    "dashboard": "Caregiver dashboard",
+    "loading": "Loading…",
+    "disclaimer": "Demo prototype. Not a medical device."
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Home",
+    "alerts": "Alerts",
+    "watch": "Watch",
+    "settings": "Settings",
+    "watches": "Watches",
+    "noWatches": "No watches yet.",
+    "open": "open"
+  },
+  "status": {
+    "online": "Online",
+    "stale": "Stale",
+    "offline": "Offline"
+  },
+  "connection": {
+    "connected": "Connected",
+    "reconnecting": "Reconnecting",
+    "offline": "Offline"
+  },
+  "time": {
+    "noData": "No data yet",
+    "unknown": "unknown"
+  },
+  "common": {
+    "retry": "Retry",
+    "saveFailed": "Failed to save",
+    "logout": "Log out",
+    "lastUpdate": "Last update: {{ago}}",
+    "simulated": "SIMULATED",
+    "unreachable": "Cannot reach the server",
+    "loadFailed": "Failed to load data",
+    "requestFailed": "Request failed ({{status}})"
+  },
+  "alertType": {
+    "SOS": "SOS alert",
+    "FALL": "Fall detected",
+    "STRAP_OPEN": "Watch removed (strap opened)",
+    "MISSED_CALL": "Missed call from the watch"
+  },
+  "alertShort": {
+    "SOS": "SOS",
+    "FALL": "Fall",
+    "STRAP_OPEN": "Strap open",
+    "MISSED_CALL": "Missed call"
+  },
+  "alert": {
+    "acknowledge": "Acknowledge",
+    "acknowledging": "Acknowledging…",
+    "ackFailed": "Failed to acknowledge",
+    "callWatch": "Call watch",
+    "stateOpen": "Open",
+    "stateCancelled": "Cancelled",
+    "stateAcked": "Acknowledged by {{who}} at {{time}}",
+    "someone": "unknown",
+    "sms": "SMS {{text}}",
+    "smsNone": "none",
+    "smsStatus": {
+      "pending": "pending",
+      "sent": "sent",
+      "failed": "failed"
+    },
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts"
+  },
+  "event": {
+    "SOS": "SOS",
+    "FALL": "Fall",
+    "FALL_CANCELLED": "Fall cancelled",
+    "HEARTBEAT": "Heartbeat",
+    "STRAP_OPEN": "Strap opened",
+    "STRAP_CLOSED": "Strap closed",
+    "VITALS": "Vitals",
+    "BATTERY_LOW": "Battery low",
+    "STANDUP_WARNING": "Stand-up warning",
+    "MISSED_CALL": "Missed call",
+    "missedIncoming": "caregiver → watch",
+    "missedOutgoing": "watch → caregiver",
+    "meta": "{{time}} · value {{value}} · mode {{mode}}",
+    "modeUnknown": "unknown",
+    "MCP_TOOL_CALL": "Assistant tool",
+    "toolOk": "done",
+    "toolFailed": "failed"
+  },
+  "mode": {
+    "DAY": "day",
+    "NIGHT": "night",
+    "ALERT": "alert",
+    "SAFETY": "safety"
+  },
+  "location": {
+    "title": "Location",
+    "map": "Map",
+    "fixAge": "(GPS fix {{age}} old)",
+    "coords": "Coordinates",
+    "from": "From {{what}} · {{ago}}",
+    "none": "No GPS fix reported yet. The watch attaches one to SOS and fall alerts when it has a recent fix."
+  },
+  "battery": {
+    "title": "Battery",
+    "label": "Battery {{percent}}",
+    "low": "low battery",
+    "unknown": "Battery: unknown",
+    "level": "Battery level",
+    "reported": "Reported {{ago}}"
+  },
+  "vitals": {
+    "title": "Heart rate & SpO₂",
+    "uncalibrated": "uncalibrated demo readings",
+    "none": "No readings yet.",
+    "measured": "Measured {{ago}}",
+    "history": "History ({{count}})",
+    "hr": "Heart rate",
+    "spo2": "Blood oxygen",
+    "bpm": "bpm",
+    "spo2Unit": "% SpO₂",
+    "hrTrend": "Heart rate trend",
+    "spo2Trend": "SpO₂ trend",
+    "row": "{{hr}} bpm, {{spo2}}"
+  },
+  "call": {
+    "title": "Call",
+    "help": "Talk to the wearer through the watch speaker.",
+    "callWatch": "Call watch",
+    "inCallShort": "In call…",
+    "connecting": "Starting microphone…",
+    "calling": "Calling watch…",
+    "joining": "Connecting…",
+    "incomingFrom": "Incoming call from {{name}}",
+    "incomingHelp": "The watch wearer is calling you.",
+    "accept": "Accept",
+    "reject": "Reject",
+    "inCall": "In call {{duration}}",
+    "muted": "(muted)",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "close": "Close",
+    "hangUp": "Hang up",
+    "micLevel": "Microphone level",
+    "declined": "Call declined",
+    "busy": "Watch is busy",
+    "ended": "Call ended",
+    "micUnavailable": "Microphone unavailable",
+    "micUnavailableWhy": "Microphone unavailable: {{reason}}",
+    "gone": "Call is no longer available",
+    "answeredElsewhere": "Answered on another dashboard",
+    "noAnswer": "No answer",
+    "closed": "Connection closed",
+    "failed": "Call failed",
+    "needsHttps": "Microphone needs HTTPS or localhost"
+  },
+  "devices": {
+    "title": "Your watches",
+    "subtitle": "Live status of every watch you look after.",
+    "empty": "No devices are assigned to you yet.",
+    "emptyHelp": "Watches linked to your account appear here.",
+    "openAlerts_one": "{{count}} open alert",
+    "openAlerts_other": "{{count}} open alerts"
+  },
+  "device": {
+    "back": "Devices",
+    "notFound": "Device not found.",
+    "timeline": "Event timeline",
+    "noEvents": "No events yet.",
+    "alertHistory": "Alert history",
+    "noAlerts": "No alerts recorded.",
+    "assistant": "Assistant conversations",
+    "noAssistant": "No assistant conversations yet.",
+    "nothingHeard": "(nothing heard)",
+    "failed": "Failed: {{error}}",
+    "actionSos": "SOS requested",
+    "actionVitals": "measure vitals"
+  },
+  "alerts": {
+    "title": "Open alerts",
+    "subtitle": "Acknowledge an alert once someone is looking after it.",
+    "emptyTitle": "No open alerts",
+    "emptyText": "New SOS, fall and strap alerts appear here live."
+  },
+  "login": {
+    "headline": "Stay close to the people you care for.",
+    "feature1": "SOS and fall alerts the moment they happen",
+    "feature2": "Heart rate, SpO₂ and battery at a glance",
+    "feature3": "Call the watch straight from here",
+    "title": "Sign in",
+    "subtitle": "Caregiver dashboard",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "busy": "Signing in…",
+    "failed": "Login failed"
+  },
+  "settings": {
+    "title": "Settings",
+    "account": "Account",
+    "liveUpdates": "Live updates",
+    "language": "App language",
+    "languageHelp": "Changes the language of this dashboard on this phone or computer.",
+    "watches": "Watches",
+    "watchesHelp": "The watch voice language is set on each watch page.",
+    "about": "About",
+    "aboutText": "Bindu caregiver dashboard, demo prototype. Vitals are uncalibrated and the watch is not a medical device."
+  },
+  "mcp": {
+    "title": "Integrations",
+    "help": "Connect MCP servers so the watch assistant can use their tools, for example a calendar. New tools stay off until you turn them on.",
+    "watch": "Watch",
+    "disabled": "Integrations are turned off on the server.",
+    "empty": "No servers connected yet.",
+    "add": "Add server",
+    "cancel": "Cancel",
+    "name": "Name",
+    "namePlaceholder": "Family calendar",
+    "url": "Server URL",
+    "headerName": "Auth header (optional)",
+    "headerValue": "Token or key (optional)",
+    "headerHelp": "A token alone is sent as \"Authorization: Bearer <token>\". It is stored encrypted and never shown again.",
+    "save": "Add and test",
+    "saving": "Adding…",
+    "refresh": "Test / refresh",
+    "refreshing": "Testing…",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{name}}",
+    "deleteConfirm": "Delete {{name}} and its tools?",
+    "status": {
+      "connected": "Connected",
+      "error": "Error",
+      "unknown": "Not tested"
+    },
+    "auth": "Auth: {{name}} {{value}}",
+    "lastChecked": "Checked {{time}}",
+    "tools": "Tools ({{count}})",
+    "noTools": "No tools listed yet. Press Test / refresh.",
+    "toolOn": "Use this tool",
+    "askFirst": "Ask wearer before running",
+    "readOnly": "read-only",
+    "safety": "Tool answers come from outside services and are treated as information only. Emergencies always come first."
+  },
+  "watchLang": {
+    "title": "Watch voice language",
+    "help": "Used for the watch voice prompts and assistant."
+  },
+  "lang": {
+    "label": "Language",
+    "en": "English",
+    "hi": "Hindi",
+    "te": "Telugu",
+    "mr": "Marathi",
+    "ta": "Tamil",
+    "kn": "Kannada"
+  },
+  "notify": {
+    "missedTitle": "Bindu: Missed call",
+    "missedBody": "{{name}} tried to call you",
+    "fallTitle": "Bindu: Possible fall",
+    "fallBody": "{{name}}: possible fall detected. Please check now.",
+    "sosTitle": "Bindu: SOS",
+    "sosBody": "{{name}} pressed SOS. Please check now.",
+    "channelName": "Bindu alerts",
+    "channelDesc": "SOS, fall and missed-call alerts"
+  }
+}

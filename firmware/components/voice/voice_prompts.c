@@ -39,6 +39,7 @@ static const prompt_def_t PROMPTS[PROMPT_COUNT] = {
     [PROMPT_SOS_SENT]    = { "sos_sent", "sossent" },
     [PROMPT_FALL_CHECK]  = { "fall_check", "fallchk" },
     [PROMPT_LOW_BATTERY] = { "low_battery", "lowbatt" },
+    [PROMPT_MISSED_CALL] = { "missed_call", "missedcl" },
 };
 
 

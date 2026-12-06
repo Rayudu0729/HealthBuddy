@@ -1,80 +1,366 @@
-:root {
-  --bg: #f4f6f8; --card: #fff; --text: #1d2733; --muted: #66727f; --border: #dde3e9;
-  --primary: #2563eb; --green: #1f9d55; --amber: #d98e04; --grey: #8b95a1;
-  --sos: #d92d20; --fall: #e8710a; --strap: #7a4cc2; --call: #0f7b6c;
-}
-* { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.4; }
-h1, h2, h3 { margin: .6em 0 .4em; }
-h2 { font-size: 1.3rem; }
-h3 { font-size: 1.05rem; margin-top: 1.5em; }
-a { color: var(--primary); }
-.muted { color: var(--muted); font-size: .9rem; }
-.center { text-align: center; margin-top: 3rem; }
-.error { color: var(--sos); }
-button { font: inherit; padding: .55rem 1rem; border: 0; border-radius: 8px; background: var(--primary); color: #fff; cursor: pointer; min-height: 40px; }
-button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); min-height: 34px; padding: .3rem .7rem; }
-button:disabled { opacity: .6; cursor: default; }
-input { font: inherit; width: 100%; padding: .6rem; border: 1px solid var(--border); border-radius: 8px; margin-top: .25rem; }
-label { display: block; margin: .8rem 0; font-size: .9rem; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
-.login { max-width: 360px; margin: 10vh auto; padding: 0 1rem; }
-.login h1 { margin-top: 0; }
-.login button { width: 100%; }
-.header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
-.brand { font-weight: 700; font-size: 1.2rem; text-decoration: none; color: var(--text); }
-.header-right { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.who { font-size: .85rem; color: var(--muted); }
-.container { max-width: 860px; margin: 0 auto; padding: .5rem 1rem 3rem; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
-.device-row { display: flex; justify-content: space-between; gap: .8rem; text-decoration: none; color: inherit; }
-.right { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
-.badge { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; color: #fff; background: var(--grey); text-transform: uppercase; letter-spacing: .02em; }
-.status-online { background: var(--green); }
-.status-stale { background: var(--amber); }
-.status-offline { background: var(--grey); }
-.badge.alerts, .type-SOS { background: var(--sos); }
-.type-FALL { background: var(--fall); }
-.type-STRAP_OPEN { background: var(--strap); }
-.badge.simulated { background: #fff; color: #6b3fa0; border: 1px dashed #6b3fa0; }
-.conn { font-size: .8rem; display: inline-flex; align-items: center; gap: .3rem; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--grey); }
-.conn-connected .dot { background: var(--green); }
-.conn-reconnecting .dot { background: var(--amber); }
-.banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; border-radius: 12px; color: #fff; margin: .6rem 0; flex-wrap: wrap; }
-.banner-SOS { background: var(--sos); }
-.banner-FALL { background: var(--fall); }
-.banner-STRAP_OPEN { background: var(--strap); }
-.banner-call { background: var(--call); }
-.banner button.ghost-on-dark { background: transparent; color: #fff; border: 1px solid #fff; }
-.btn-row { display: flex; gap: .5rem; flex-wrap: wrap; }
-button.danger { background: var(--sos); }
-.callbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .8rem 1rem; margin: .6rem 0; border-radius: 12px; background: var(--card); border: 2px solid var(--call); }
-.callbar-ended { border-color: var(--border); }
-.title-row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
-.voice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.voice-list li { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .7rem .9rem; font-size: .9rem; }
-.voice-list .q { font-weight: 600; }
-.voice-list .err { color: var(--sos); font-size: .85rem; }
-.banner button { background: #fff; color: #111; font-weight: 600; }
-.muted-on-dark { opacity: .9; font-size: .85rem; }
-.err-on-dark { font-weight: 600; }
-.table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { color: var(--muted); font-weight: 600; white-space: nowrap; }
-tr:last-child td { border-bottom: 0; }
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/fraunces/opsz.css';
+/* Indic scripts: unicode-range subsets, so a file only downloads when its script is on screen. */
+@import '@fontsource-variable/noto-sans-devanagari';
+@import '@fontsource-variable/noto-sans-telugu';
+@import '@fontsource-variable/noto-sans-tamil';
+@import '@fontsource-variable/noto-sans-kannada';
 
-.meta-row { display: flex; align-items: center; gap: .4rem 1rem; flex-wrap: wrap; margin: .3rem 0 .6rem; font-size: .9rem; }
-.badge.battery-low { background: var(--sos); margin-left: .35rem; }
-.badge.uncalibrated { background: var(--amber); text-transform: none; }
-.badge.action-sos { background: var(--sos); }
-.badge.action-measure_vitals { background: var(--green); }
-.lang select { font: inherit; padding: .15rem .3rem; }
-.vitals { margin: .8rem 0; }
-.vitals-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.vitals-now { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-top: .5rem; }
-.vitals-now .big { font-size: 1.6rem; font-weight: 700; }
-.vitals-now small { font-size: .8rem; font-weight: 400; color: var(--muted); }
-.spark { display: block; color: var(--call); max-width: 100%; }
-.vitals-list { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .85rem; }
+/*
+ * Bindu theme: calm teal and green on a soft mint canvas. Red is reserved for SOS / FALL,
+ * amber for warnings. Colours are tokens so dark mode only swaps variables (below).
+ * All text / background pairs are chosen for WCAG AA contrast.
+ */
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Telugu Variable',
+    'Noto Sans Tamil Variable', 'Noto Sans Kannada Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Telugu Variable', 'Noto Sans Tamil Variable',
+    'Noto Sans Kannada Variable', ui-serif, Georgia, serif;
+
+  /* Brand scales (docs/brand.md). Teal is the identity; gold is a sparing accent (logo pulse, active nav, focus). */
+  --color-teal-50: #eef8f5;
+  --color-teal-100: #d3eee8;
+  --color-teal-200: #a7dccf;
+  --color-teal-300: #6ddccb;
+  --color-teal-400: #3cc9b5;
+  --color-teal-500: #159a8c;
+  --color-teal-600: #0b6e66;
+  --color-teal-700: #08544e;
+  --color-teal-800: #064640;
+  --color-teal-900: #05332f;
+  --color-teal-950: #03201d;
+
+  --color-gold-50: #fcf7ea;
+  --color-gold-100: #f7ebcb;
+  --color-gold-200: #f1d9a0;
+  --color-gold-300: #e8c87e;
+  --color-gold-400: #d9ad55;
+  --color-gold-500: #c39436;
+  --color-gold-600: #a87a24;
+  --color-gold-700: #8c6519;
+  --color-gold-800: #6e4f14;
+  --color-gold-900: #4d370f;
+
+  /* Semantic brand roles (swapped in dark mode). gold = graphics >= 3:1 on canvas/surface; gold-ink = text >= 4.5:1. */
+  --color-gold: #a87a24;
+  --color-gold-ink: #8c6519;
+  --color-gold-soft: #fbf3df;
+  --color-brand-ring: #0b6e66;
+  --color-brand-dot: #0b6e66;
+  --color-brand-pulse: #a87a24;
+  --color-brand-word: #10211d;
+  /* loading placeholders: sunken canvas with a breath of brand teal */
+  --color-skeleton: #d9e9e3;
+
+  --color-canvas: #edf4f1;
+  --color-surface: #ffffff;
+  --color-sunken: #e5eeea;
+  --color-ink: #10211d;
+  --color-muted: #485b55;
+  --color-line: #d3e0db;
+
+  --color-primary: #0b6e66;
+  --color-primary-strong: #08544e;
+  --color-primary-soft: #d3eee8;
+  --color-primary-ink: #064640;
+  --color-on-primary: #ffffff;
+
+  --color-alert: #c0221b;
+  --color-alert-strong: #9a1913;
+  --color-alert-soft: #fde7e5;
+  --color-alert-ink: #8a160f;
+  --color-on-alert: #ffffff;
+
+  --color-warn: #b45309;
+  --color-warn-soft: #fdf0d8;
+  --color-warn-ink: #7a3606;
+
+  --color-ok: #157a3c;
+  --color-ok-soft: #dcf3e4;
+  --color-ok-ink: #0f5a2c;
+
+  /* ambient background glows */
+  --color-glow-a: #9fe3d3;
+  --color-glow-b: #c9ecb6;
+
+  --radius-card: 1.375rem;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(16 33 29 / 0.05), 0 10px 28px -14px rgb(16 33 29 / 0.16);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px rgb(16 33 29 / 0.05), 0 22px 44px -18px rgb(16 33 29 / 0.24);
+
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-pulse-ring: pulse-ring 2.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  @keyframes pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.55; }
+    70%, 100% { transform: scale(1.75); opacity: 0; }
+  }
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  --animate-drift: drift 28s ease-in-out infinite alternate;
+  @keyframes drift {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(6vw, 4vh, 0) scale(1.12); }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #07110f;
+    --color-surface: #0f1c19;
+    --color-sunken: #0a1513;
+    --color-ink: #e6f0ec;
+    --color-muted: #a0b6af;
+    --color-line: #21352f;
+
+    --color-primary: #3cc9b5;
+    --color-primary-strong: #6ddccb;
+    --color-primary-soft: #12352f;
+    --color-primary-ink: #9ae9dc;
+    --color-on-primary: #04201c;
+
+    --color-alert: #c62a22;
+    --color-alert-strong: #a91f18;
+    --color-alert-soft: #3a1513;
+    --color-alert-ink: #ffb4ad;
+    --color-on-alert: #ffffff;
+
+    --color-warn: #f0a531;
+    --color-warn-soft: #33240b;
+    --color-warn-ink: #fcd38a;
+
+    --color-ok: #4ccb7b;
+    --color-ok-soft: #10301d;
+    --color-ok-ink: #92e6b1;
+
+    --color-gold: #e8c87e;
+    --color-gold-ink: #f1d9a0;
+    --color-gold-soft: #33280f;
+    --color-brand-ring: #3cc9b5;
+    --color-brand-dot: #e6f0ec;
+    --color-brand-pulse: #e8c87e;
+    --color-brand-word: #e6f0ec;
+    --color-skeleton: #11251f;
+
+    --color-glow-a: #0f4d44;
+    --color-glow-b: #1d3f1a;
+
+    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.045) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
+    --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 2px 4px rgb(0 0 0 / 0.4), 0 26px 48px -20px rgb(0 0 0 / 0.85);
+    color-scheme: dark;
+  }
+}
+
+/* Notched phones / Capacitor webviews: pad bars by the safe-area insets. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+/* Fluid display headings (360 px -> 1920 px). */
+@utility text-display {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 96;
+}
+@utility text-display-lg {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variation-settings: 'opsz' 144;
+}
+
+/* Glass bars: translucent surface + blur + hairline border. */
+@utility glass {
+  background-color: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+}
+
+/* Card that lifts on hover (pointer devices only); the shadow fades in on a pseudo-element. */
+@utility lift {
+  position: relative;
+  transition: transform 220ms var(--ease-out-soft);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-lift);
+    opacity: 0;
+    transition: opacity 220ms var(--ease-out-soft);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+    }
+    &:hover::after {
+      opacity: 1;
+    }
+  }
+}
+
+/* Loading placeholder with a moving sheen (transform only). */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background-color: var(--color-skeleton);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--color-surface) 70%, transparent) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: var(--animate-shimmer);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply min-h-dvh bg-canvas font-sans text-base leading-relaxed text-ink antialiased;
+    overflow-x: hidden;
+    font-feature-settings: 'ss01' on;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  /* Indic scripts need taller lines for matras and conjuncts. */
+  :lang(hi), :lang(mr), :lang(te), :lang(ta), :lang(kn) {
+    line-height: 1.7;
+    .text-display, .text-display-lg {
+      line-height: 1.3;
+      letter-spacing: 0;
+    }
+  }
+  /* Gold focus ring: >= 3:1 against canvas, surface and sunken in both themes (see docs/brand.md). */
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-gold;
+  }
+  ::selection {
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Fixed backdrop behind the app: two slow-drifting glows and a faint noise grain. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop::before,
+.backdrop::after {
+  content: '';
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.55;
+  animation: var(--animate-drift);
+}
+.backdrop::before {
+  top: -25vmax;
+  left: -15vmax;
+  background: radial-gradient(circle, var(--color-glow-a), transparent 65%);
+}
+.backdrop::after {
+  right: -20vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, var(--color-glow-b), transparent 65%);
+  animation-direction: alternate-reverse;
+}
+.backdrop .grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  .backdrop .grain {
+    opacity: 0.06;
+  }
+}
+
+/* App-start splash: one soft brand glow behind the logo (static; the layer itself fades out). */
+.splash-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(80vmin, 560px);
+  height: min(80vmin, 560px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-glow-a) 70%, transparent), transparent 62%);
+  opacity: 0.7;
+  filter: blur(24px);
+}
+
+/* Login hero: deep teal field with two slow ambient glows (teal light + warm gold) and grain. */
+.login-hero {
+  background:
+    radial-gradient(110% 80% at 0% 0%, #0f7f74 0%, transparent 60%),
+    linear-gradient(155deg, #0b6e66 0%, #064640 55%, #05332f 100%);
+}
+.login-hero::before,
+.login-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(60px);
+  animation: var(--animate-drift);
+}
+.login-hero::before {
+  width: 34rem;
+  height: 34rem;
+  top: -14rem;
+  left: -12rem;
+  background: radial-gradient(circle, rgb(60 201 181 / 0.32), transparent 65%);
+}
+.login-hero::after {
+  width: 30rem;
+  height: 30rem;
+  right: -10rem;
+  bottom: -12rem;
+  background: radial-gradient(circle, rgb(232 200 126 / 0.2), transparent 65%);
+  animation-direction: alternate-reverse;
+}
+@media (prefers-color-scheme: dark) {
+  .login-hero {
+    background:
+      radial-gradient(110% 80% at 0% 0%, #0a5a53 0%, transparent 60%),
+      linear-gradient(155deg, #08544e 0%, #05332f 55%, #03201d 100%);
+  }
+}

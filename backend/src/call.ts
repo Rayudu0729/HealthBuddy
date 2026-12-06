@@ -3,10 +3,11 @@ import type { IncomingMessage, Server } from 'http';
 import type { Duplex } from 'stream';
 import type { RequestHandler } from 'express';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
-import { hashToken } from './app';
+import { caregiverByToken, hashToken } from './app';
 import type { Bus } from './bus';
-import type { Db } from './db';
+import { tx, type Db } from './db';
 import * as repo from './repo';
+import { mapsLink } from './sms';
 
 /**
  * Live caregiver <-> watch call over WebSocket at /api/v1/call/ws (contract in API.md).
@@ -32,6 +33,10 @@ export interface CallOptions {
   bus: Bus;
   sessionMiddleware: RequestHandler;
   dashboardOrigin: string;
+  /** Capacitor app origins: caregiver auth by ?access_token= (native bearer token) instead of the cookie. */
+  nativeOrigins?: string[];
+  /** Caregiver number for the "tried to call you" SMS after an unanswered watch call ('' = none). */
+  caregiverSmsTo?: string;
   ringTimeoutMs?: number;
   pingIntervalMs?: number;
 }
@@ -75,18 +80,58 @@ export function attachCallServer(server: Server, o: CallOptions) {
     } catch (e) { console.error('[call] log event', e); }
   };
 
-  function endCall(call: Call, notify: Peer[]) {
+  /**
+   * Unanswered call -> MISSED_CALL event (direction from the watch's view). Outgoing (wearer called,
+   * nobody answered) also opens a MISSED_CALL alert with a "tried to call you" SMS to the caregiver.
+   */
+  const logMissed = async (call: Call) => {
+    const deviceId = call.deviceId;
+    const direction = call.initiator === 'caregiver' ? 'incoming' : 'outgoing';
+    try {
+      const r = await tx(db, async (tq) => {
+        const eventId = crypto.randomUUID();
+        const ev = await repo.insertServerEvent(tq, deviceId, 'MISSED_CALL', null, eventId, direction);
+        if (direction === 'incoming') return { ev, alertId: null };
+        const a = await tq(
+          `INSERT INTO alerts (device_id, event_id, type, value, source, state, created_at)
+           VALUES ($1,$2,'MISSED_CALL',NULL,'device','open',$3) RETURNING id`,
+          [deviceId, eventId, new Date()],
+        );
+        if (o.caregiverSmsTo) {
+          const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
+          const loc = await repo.lastLocation(tq, deviceId);
+          let content = `Bindu (${d.rows[0]?.name || deviceId}) tried to call you`;
+          if (loc) content += `. Last known location: ${mapsLink(loc.lat, loc.lon)} (${loc.at})`;
+          await tq(
+            'INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)',
+            [a.rows[0].id, o.caregiverSmsTo, content, new Date()],
+          );
+        }
+        return { ev, alertId: a.rows[0].id as number };
+      });
+      bus.publish({ kind: 'event', deviceId, data: r.ev });
+      if (r.alertId !== null) {
+        const alert = await repo.getAlert(q, r.alertId);
+        if (alert) bus.publish({ kind: 'alert', deviceId, data: alert });
+        bus.publish({ kind: 'device', deviceId, data: await repo.getDevice(q, deviceId) });
+      }
+    } catch (e) { console.error('[call] log missed call', e); }
+  };
+
+  /** `missed`: the call ended while still ringing because nobody answered (timeout / reject / ...). */
+  function endCall(call: Call, notify: Peer[], missed = false) {
     if (calls.get(call.deviceId) !== call) return;
     calls.delete(call.deviceId);
     if (call.timer) clearTimeout(call.timer);
     for (const p of notify) send(p, { type: 'hangup' });
     if (call.state === 'active') void logEvent(call.deviceId, 'CALL_ENDED', Math.round((Date.now() - call.startedAt) / 1000));
+    else if (missed) void logMissed(call);
     publishState(call.deviceId, 'ended', call.initiator);
   }
 
   function startRinging(call: Call) {
     calls.set(call.deviceId, call);
-    call.timer = setTimeout(() => endCall(call, parties(call)), ringTimeoutMs);
+    call.timer = setTimeout(() => endCall(call, parties(call), true), ringTimeoutMs);
     publishState(call.deviceId, 'ringing', call.initiator);
   }
 
@@ -143,14 +188,17 @@ export function attachCallServer(server: Server, o: CallOptions) {
         if (!call || call.state !== 'ringing' || call.initiator === p.role) return;
         const to = p.role === 'device' ? call.caregiver : device;
         send(to, { type: msg.type });
-        endCall(call, []);
+        // Caregiver declined the wearer's call = missed outgoing call; a busy watch is not a missed call.
+        endCall(call, [], p.role === 'caregiver');
         return;
       }
       case 'hangup': {
         if (!call) return;
         // A caregiver dashboard that is not the one in this call cannot end it.
         if (p.role === 'caregiver' && call.caregiver !== p && !(call.state === 'ringing' && call.initiator === 'device')) return;
-        endCall(call, parties(call, p));
+        // Caregiver's call stopped ringing on the watch without an answer (caregiver gave up / watch
+        // timed out locally) = missed incoming call. The wearer cancelling their own call is not missed.
+        endCall(call, parties(call, p), call.initiator === 'caregiver');
         return;
       }
       default:
@@ -213,8 +261,18 @@ export function attachCallServer(server: Server, o: CallOptions) {
       if (!rows[0]) return { status: 401, text: 'Unauthorized' };
       return { ws: null as unknown as WebSocket, role: 'device', deviceId: rows[0].device_id, alive: true };
     }
-    // Caregiver: session cookie + ?device=<id>. Reject foreign origins (cross-site WebSocket hijacking).
+    const url = new URL(req.url ?? '', 'http://x');
+    const deviceId = url.searchParams.get('device') ?? '';
     const origin = req.headers.origin;
+    // Native app: bearer token in ?access_token= (browsers can't set WebSocket headers); never the cookie.
+    if (origin && origin !== o.dashboardOrigin && o.nativeOrigins?.includes(origin)) {
+      const token = url.searchParams.get('access_token');
+      const c = token ? await caregiverByToken(q, token) : null;
+      if (!c) return { status: 401, text: 'Unauthorized' };
+      if (!deviceId || !(await repo.caregiverOwnsDevice(q, c.id, deviceId))) return { status: 404, text: 'Not Found' };
+      return { ws: null as unknown as WebSocket, role: 'caregiver', deviceId, caregiverId: c.id, alive: true };
+    }
+    // Caregiver: session cookie + ?device=<id>. Reject foreign origins (cross-site WebSocket hijacking).
     if (origin && origin !== o.dashboardOrigin) {
       let host = '';
       try { host = new URL(origin).host; } catch { /* invalid */ }
@@ -223,7 +281,6 @@ export function attachCallServer(server: Server, o: CallOptions) {
     await new Promise<void>((resolve) => o.sessionMiddleware(req as any, {} as any, () => resolve()));
     const caregiverId = (req as any).session?.caregiverId as number | undefined;
     if (!caregiverId) return { status: 401, text: 'Unauthorized' };
-    const deviceId = new URL(req.url ?? '', 'http://x').searchParams.get('device') ?? '';
     if (!deviceId || !(await repo.caregiverOwnsDevice(q, caregiverId, deviceId))) return { status: 404, text: 'Not Found' };
     return { ws: null as unknown as WebSocket, role: 'caregiver', deviceId, caregiverId, alive: true };
   }

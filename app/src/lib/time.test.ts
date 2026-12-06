@@ -15,7 +15,7 @@ describe('computeStatus', () => {
 describe('timeAgo', () => {
   it('formats', () => {
     expect(timeAgo(null, now)).toBe('No data yet')
-    expect(timeAgo(ago(5), now)).toBe('5 s ago')
-    expect(timeAgo(ago(180), now)).toBe('3 min ago')
+    expect(timeAgo(ago(5), now)).toBe('5 seconds ago')
+    expect(timeAgo(ago(180), now)).toBe('3 minutes ago')
   })
 })

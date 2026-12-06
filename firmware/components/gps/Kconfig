@@ -1,0 +1,18 @@
+menu "Bindu GPS (NEO-6M)"
+
+    config BINDU_GPS_ENABLE
+        bool "Enable NEO-6M GPS on UART2"
+        default n
+        help
+            Reads NMEA ($GxRMC, $GxGGA) at 9600 baud and keeps the last valid fix.
+            SOS and FALL events carry lat/lon when the fix is younger than
+            BINDU_GPS_MAX_FIX_AGE_S. Off by default: the module is not fitted yet.
+            Pins are in "Bindu pin allocation". Untested on hardware.
+
+    config BINDU_GPS_MAX_FIX_AGE_S
+        int "Attach location only if the fix is younger than (s)"
+        depends on BINDU_GPS_ENABLE
+        range 10 3600
+        default 600
+
+endmenu

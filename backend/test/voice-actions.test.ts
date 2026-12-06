@@ -174,7 +174,7 @@ describe('GET /api/v1/voice/prompt/:name', () => {
   it('404 unknown name, 401 without token, 503 when not configured and not cached, 502 on TTS failure', async () => {
     expect((await get('dance')).status).toBe(404);
     expect((await request(c.app).get('/api/v1/voice/prompt/sos_sent')).status).toBe(401);
-    for (const n of ['sos_sent', 'fall_check', 'low_battery']) expect((await get(n)).status).toBe(200);
+    for (const n of ['sos_sent', 'fall_check', 'low_battery', 'missed_call']) expect((await get(n)).status).toBe(200);
 
     c = await setup({ voice: { ...testVoice, apiKey: '' }, fetch: f as unknown as typeof fetch });
     token = await c.addDevice('dev-a');

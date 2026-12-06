@@ -171,7 +171,10 @@ static void alert_task(void *arg)
             bindu_publish(BINDU_EVT_SOS_SENT, 0.0f);   // voice: "help is on the way"
             break;
         case BINDU_EVT_MISSED_CALL:
-            ESP_LOGI(TAG, "NOTIFY (stub): missed call, location and vitals TODO");
+            // Incoming caregiver call stopped ringing unanswered; the backend logs it.
+            // voice.c plays the cached "missed call" prompt.
+            ESP_LOGW(TAG, "missed call from caregiver");
+            feedback_play(FEEDBACK_MISSED_CALL);
             break;
         case BINDU_EVT_LOW_BATTERY:
             ESP_LOGW(TAG, "battery low (%.0f%%)", evt.value);
