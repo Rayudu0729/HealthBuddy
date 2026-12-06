@@ -5,9 +5,16 @@ import { createApp, hashToken } from '../src/app';
 import { Bus } from '../src/bus';
 import { runMigrations } from '../src/migrate';
 import { FakeSmsAdapter } from '../src/sms';
+import type { Config } from '../src/config';
 import type { Db } from '../src/db';
+import type { FetchFn, VoiceConfig } from '../src/voice';
 
-export async function setup(opts: { smsTo?: string } = {}) {
+export const testVoice: VoiceConfig = {
+  apiKey: 'test-key', baseUrl: 'https://or.test/api/v1', sttModel: 'stt-m', chatModel: 'chat-m',
+  ttsModel: 'tts-m', ttsVoice: 'v1', ttsFormat: 'wav', ttsPcmRate: 24000, language: '', timeZone: 'Asia/Kolkata',
+};
+
+export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist'>> } = {}) {
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;
@@ -15,7 +22,7 @@ export async function setup(opts: { smsTo?: string } = {}) {
   const bus = new Bus();
   const sms = new FakeSmsAdapter();
   const smsTo = opts.smsTo ?? '+15550001111';
-  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo } });
+  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo, voice: opts.voice, ...opts.config }, fetch: opts.fetch });
   const q = db.query.bind(db) as Db['query'];
 
   async function addDevice(id: string) {

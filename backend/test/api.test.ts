@@ -72,6 +72,28 @@ describe('device ingestion', () => {
     expect(alerts[0].state).toBe('cancelled');
     expect((await c.q('SELECT * FROM sms_outbox')).rows).toHaveLength(1);
   });
+
+  it('STRAP_OPEN opens an alert with a strap SMS; STRAP_CLOSED cancels it without SMS', async () => {
+    await post(tokenA, ev('FALL'));
+    const r = await post(tokenA, ev('STRAP_OPEN'));
+    expect(r.status).toBe(201);
+    expect(r.body.alert.type).toBe('STRAP_OPEN');
+    expect(r.body.alert.state).toBe('open');
+    const sms = (await c.q('SELECT * FROM sms_outbox ORDER BY id')).rows;
+    expect(sms).toHaveLength(2);
+    expect(sms[1].content).toBe('Watch dev-a: watch strap opened / watch removed');
+
+    const closed = await post(tokenA, ev('STRAP_CLOSED'));
+    expect(closed.status).toBe(201);
+    expect(closed.body.alert).toBeNull();
+    const agent = await login('a@x.io');
+    const alerts = (await agent.get('/api/v1/devices/dev-a/alerts')).body.alerts;
+    expect(alerts.find((a: any) => a.type === 'STRAP_OPEN').state).toBe('cancelled');
+    expect(alerts.find((a: any) => a.type === 'FALL').state).toBe('open'); // only STRAP_OPEN is cancelled
+    expect((await c.q('SELECT * FROM sms_outbox')).rows).toHaveLength(2);
+    const events = (await agent.get('/api/v1/devices/dev-a/events')).body.events;
+    expect(events.map((e: any) => e.type)).toEqual(['STRAP_CLOSED', 'STRAP_OPEN', 'FALL']);
+  });
 });
 
 describe('caregiver access', () => {

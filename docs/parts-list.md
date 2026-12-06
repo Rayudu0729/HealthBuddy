@@ -1,5 +1,16 @@
 # Bindu — Hardware order status
 
+## Latest orders — 6 December 2026 (evening)
+
+Direction is now a forearm demo built from the parts already ordered. The compact watch moves to a later phase.
+
+| Part | Source | Qty | INR | Ordered | Received | Tested |
+| --- | --- | ---: | ---: | --- | --- | --- |
+| [MAX30102 heart-rate / SpO2 module](https://robocraze.com/products/max30102-pulse-oximeter-heart-rate-sensor-module) | Robocraze | 1 | 249 | [x] | [ ] | [ ] |
+| [Mini SPST rocker switch 19 × 13 mm, pack of 2](https://robocraze.com/products/2-pin-mini-on-off-spst-rocker-switch-19-x-13mm) | Robocraze | 1 pack | 25 | [x] | [ ] | [ ] |
+
+As of 6 December the 4 December parts (A7670C, battery, BMS, audio, reed switch) had not arrived; the user said "nothing came". Still to arrange: an Android gateway phone with an active SIM for SMS, and a NEO-6M GPS if location is wanted. Firmware for the MAX30102, strap sensor, audio and LTE is written but untested.
+
 ## Latest compact-watch direction — 6 December 2026
 
 **Hold the earlier enclosure purchase and do not order duplicate/replacement modem or battery yet.** User wants a single compact watch, rejected the strap-pod concept, and reports some orders cannot be cancelled. Preserve those parts for reuse; exact affected items are not identified. No compact layout has passed mechanical/RF validation, and no custom PCB has been designed. The user requested assistant-designed PCB work to save the external design fee. See [full findings and pending PCB work](compact-watch-findings-2026-12-06.md) for smaller-part candidates, corrected thickness, reuse limits and cost-estimate assumptions. The table below is the earlier proposal, not a current instruction to buy the box.

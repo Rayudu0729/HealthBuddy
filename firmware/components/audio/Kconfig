@@ -1,0 +1,32 @@
+menu "Bindu audio (I2S mic + amp)"
+
+    config BINDU_AUDIO_ENABLE
+        bool "Enable I2S audio (INMP441 mic + MAX98357A amp)"
+        default y
+        help
+            Pins: menu 'Bindu pin allocation' (I2S BCLK / WS / mic DIN / amp DOUT).
+            Off = no speaker / mic: prompts, AI assistant and calls are disabled,
+            buzzer and haptics still work.
+
+    config BINDU_AUDIO_MIC_GAIN
+        int "Mic gain (16 = unity: top 16 bits of the 24-bit sample)"
+        depends on BINDU_AUDIO_ENABLE
+        range 1 256
+        default 64
+        help
+            The INMP441 is -26 dBFS at 94 dB SPL, so speech at arm's length is quiet;
+            64 (x4) is a starting point. Clipping: lower it.
+
+    config BINDU_AUDIO_VOLUME
+        int "Default speaker volume (%)"
+        depends on BINDU_AUDIO_ENABLE
+        range 0 100
+        default 70
+
+    config BINDU_AUDIO_DMA_DESC
+        int "DMA buffers per direction (20 ms each)"
+        depends on BINDU_AUDIO_ENABLE
+        range 3 16
+        default 6
+
+endmenu

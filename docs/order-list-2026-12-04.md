@@ -15,7 +15,14 @@ The user reports that only the following items remain pending. The other items i
 | [KCD1-202-B SHOU HAN power switch, listed 20A / 12V DC](https://robu.in/product/kcd1-202-b-shou-han-spst-10000-times-20a-solder-12v-plugin-rocker-switches-rohs/) | 1 | 39.00 |
 | [ABS plastic enclosure, listed 100 × 48 × 70 mm](https://robu.in/product/plastic-lithium-battery-enclosure-box-for-6v/) | 1 | 72.00 |
 | [Pro-Range 30 cm × 20 mm fastening strap](https://robu.in/product/pro-range-30cm-lipo-battery-strap-belt-reusable-cable-tie-wrap/) | 2 | 112.00 |
-| **Pending products subtotal including GST, before shipping** | | **223.00** |
+| [MAX30102 heart-rate / SpO2 sensor module (black), I2C 0x57](https://robu.in/product/max30102-heart-rate-and-pulse-oximeter-sensor-module-black/) | 1 | ~214.00 |
+| **Pending products subtotal including GST, before shipping** | | **~437.00** |
+
+**Update, 6 December evening:** the user reports that only the MAX30102 and the switch are still pending. Robu blocks automated stock checks, so both are now sourced from Robocraze, which showed them in stock: the [MAX30102 module](https://robocraze.com/products/max30102-pulse-oximeter-heart-rate-sensor-module) at Rs 249, and the [mini SPST rocker switch, 19 × 13 mm, pack of two](https://robocraze.com/products/2-pin-mini-on-off-spst-rocker-switch-19-x-13mm) at Rs 25. That is Rs 274 before shipping.
+
+**Ordered, 6 December 2026:** the user confirmed both Robocraze items are ordered, the MAX30102 module and the mini SPST rocker switch (pack of two). They have not been received or tested. The mini rocker was chosen over the 12 × 4 mm slide switch because the slide switch is rated only 0.5 A, too little for the modem's peaks of more than 2 A. The rocker's current rating is not published by the seller, so check it before relying on it. The Robu items in the table above (KCD1 switch, MAX30102) should not be bought.
+
+MAX30102 added 6 December for vitals (firmware driver in progress). Robu has shown both Rs 169 and Rs 214 for it, so check the live price and stock at checkout. Check that the board's I2C pull-ups go to 3.3 V.
 
 All three listings showed in stock when checked on 6 December. The user selected these alternatives to consolidate the remaining purchase at one website. Robu shipping to 400601 is not confirmed and must be calculated at checkout; do not reuse either earlier supplier's shipping fee. No Robu purchase is confirmed. The switch is a single unit, not the earlier pack of two; straps cost Rs 56 each. The case is an empty battery enclosure: its “6V” designation does not include a battery or change the project's 1S supply. It is bulkier than the earlier case and is only a forearm-demo candidate. Internal fit, complete component stack, insulated mounting, cutouts and strap attachment remain unverified. The full proposal below is retained as historical technical/cost reference, not as a list to order again.
 

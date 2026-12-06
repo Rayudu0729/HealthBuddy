@@ -1,0 +1,20 @@
+menu "Bindu strap sensor"
+
+    config BINDU_STRAP_ENABLE
+        bool "Enable strap-open reed switch"
+        default y
+        help
+            Normally-open reed switch to GND, closed by a magnet when the strap is
+            fastened. Reports STRAP_OPEN / STRAP_CLOSED through the alert uplink.
+            Disable while the part is not wired (an unwired pin reads "open").
+
+    config BINDU_STRAP_GPIO
+        int "Reed switch GPIO"
+        depends on BINDU_STRAP_ENABLE
+        range 0 48
+        default 4
+        help
+            Default GPIO4 = XIAO D3. Internal pull-up is used: LOW = strap closed,
+            HIGH = strap open.
+
+endmenu

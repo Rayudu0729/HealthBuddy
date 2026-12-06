@@ -9,12 +9,14 @@ static const char *TAG = "mpu6050";
 #define MPU_ADDR          0x68
 #define REG_SMPLRT_DIV    0x19
 #define REG_CONFIG        0x1A
+#define REG_GYRO_CONFIG   0x1B
 #define REG_ACCEL_CONFIG  0x1C
 #define REG_ACCEL_XOUT_H  0x3B
 #define REG_PWR_MGMT_1    0x6B
 #define REG_WHO_AM_I      0x75
 
 #define ACCEL_LSB_PER_G   4096.0f   // +/-8 g
+#define GYRO_LSB_PER_DPS  65.5f     // +/-500 dps
 
 static i2c_master_dev_handle_t s_dev;
 
@@ -47,10 +49,25 @@ esp_err_t mpu6050_init(void)
     vTaskDelay(pdMS_TO_TICKS(10));
     if ((err = i2c_bus_write_reg(s_dev, REG_SMPLRT_DIV, 9)) != ESP_OK ||        // 1 kHz/(1+9) = 100 Hz
         (err = i2c_bus_write_reg(s_dev, REG_CONFIG, 0x03)) != ESP_OK ||         // DLPF ~44 Hz
+        (err = i2c_bus_write_reg(s_dev, REG_GYRO_CONFIG, 0x08)) != ESP_OK ||    // +/-500 dps
         (err = i2c_bus_write_reg(s_dev, REG_ACCEL_CONFIG, 0x10)) != ESP_OK) {   // +/-8 g
         return err;
     }
-    ESP_LOGI(TAG, "ready: accel +/-8 g, DLPF 44 Hz");
+    ESP_LOGI(TAG, "ready: accel +/-8 g, gyro +/-500 dps, DLPF 44 Hz");
+    return ESP_OK;
+}
+
+esp_err_t mpu6050_read_motion(float a[3], float g[3])
+{
+    uint8_t raw[14];   // ACCEL(6) TEMP(2) GYRO(6)
+    esp_err_t err = i2c_bus_read_regs(s_dev, REG_ACCEL_XOUT_H, raw, sizeof(raw));
+    if (err != ESP_OK) {
+        return err;
+    }
+    for (int i = 0; i < 3; i++) {
+        a[i] = (int16_t)((raw[2 * i] << 8) | raw[2 * i + 1]) / ACCEL_LSB_PER_G;
+        g[i] = (int16_t)((raw[8 + 2 * i] << 8) | raw[9 + 2 * i]) / GYRO_LSB_PER_DPS;
+    }
     return ESP_OK;
 }
 

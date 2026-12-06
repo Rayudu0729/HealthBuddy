@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: pending; no completion evidence recorded.
 
+**Code update — 6 December 2026 (evening):** 
+Reed-switch strap sensor firmware added (default GPIO4/D3, pull-up, 3 s stable state before reporting) and the backend STRAP_OPEN alert with SMS. The reed and magnet have not arrived, so nothing has been tested.
+
 Notify the caregiver about confirmed watch removal and restoration. Work is planned; removal-sensor selection remains pending.
 
 ## Requirements and work

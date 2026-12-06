@@ -7,14 +7,15 @@
 #include <stdint.h>
 #include "esp_err.h"
 #include "driver/i2c_master.h"
+#include "bindu_pins.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define I2C_BUS_PORT        I2C_NUM_0
-#define I2C_BUS_SDA_GPIO    5       // D4
-#define I2C_BUS_SCL_GPIO    6       // D5
+#define I2C_BUS_SDA_GPIO    BINDU_PIN_I2C_SDA   // default GPIO5 / D4
+#define I2C_BUS_SCL_GPIO    BINDU_PIN_I2C_SCL   // default GPIO6 / D5
 #define I2C_BUS_FREQ_HZ     100000
 #define I2C_BUS_TIMEOUT_MS  20
 

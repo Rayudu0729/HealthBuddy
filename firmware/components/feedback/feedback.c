@@ -1,5 +1,6 @@
 // Buzzer + haptic patterns. feedback_play() only queues; the feedback task plays.
 
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -12,6 +13,11 @@
 static const char *TAG = "feedback";
 
 #define MAX_STEPS   12
+#ifdef CONFIG_BINDU_OBST_BUZZER
+#define OBST_BUZZ_MS 40
+#else
+#define OBST_BUZZ_MS 0   // 0 terminates the step list: haptic only
+#endif
 #define MAX_EFFECTS 4
 
 // Buzzer steps alternate on/off durations in ms, 0-terminated.
@@ -27,6 +33,15 @@ static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
     [FEEDBACK_FALL_COUNTDOWN_TICK] = { "FALL_COUNTDOWN_TICK", { 80 },                                  { 1 } },
     [FEEDBACK_ALERT_CANCELLED]     = { "ALERT_CANCELLED",     { 600 },                                 { 10 } },
     [FEEDBACK_ALERT_SENT]          = { "ALERT_SENT",          { 60, 60, 60, 60, 60, 60, 60, 60, 60 },  { 52 } },
+    // Obstacle warning: distinct from the alert patterns. Pulses only buzz if BINDU_OBST_BUZZER is set.
+    [FEEDBACK_OBSTACLE_ON]         = { "OBSTACLE_ON",         { 80, 80, 80 },                          { 1, 7, 1 } },
+    [FEEDBACK_OBSTACLE_OFF]        = { "OBSTACLE_OFF",        { 400 },                                 { 47 } },
+    [FEEDBACK_OBSTACLE_PULSE_NEAR] = { "OBSTACLE_NEAR",       { OBST_BUZZ_MS },                        { 47 } },
+    [FEEDBACK_OBSTACLE_PULSE_MID]  = { "OBSTACLE_MID",        { OBST_BUZZ_MS },                        { 1 } },
+    [FEEDBACK_OBSTACLE_PULSE_FAR]  = { "OBSTACLE_FAR",        { OBST_BUZZ_MS },                        { 7 } },
+    [FEEDBACK_STANDUP_WARNING]     = { "STANDUP_WARNING",     { 0 },                                   { 7, 7 } },
+    [FEEDBACK_VOICE_LISTEN]        = { "VOICE_LISTEN",        { 0 },                                   { 1 } },
+    [FEEDBACK_CALL_RING]           = { "CALL_RING",           { 0 },                                   { 47, 47 } },
 };
 
 static QueueHandle_t s_queue;

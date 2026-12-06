@@ -1,0 +1,86 @@
+menu "Bindu alert uplink"
+
+    choice BINDU_UPLINK_TRANSPORT
+        prompt "Uplink transport"
+        default BINDU_UPLINK_WIFI
+        help
+            How FALL / SOS / FALL_CANCELLED events reach the backend.
+
+        config BINDU_UPLINK_WIFI
+            bool "Wi-Fi (station)"
+        config BINDU_UPLINK_LTE
+            bool "A7670C LTE modem (UART, untested)"
+    endchoice
+
+    config BINDU_BACKEND_URL
+        string "Backend base URL"
+        default "http://192.168.1.100:3000"
+        help
+            Base URL of the Bindu backend, without /api/v1. http:// works for a
+            laptop on the same LAN; https:// uses the ESP-IDF certificate bundle
+            (Wi-Fi) or the modem's TLS stack (LTE).
+
+    config BINDU_DEVICE_ID
+        string "Device id"
+        default "bindu-001"
+
+    config BINDU_DEVICE_TOKEN
+        string "Device token"
+        default ""
+        help
+            Bearer token printed by `npm run seed` in backend/ (also saved to
+            backend/.device-token). Never commit a real token.
+
+    config BINDU_HEARTBEAT_S
+        int "Heartbeat interval (s), 0 = off"
+        range 0 3600
+        default 60
+        help
+            Sends a HEARTBEAT event so the dashboard shows the device online
+            (online < 2 min). Skipped in SAFETY mode.
+
+    config BINDU_WIFI_SSID
+        string "Wi-Fi SSID"
+        depends on BINDU_UPLINK_WIFI
+        default ""
+
+    config BINDU_WIFI_PASSWORD
+        string "Wi-Fi password"
+        depends on BINDU_UPLINK_WIFI
+        default ""
+
+    config BINDU_LTE_APN
+        string "LTE APN"
+        depends on BINDU_UPLINK_LTE
+        default "jionet"
+
+    config BINDU_LTE_UART_NUM
+        int "Modem UART port"
+        depends on BINDU_UPLINK_LTE
+        range 1 2
+        default 1
+
+    config BINDU_LTE_TX_GPIO
+        int "Modem UART TX GPIO (ESP32 -> modem RXD)"
+        depends on BINDU_UPLINK_LTE
+        range 0 48
+        default 43
+        help
+            Default GPIO43 = XIAO D6/TX. The console is on USB-Serial-JTAG, so
+            this pin is free; the ROM bootloader still prints a few bytes on it
+            at reset, which the modem ignores.
+
+    config BINDU_LTE_RX_GPIO
+        int "Modem UART RX GPIO (modem TXD -> ESP32)"
+        depends on BINDU_UPLINK_LTE
+        range 0 48
+        default 44
+        help
+            Default GPIO44 = XIAO D7/RX.
+
+    config BINDU_LTE_BAUD
+        int "Modem UART baud rate"
+        depends on BINDU_UPLINK_LTE
+        default 115200
+
+endmenu

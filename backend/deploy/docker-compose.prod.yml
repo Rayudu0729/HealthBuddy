@@ -1,0 +1,63 @@
+# Bindu production stack: Postgres + backend (serves the dashboard too) + optional Cloudflare quick tunnel.
+# Run from the repo root (see backend/deploy/README.md):
+#   cp backend/deploy/.env.example backend/deploy/.env   # then edit it
+#   docker compose -f backend/deploy/docker-compose.prod.yml up -d --build                     # no tunnel
+#   docker compose -f backend/deploy/docker-compose.prod.yml --profile tunnel up -d --build    # + public https URL
+name: bindu
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bindu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in backend/deploy/.env}
+      POSTGRES_DB: bindu
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bindu -d bindu"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: backend/deploy/Dockerfile
+    image: bindu-backend:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://bindu:${POSTGRES_PASSWORD}@db:5432/bindu
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in backend/deploy/.env}
+      # Same-origin dashboard; also accepted: any Origin whose host equals the request Host (works for tunnel URLs).
+      DASHBOARD_ORIGIN: ${PUBLIC_URL:-http://localhost:3000}
+      # Trust X-Forwarded-* from loopback/private networks (cloudflared container, host reverse proxy) -> HTTPS detected.
+      TRUST_PROXY: ${TRUST_PROXY:-loopback, linklocal, uniquelocal}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      HTTPSMS_API_KEY: ${HTTPSMS_API_KEY:-}
+      HTTPSMS_FROM: ${HTTPSMS_FROM:-}
+      CAREGIVER_SMS_TO: ${CAREGIVER_SMS_TO:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      VOICE_TIMEZONE: ${VOICE_TIMEZONE:-Asia/Kolkata}
+      SEED_CAREGIVER_EMAIL: ${SEED_CAREGIVER_EMAIL:-demo@bindu.local}
+      SEED_CAREGIVER_PASSWORD: ${SEED_CAREGIVER_PASSWORD:-}
+    ports:
+      # 127.0.0.1 = only this machine (tunnel / reverse proxy). Set BIND_ADDR=0.0.0.0 to let a watch on the LAN reach it directly.
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-3000}:3000"
+
+  # Optional: free Cloudflare quick tunnel (no account). Prints https://<random>.trycloudflare.com in its log.
+  # The URL changes every time this container is recreated. Enable with --profile tunnel.
+  cloudflared:
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+    command: ["tunnel", "--no-autoupdate", "--url", "http://backend:3000"]
+
+volumes:
+  pgdata:

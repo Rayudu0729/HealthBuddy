@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './lib/api'
-import type { Alert, Device, DeviceEvent } from './types'
+import type { Alert, CallNotice, Device, DeviceEvent, Vitals, VoiceExchange } from './types'
 
 export type Connection = 'connected' | 'reconnecting' | 'offline'
 
@@ -8,11 +8,17 @@ interface LiveCtx {
   devices: Device[]
   events: DeviceEvent[]
   alerts: Alert[]
+  voices: VoiceExchange[]
+  /** vitals readings of all devices (uncalibrated demo readings) */
+  vitals: Vitals[]
+  /** device id -> device-initiated call that is ringing right now */
+  incomingCalls: Record<string, CallNotice>
   loaded: boolean
   error: string | null
   connection: Connection
   refresh: () => Promise<void>
   upsertAlert: (a: Alert) => void
+  upsertDevice: (d: Device) => void
 }
 
 const Ctx = createContext<LiveCtx | null>(null)
@@ -37,6 +43,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [devices, setDevices] = useState<Device[]>([])
   const [events, setEvents] = useState<DeviceEvent[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
+  const [voices, setVoices] = useState<VoiceExchange[]>([])
+  const [vitals, setVitals] = useState<Vitals[]>([])
+  const [incomingCalls, setIncomingCalls] = useState<Record<string, CallNotice>>({})
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [connection, setConnection] = useState<Connection>('reconnecting')
@@ -48,14 +57,21 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const { devices: ds } = await api.devices()
       const per = await Promise.all(
         ds.map(async (d) => {
-          const [e, a] = await Promise.all([api.events(d.id), api.alerts(d.id)])
-          return { e: e.events, a: a.alerts }
+          const [e, a, v, vt] = await Promise.all([
+            api.events(d.id),
+            api.alerts(d.id),
+            api.voice(d.id).catch(() => ({ exchanges: [] as VoiceExchange[] })),
+            api.vitals(d.id).catch(() => ({ vitals: [] as Vitals[] })),
+          ])
+          return { e: e.events, a: a.alerts, v: v.exchanges, vt: vt.vitals }
         }),
       )
       if (my !== seq.current) return
       setDevices(ds)
       setEvents(per.flatMap((p) => p.e))
       setAlerts(per.flatMap((p) => p.a))
+      setVoices(per.flatMap((p) => p.v))
+      setVitals(per.flatMap((p) => p.vt))
       setError(null)
       setLoaded(true)
     } catch (e) {
@@ -97,6 +113,24 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const a = parse<Alert>(m)
       if (a) setAlerts((l) => upsertById(l, a))
     })
+    es.addEventListener('voice', (m) => {
+      const v = parse<VoiceExchange>(m)
+      if (v) setVoices((l) => upsertById(l, v))
+    })
+    es.addEventListener('vitals', (m) => {
+      const v = parse<Vitals>(m)
+      if (v) setVitals((l) => upsertById(l, v))
+    })
+    es.addEventListener('call', (m) => {
+      const c = parse<CallNotice>(m)
+      if (!c) return
+      setIncomingCalls((cur) => {
+        const next = { ...cur }
+        if (c.state === 'ringing' && c.initiator === 'device') next[c.device_id] = c
+        else delete next[c.device_id]
+        return next
+      })
+    })
     }
     connect()
     return () => {
@@ -107,10 +141,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const upsertAlert = useCallback((a: Alert) => setAlerts((l) => upsertById(l, a)), [])
+  const upsertDevice = useCallback((d: Device) => setDevices((l) => upsertById(l, d)), [])
 
   const value = useMemo(
-    () => ({ devices, events, alerts, loaded, error, connection, refresh, upsertAlert }),
-    [devices, events, alerts, loaded, error, connection, refresh, upsertAlert],
+    () => ({ devices, events, alerts, voices, vitals, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice }),
+    [devices, events, alerts, voices, vitals, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

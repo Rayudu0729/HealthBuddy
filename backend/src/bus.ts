@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 
-export type BusMessage = { kind: 'device' | 'event' | 'alert'; deviceId: string; data: unknown };
+export type BusMessage = { kind: 'device' | 'event' | 'alert' | 'voice' | 'call' | 'vitals'; deviceId: string; data: unknown };
 
 export class Bus {
   private em = new EventEmitter();

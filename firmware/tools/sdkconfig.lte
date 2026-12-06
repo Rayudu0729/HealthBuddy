@@ -1,0 +1,3 @@
+# Overlay for the LTE compile check: idf.py -B build-lte -DSDKCONFIG=build-lte/sdkconfig
+#   -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte" build
+CONFIG_BINDU_UPLINK_LTE=y

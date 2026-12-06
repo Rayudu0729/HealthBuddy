@@ -36,6 +36,9 @@ typedef enum {
     BINDU_EVT_MISSED_CALL,
     BINDU_EVT_LOW_BATTERY,
     BINDU_EVT_CANCEL,       // CANCEL button short press
+    BINDU_EVT_STANDUP_WARNING, // stood up with risky/demo vitals: voice should say "sit down"
+    BINDU_EVT_SOS_SENT,     // alerts queued an SOS for the uplink: voice says "help is on the way"
+    BINDU_EVT_CALL_BUTTON,  // call / AI button edge: value 1 = pressed, 0 = released (timestamp = debounced edge)
     BINDU_EVT_COUNT
 } bindu_event_id_t;
 

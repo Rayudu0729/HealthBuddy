@@ -1,10 +1,23 @@
 import { Link, useParams } from 'react-router-dom'
+import { useCall } from '../call'
 import { AlertBanner } from '../components/AlertBanner'
+import { Battery } from '../components/Battery'
+import { LanguageSelect } from '../components/LanguageSelect'
+import { VitalsPanel } from '../components/VitalsPanel'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
 import { useLive } from '../live'
 import { computeStatus, fmtTime, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
-import type { Alert } from '../types'
+import type { Alert, VoiceAction } from '../types'
+
+const ACTION_LABEL: Record<VoiceAction, string | null> = { none: null, sos: 'SOS requested', measure_vitals: 'measure vitals' }
+
+/** Event types shown with a friendlier label in the history table. */
+const EVENT_LABEL: Record<string, string> = {
+  STANDUP_WARNING: 'Stand-up warning',
+  BATTERY_LOW: 'Battery low',
+  VITALS: 'Vitals',
+}
 
 function alertState(a: Alert): string {
   if (a.state === 'open') return 'open'
@@ -23,14 +36,24 @@ const byTimeDesc = (a: string | null, b: string | null) => (Date.parse(b ?? '') 
 
 export default function DevicePage() {
   const { deviceId = '' } = useParams()
-  const { devices, events, alerts, loaded, error, refresh, upsertAlert } = useLive()
+  const { devices, events, alerts, voices, vitals, loaded, error, refresh, upsertAlert, upsertDevice } = useLive()
+  const call = useCall()
   const now = useNow()
+  const devVoices = voices
+    .filter((v) => v.device_id === deviceId)
+    .sort((a, b) => byTimeDesc(a.created_at, b.created_at))
+    .slice(0, 20)
+  const callBusy = call.status !== 'idle' && call.status !== 'ended'
 
   const device = devices.find((d) => d.id === deviceId)
   const devAlerts = alerts.filter((a) => a.device_id === deviceId).sort((a, b) => byTimeDesc(a.created_at, b.created_at))
   const devEvents = events
     .filter((e) => e.device_id === deviceId)
     .sort((a, b) => byTimeDesc(a.received_at, b.received_at))
+    .slice(0, 50)
+  const devVitals = vitals
+    .filter((v) => v.device_id === deviceId)
+    .sort((a, b) => byTimeDesc(a.measured_at, b.measured_at))
     .slice(0, 50)
   const open = devAlerts.filter((a) => a.state === 'open')
 
@@ -48,14 +71,25 @@ export default function DevicePage() {
       {loaded && !device && !error && <p className="muted">Device not found.</p>}
       {device && (
         <>
-          <h2>
-            {device.name || device.id} <StatusBadge status={computeStatus(device.last_seen, now)} />
-          </h2>
-          <p className="muted">Last update: {timeAgo(device.last_seen, now)}</p>
+          <div className="title-row">
+            <h2>
+              {device.name || device.id} <StatusBadge status={computeStatus(device.last_seen, now)} />
+            </h2>
+            <button onClick={() => void call.start(device.id)} disabled={callBusy}>
+              {callBusy && call.deviceId === device.id ? 'In call…' : 'Call watch'}
+            </button>
+          </div>
+          <div className="meta-row">
+            <span className="muted">Last update: {timeAgo(device.last_seen, now)}</span>
+            <Battery percent={device.battery} />
+            <LanguageSelect device={device} onSaved={upsertDevice} />
+          </div>
 
           {open.map((a) => (
             <AlertBanner key={a.id} alert={a} onAcknowledged={upsertAlert} />
           ))}
+
+          <VitalsPanel device={device} history={devVitals} now={now} />
 
           <h3>Alert history</h3>
           {devAlerts.length === 0 ? (
@@ -75,7 +109,7 @@ export default function DevicePage() {
                   {devAlerts.map((a) => (
                     <tr key={a.id}>
                       <td>
-                        <span className={`badge type-${a.type}`}>{a.type}</span> <SimulatedBadge source={a.source} />
+                        <span className={`badge type-${a.type}`}>{a.type.replace('_', ' ')}</span> <SimulatedBadge source={a.source} />
                       </td>
                       <td>{fmtTime(a.created_at)}</td>
                       <td>{alertState(a)}</td>
@@ -85,6 +119,25 @@ export default function DevicePage() {
                 </tbody>
               </table>
             </div>
+          )}
+
+          <h3>Recent assistant conversations</h3>
+          {devVoices.length === 0 ? (
+            <p className="muted">No assistant conversations yet.</p>
+          ) : (
+            <ul className="voice-list">
+              {devVoices.map((v) => (
+                <li key={v.id}>
+                  <div className="muted">
+                    {fmtTime(v.created_at)}{' '}
+                    {ACTION_LABEL[v.action ?? 'none'] && <span className={`badge action-${v.action}`}>{ACTION_LABEL[v.action]}</span>}
+                  </div>
+                  <div className="q">“{v.transcript || '(nothing heard)'}”</div>
+                  {v.reply && <div>{v.reply}</div>}
+                  {v.error && <div className="err">Failed: {v.error}</div>}
+                </li>
+              ))}
+            </ul>
           )}
 
           <h3>Recent events</h3>
@@ -105,7 +158,7 @@ export default function DevicePage() {
                   {devEvents.map((e) => (
                     <tr key={e.id}>
                       <td>
-                        {e.type} <SimulatedBadge source={e.source} />
+                        {EVENT_LABEL[e.type] ?? e.type} <SimulatedBadge source={e.source} />
                       </td>
                       <td>{e.value ?? '—'}</td>
                       <td>{e.mode ?? 'unknown'}</td>

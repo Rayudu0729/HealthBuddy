@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: in progress — Fall + SOS demonstrated end to end on the bench (2 December, demo10): all I²C modules found, SOS sent, a fall cancelled with CANCEL, and a fall sent after the 10 s countdown. Sending is still a log stub, and obstacle work has not started.
 
+**Code update — 6 December 2026 (evening):** 
+Added firmware for the obstacle warning (VL53L1X; the gesture is forearm horizontal for 1.5 s, then a wrist bend; haptics like a parking sensor), the stand-up guard, an ALERT-mode exit after SOS (CANCEL, or automatically after 10 min), and Kconfig pin allocation. Compile-only: both builds pass. No hardware test yet; thresholds are untuned.
+
 Build the local watch behaviours for blind/low-vision users and older adults after Phase 1 sensor validation. Obstacle work waits on the Phase 1 ToF accuracy issue.
 
 ## Requirements and work

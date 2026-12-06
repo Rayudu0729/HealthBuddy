@@ -1,0 +1,27 @@
+menu "Bindu stand-up guard"
+
+    config BINDU_STANDUP_DEMO_ALWAYS
+        bool "Demo: warn on every stand-up"
+        default y
+        help
+            Raise STANDUP_WARNING on every detected sit/lie -> stand transition, even when
+            vitals are normal or missing. Turn off for real use: then only HR/SpO2 below
+            trigger it.
+
+    config BINDU_STANDUP_HR_MAX
+        int "Warn when heart rate is above (bpm)"
+        default 100
+
+    config BINDU_STANDUP_SPO2_MIN
+        int "Warn when SpO2 is below (%)"
+        default 92
+
+    config BINDU_STANDUP_VITALS_MAX_AGE_S
+        int "Vitals older than this are ignored (s)"
+        default 600
+
+    config BINDU_STANDUP_COOLDOWN_S
+        int "Minimum time between warnings (s)"
+        default 120
+
+endmenu

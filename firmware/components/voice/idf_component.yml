@@ -1,0 +1,9 @@
+## Managed components for the voice stack (fetched by the IDF component manager at configure time).
+dependencies:
+  idf: ">=5.5"
+  espressif/esp_websocket_client: "^1.6.0"
+  # ESP-SR WakeNet is only pulled in when the wake word is enabled (keeps the default build lean).
+  espressif/esp-sr:
+    version: "~2.6.0"
+    rules:
+      - if: "$CONFIG{BINDU_WAKEWORD_ENABLE} == True"

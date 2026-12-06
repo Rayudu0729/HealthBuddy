@@ -1,0 +1,19 @@
+menu "Bindu vitals (MAX30102)"
+
+    config BINDU_VITALS_ENABLE
+        bool "Enable MAX30102 heart rate + SpO2"
+        default y
+        help
+            If the sensor does not answer at 0x57 the vitals task logs
+            "MAX30102 not found" and exits; boot is never blocked.
+
+    config BINDU_VITALS_INTERVAL_S
+        int "Spot measurement interval (s)"
+        depends on BINDU_VITALS_ENABLE
+        range 30 86400
+        default 300
+        help
+            A ~20 s measurement runs this often (not in SAFETY mode). The LEDs are
+            off (shutdown mode) between measurements.
+
+endmenu

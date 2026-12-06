@@ -43,6 +43,7 @@ static void buttons_task(void *arg)
 {
     button_t sos = { .gpio = BUTTON_SOS_GPIO };
     button_t cancel = { .gpio = BUTTON_CANCEL_GPIO };
+    button_t call = { .gpio = BUTTON_CALL_GPIO };
     int sos_held_ms = 0;
     bool sos_sent = false;
     TickType_t last_wake = xTaskGetTickCount();
@@ -71,6 +72,11 @@ static void buttons_task(void *arg)
             bindu_publish(BINDU_EVT_CANCEL, 0);
         }
 
+        if (button_update(&call)) {
+            ESP_LOGD(TAG, "call button %s", call.pressed ? "pressed" : "released");
+            bindu_publish(BINDU_EVT_CALL_BUTTON, call.pressed ? 1.0f : 0.0f);
+        }
+
         vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(POLL_MS));
     }
 }
@@ -78,7 +84,7 @@ static void buttons_task(void *arg)
 esp_err_t buttons_init(void)
 {
     gpio_config_t io = {
-        .pin_bit_mask = (1ULL << BUTTON_SOS_GPIO) | (1ULL << BUTTON_CANCEL_GPIO),
+        .pin_bit_mask = (1ULL << BUTTON_SOS_GPIO) | (1ULL << BUTTON_CANCEL_GPIO) | (1ULL << BUTTON_CALL_GPIO),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,

@@ -1,0 +1,21 @@
+menu "Bindu battery monitor"
+
+    config BINDU_BATTERY_ENABLE
+        bool "Read battery voltage with the ADC"
+        default y
+        help
+            Reports battery % in HEARTBEAT events and sends BATTERY_LOW once below 15 %
+            (re-armed above 20 %). Readings below 2.5 V are treated as "pin unwired" and
+            nothing is reported. Pin: BINDU_PIN_BATTERY_ADC (ADC1 only).
+
+    config BINDU_BATTERY_DIVIDER_X1000
+        int "Divider ratio x1000 (Vbat / Vpin)"
+        depends on BINDU_BATTERY_ENABLE
+        range 1000 10000
+        default 2000
+        help
+            2000 = 2x equal resistors (2 x 100k from BAT+ to GND, midpoint to the ADC pin).
+            Seeed does not document the Plus's internal ADC_BAT divider ratio: if you use
+            the on-board path, calibrate this against a multimeter reading of BAT+.
+
+endmenu

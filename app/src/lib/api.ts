@@ -1,4 +1,4 @@
-import type { Alert, Caregiver, Device, DeviceEvent } from '../types'
+import type { Alert, Caregiver, Device, DeviceEvent, Language, Vitals, VoiceExchange } from '../types'
 
 export class ApiError extends Error {
   status: number
@@ -44,6 +44,12 @@ export const api = {
     req<{ events: DeviceEvent[] }>(`/devices/${encodeURIComponent(id)}/events?limit=${limit}`),
   alerts: (id: string, limit = 50) =>
     req<{ alerts: Alert[] }>(`/devices/${encodeURIComponent(id)}/alerts?limit=${limit}`),
+  voice: (id: string, limit = 20) =>
+    req<{ exchanges: VoiceExchange[] }>(`/devices/${encodeURIComponent(id)}/voice?limit=${limit}`),
+  vitals: (id: string, limit = 50) =>
+    req<{ vitals: Vitals[] }>(`/devices/${encodeURIComponent(id)}/vitals?limit=${limit}`),
+  patchDevice: (id: string, patch: { language: Language }) =>
+    req<{ device: Device }>(`/devices/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   acknowledge: (alertId: number) =>
     req<{ alert: Alert }>(`/alerts/${alertId}/acknowledge`, { method: 'POST' }),
 }

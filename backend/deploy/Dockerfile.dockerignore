@@ -1,0 +1,11 @@
+# Used by BuildKit for backend/deploy/Dockerfile (context = repo root). Only app/ and backend/ are needed.
+*
+!app/
+!backend/
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+backend/.device-token
+backend/deploy/
+app/coverage

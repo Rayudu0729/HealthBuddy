@@ -1,5 +1,31 @@
 # Bindu — Current project status
 
+## Latest code update — 6 December 2026 (evening)
+
+- **Direction:** for the deadline (about a week away), build a forearm demo from the parts already ordered. The compact watch PCB comes in a later phase. None of the 4 December parts have arrived yet. The MAX30102 and a mini rocker switch were ordered from Robocraze (see [parts list](parts-list.md)).
+- **Firmware:** all compile-only. The Wi-Fi, LTE and wake-word builds pass; the app is about 780 KB of a 4 MB slot.
+  - **Alerts:** uplink to the backend over Wi-Fi, plus an untested A7670C LTE transport. The event queue is persisted in NVS.
+  - **Mode:** ALERT mode now exits after an SOS.
+  - **Sensors and safety:** strap-open reed sensor, MAX30102 vitals, obstacle warning (gesture plus VL53L1X), stand-up guard and battery percentage.
+  - **Voice:** I2S audio, a hold-to-talk AI assistant and double-tap caregiver calls over WebSocket. Also cached Telugu/Hindi/English prompts and an optional ESP-SR wake word (built-in word standing in for "Hey Bindu").
+  - **Configuration:** pins are allocated in Kconfig, listed in [firmware/README.md](../firmware/README.md).
+- **Backend and dashboard:** backend tests 39/39 and app tests 10/10 pass.
+  - **New events:** strap, vitals, battery and stand-up.
+  - **OpenRouter assistant:** voice SOS ("Bachao"), vitals included in its context, and a language set per device.
+  - **Calls:** a live-call relay and a dashboard call panel.
+  - **Deploy:** Docker and Cloudflare tunnel files in [backend/deploy](../backend/deploy/README.md).
+- **Not verified:**
+  - Nothing has run on hardware. Thresholds, mic gain and volume are guesses.
+  - Back-pad GPIO numbers are not confirmed.
+  - No real OpenRouter or httpSMS calls have been made.
+  - The Docker image has not been built.
+  - Voice and calls do not work over LTE.
+  - There is no acoustic echo cancellation, only ducking.
+- **Next:**
+  - Bench-test the Wi-Fi uplink with the local backend.
+  - Arrange the OpenRouter key, the httpSMS gateway phone and SIM, and the tunnel.
+  - Test each part as it arrives.
+
 ## Latest context update — 6 December 2026
 
 - **Latest direction supersedes the purchase bullets below:** user rejected the strap-mounted modem/battery concept as too bulky and wants a single small watch case. Some recent orders cannot be cancelled; preserve them and avoid duplicate purchases. Exact affected items are not identified. The user asked for assistant-designed PCB work to save the design fee; no schematic, PCB layout or manufacturing files have been created.

@@ -1,29 +1,491 @@
-// Uploads readings over Wi-Fi. Readings are kept in the storage partition
-// when there is no Wi-Fi and sent later (offline queue).
+// Alert uplink. alerts.c reports FALL / SOS / FALL_CANCELLED (and strap.c
+// STRAP_OPEN / STRAP_CLOSED) here; a periodic HEARTBEAT is added. Events wait in
+// a small queue, mirrored to NVS (namespace "sync", blob "queue", heartbeats
+// excluded) so they survive reboot, and are POSTed one at a
+// time to /api/v1/events until the backend answers 2xx (201 new, 200 duplicate).
+// event_id is fixed when queued, so retries are idempotent on the backend.
+// Only 400/401 drop an event (it can never succeed); anything else retries
+// with backoff. The transport (Wi-Fi or LTE) is chosen in menuconfig.
 
+#include <inttypes.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "nvs_flash.h"
+#include "nvs.h"
 #include "binduos.h"
 #include "sync.h"
+#include "power.h"
+#include "uplink_transport.h"
 
 static const char *TAG = "sync";
 
+#define QUEUE_LEN          16
+#define BACKOFF_MIN_MS     2000
+#define BACKOFF_MAX_MS     60000
+#define TIME_SYNC_WAIT_US  (15LL * 1000 * 1000)   // wait this long for SNTP/CCLK before sending anyway
+#define VALID_EPOCH_S      1704067200              // 2024-01-01: clock considered set after this
+
+typedef struct {
+    sync_event_type_t type;
+    bool has_value;
+    float value;
+    int hr, spo2;           // VITALS only
+    int battery;            // HEARTBEAT / BATTERY_LOW: percent, -1 = unknown
+    bindu_mode_t mode;
+    int64_t mono_us;        // esp_timer time when reported
+    int64_t wall_us;        // wall-clock time when known (restored from NVS), else 0
+    char event_id[37];
+} pending_t;
+
+// NVS record: heartbeats are never stored, event_id stays stable across reboots.
+#define STORE_MAGIC 0x53594e31u   // "SYN1"
+typedef struct {
+    uint8_t type;
+    uint8_t has_value;
+    uint8_t mode;
+    uint8_t pad;
+    float value;
+    int64_t wall_us;
+    char event_id[37];
+} stored_t;
+typedef struct {
+    uint32_t magic;
+    uint32_t count;
+    stored_t ev[QUEUE_LEN];
+} store_blob_t;
+
+static pending_t s_queue[QUEUE_LEN];
+static int s_head, s_count;
+static SemaphoreHandle_t s_lock;
+static TaskHandle_t s_task;
+static uint32_t s_boot_count;
+static uint32_t s_seq;
+static uint8_t s_mac[6];
+static char s_url[160];
+
+static const char *type_name(sync_event_type_t t)
+{
+    switch (t) {
+    case SYNC_EVT_FALL:           return "FALL";
+    case SYNC_EVT_SOS:            return "SOS";
+    case SYNC_EVT_FALL_CANCELLED: return "FALL_CANCELLED";
+    case SYNC_EVT_HEARTBEAT:      return "HEARTBEAT";
+    case SYNC_EVT_STRAP_OPEN:     return "STRAP_OPEN";
+    case SYNC_EVT_STRAP_CLOSED:   return "STRAP_CLOSED";
+    case SYNC_EVT_VITALS:         return "VITALS";
+    case SYNC_EVT_STANDUP_WARNING: return "STANDUP_WARNING";
+    case SYNC_EVT_BATTERY_LOW:    return "BATTERY_LOW";
+    default:                      return "UNKNOWN";
+    }
+}
+
+// Boot counter in NVS + per-boot sequence + MAC -> unique RFC 9562 v8 UUID.
+static void load_boot_count(void)
+{
+    nvs_handle_t h;
+    uint32_t count = 0;
+    if (nvs_open("sync", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_get_u32(h, "boot", &count);
+        count++;
+        if (nvs_set_u32(h, "boot", count) == ESP_OK && nvs_commit(h) == ESP_OK) {
+            s_boot_count = count;
+        }
+        nvs_close(h);
+    }
+    if (s_boot_count == 0) {
+        s_boot_count = esp_random() | 0x80000000u;   // NVS unusable: random, still unique enough
+        ESP_LOGW(TAG, "NVS boot counter unavailable, using random %08" PRIx32, s_boot_count);
+    }
+    esp_read_mac(s_mac, ESP_MAC_WIFI_STA);
+}
+
+static void make_event_id(char out[37])
+{
+    uint32_t seq = ++s_seq;
+    snprintf(out, 37, "%08" PRIx32 "-%04" PRIx32 "-8%03" PRIx32 "-%04" PRIx32 "-%02x%02x%02x%02x%02x%02x",
+             s_boot_count, (seq >> 12) & 0xffff, seq & 0xfff, 0x8000 | (esp_random() & 0x3fff),
+             s_mac[0], s_mac[1], s_mac[2], s_mac[3], s_mac[4], s_mac[5]);
+}
+
+static bool clock_valid(void)
+{
+    return time(NULL) > VALID_EPOCH_S;
+}
+
+// HEARTBEAT and VITALS are best-effort: never persisted, never worth evicting an alert for.
+static bool is_volatile(sync_event_type_t t)
+{
+    return t == SYNC_EVT_HEARTBEAT || t == SYNC_EVT_VITALS || t == SYNC_EVT_STANDUP_WARNING;
+}
+
+static int64_t now_wall_us(void)
+{
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (int64_t)tv.tv_sec * 1000000 + tv.tv_usec;
+}
+
+// Mirror every non-heartbeat entry to NVS. Call with s_lock held after any queue change.
+static void persist_locked(void)
+{
+    static store_blob_t blob;   // ~1 KB, guarded by s_lock; keeps it off the caller's stack
+    memset(&blob, 0, sizeof(blob));
+    blob.magic = STORE_MAGIC;
+    bool valid = clock_valid();
+    int64_t wall = valid ? now_wall_us() : 0;
+    int64_t mono = esp_timer_get_time();
+    for (int i = 0; i < s_count; i++) {
+        const pending_t *p = &s_queue[(s_head + i) % QUEUE_LEN];
+        if (is_volatile(p->type)) {
+            continue;
+        }
+        stored_t *e = &blob.ev[blob.count++];
+        e->type = (uint8_t)p->type;
+        e->has_value = p->has_value;
+        e->mode = (uint8_t)p->mode;
+        e->value = p->value;
+        e->wall_us = p->wall_us ? p->wall_us : (valid ? wall - (mono - p->mono_us) : 0);
+        memcpy(e->event_id, p->event_id, sizeof(e->event_id));
+    }
+    nvs_handle_t h;
+    if (nvs_open("sync", NVS_READWRITE, &h) != ESP_OK) {
+        ESP_LOGW(TAG, "NVS unavailable - queue not persisted");
+        return;
+    }
+    esp_err_t err = ESP_OK;
+    if (blob.count == 0) {
+        err = nvs_erase_key(h, "queue");
+        if (err == ESP_ERR_NVS_NOT_FOUND) {
+            err = ESP_OK;
+        }
+    } else {
+        err = nvs_set_blob(h, "queue", &blob, offsetof(store_blob_t, ev) + blob.count * sizeof(stored_t));
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "persisting queue failed (%s)", esp_err_to_name(err));
+    }
+}
+
+// Boot: reload undelivered events before the uplink task starts.
+static void restore_queue(void)
+{
+    static store_blob_t blob;
+    nvs_handle_t h;
+    if (nvs_open("sync", NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t len = sizeof(blob);
+    esp_err_t err = nvs_get_blob(h, "queue", &blob, &len);
+    nvs_close(h);
+    if (err != ESP_OK || len < offsetof(store_blob_t, ev) || blob.magic != STORE_MAGIC ||
+        blob.count > QUEUE_LEN || len != offsetof(store_blob_t, ev) + blob.count * sizeof(stored_t)) {
+        if (err != ESP_ERR_NVS_NOT_FOUND) {
+            ESP_LOGW(TAG, "stored queue unusable (%s) - ignored", esp_err_to_name(err));
+        }
+        return;
+    }
+    for (uint32_t i = 0; i < blob.count; i++) {
+        const stored_t *e = &blob.ev[i];
+        if (e->type > SYNC_EVT_BATTERY_LOW || is_volatile((sync_event_type_t)e->type) ||
+            memchr(e->event_id, 0, sizeof(e->event_id)) == NULL) {
+            continue;
+        }
+        pending_t p = {
+            .type = (sync_event_type_t)e->type,
+            .has_value = e->has_value,
+            .value = e->value,
+            .mode = (bindu_mode_t)e->mode,
+            .mono_us = esp_timer_get_time(),
+            .wall_us = e->wall_us,
+        };
+        memcpy(p.event_id, e->event_id, sizeof(p.event_id));
+        s_queue[(s_head + s_count) % QUEUE_LEN] = p;
+        s_count++;
+        ESP_LOGW(TAG, "restored %s %s from NVS", type_name(p.type), p.event_id);
+    }
+}
+
+static int count_type_locked(sync_event_type_t t)
+{
+    int n = 0;
+    for (int i = 0; i < s_count; i++) {
+        if (s_queue[(s_head + i) % QUEUE_LEN].type == t) {
+            n++;
+        }
+    }
+    return n;
+}
+
+static void remove_at_locked(int idx)
+{
+    for (int i = idx; i < s_count - 1; i++) {
+        s_queue[(s_head + i) % QUEUE_LEN] = s_queue[(s_head + i + 1) % QUEUE_LEN];
+    }
+    s_count--;
+}
+
+#define MAX_QUEUED_VITALS 4
+
+static esp_err_t queue_event(pending_t *p)
+{
+    if (s_lock == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    p->mode = bindu_get_mode();
+    p->mono_us = esp_timer_get_time();
+    if (p->type == SYNC_EVT_HEARTBEAT || p->type == SYNC_EVT_BATTERY_LOW) {
+        p->battery = (p->type == SYNC_EVT_BATTERY_LOW && p->has_value) ? (int)p->value : power_get_battery_pct();
+    }
+
+    esp_err_t err = ESP_OK;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (p->type == SYNC_EVT_HEARTBEAT && (count_type_locked(SYNC_EVT_HEARTBEAT) > 0 || s_count == QUEUE_LEN)) {
+        err = ESP_ERR_INVALID_STATE;   // one heartbeat in flight is enough; never evict alerts
+    } else if (p->type == SYNC_EVT_VITALS &&
+               (count_type_locked(SYNC_EVT_VITALS) >= MAX_QUEUED_VITALS || s_count == QUEUE_LEN)) {
+        err = ESP_ERR_NO_MEM;          // alerts take priority over vitals
+    } else {
+        if (s_count == QUEUE_LEN) {
+            // Full of alerts: prefer evicting a best-effort entry (none expected here), else the oldest.
+            int victim = 0;
+            for (int i = 0; i < s_count; i++) {
+                if (is_volatile(s_queue[(s_head + i) % QUEUE_LEN].type)) {
+                    victim = i;
+                    break;
+                }
+            }
+            const pending_t *v = &s_queue[(s_head + victim) % QUEUE_LEN];
+            ESP_LOGE(TAG, "queue full - dropping %s %s", type_name(v->type), v->event_id);
+            remove_at_locked(victim);
+        }
+        make_event_id(p->event_id);
+        s_queue[(s_head + s_count) % QUEUE_LEN] = *p;
+        s_count++;
+        if (!is_volatile(p->type)) {
+            persist_locked();
+        }
+    }
+    xSemaphoreGive(s_lock);
+
+    if (err == ESP_OK) {
+        if (p->type != SYNC_EVT_HEARTBEAT) {
+            ESP_LOGW(TAG, "queued %s %s (mode %s)", type_name(p->type), p->event_id, bindu_mode_name(p->mode));
+        }
+        xTaskNotifyGive(s_task);
+    }
+    return err;
+}
+
+esp_err_t sync_report_event(sync_event_type_t type, float value, bool has_value)
+{
+    pending_t p = {
+        .type = type,
+        .has_value = has_value && isfinite(value),
+        .value = value,
+        .battery = -1,
+    };
+    return queue_event(&p);
+}
+
+esp_err_t sync_report_vitals(int hr_bpm, int spo2_pct)
+{
+    pending_t p = { .type = SYNC_EVT_VITALS, .hr = hr_bpm, .spo2 = spo2_pct, .battery = -1 };
+    return queue_event(&p);
+}
+
+static bool peek_head(pending_t *out)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool any = s_count > 0;
+    if (any) {
+        *out = s_queue[s_head];
+    }
+    xSemaphoreGive(s_lock);
+    return any;
+}
+
+static void pop_head(const char *event_id)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    // Head may have been evicted by a full queue while we were posting.
+    if (s_count > 0 && strcmp(s_queue[s_head].event_id, event_id) == 0) {
+        bool stored = !is_volatile(s_queue[s_head].type);
+        s_head = (s_head + 1) % QUEUE_LEN;
+        s_count--;
+        if (stored) {
+            persist_locked();
+        }
+    }
+    xSemaphoreGive(s_lock);
+}
+
+static void build_body(const pending_t *p, char *buf, size_t len)
+{
+    // Wall time of the event = now - (time since it was reported).
+    int64_t wall_us = p->wall_us ? p->wall_us : now_wall_us() - (esp_timer_get_time() - p->mono_us);
+    time_t secs = (time_t)(wall_us / 1000000);
+    struct tm tm;
+    gmtime_r(&secs, &tm);
+    char ts[32];
+    size_t n = strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M:%S", &tm);
+    snprintf(ts + n, sizeof(ts) - n, ".%03dZ", (int)((wall_us / 1000) % 1000));
+
+    char value[72] = "";
+    if (p->type == SYNC_EVT_VITALS) {
+        // {"type":"VITALS","value":<hr>,"hr":<bpm>,"spo2":<pct>,...}
+        snprintf(value, sizeof(value), ",\"value\":%d,\"hr\":%d,\"spo2\":%d", p->hr, p->hr, p->spo2);
+    } else if (p->has_value) {
+        snprintf(value, sizeof(value), ",\"value\":%.2f", p->value);
+    }
+    if (p->battery >= 0 && (p->type == SYNC_EVT_HEARTBEAT || p->type == SYNC_EVT_BATTERY_LOW)) {
+        size_t vl = strlen(value);
+        snprintf(value + vl, sizeof(value) - vl, ",\"battery\":%d", p->battery);
+    }
+    snprintf(buf, len,
+             "{\"device_id\":\"%s\",\"event_id\":\"%s\",\"type\":\"%s\"%s,\"ts\":\"%s\",\"mode\":\"%s\"}",
+             CONFIG_BINDU_DEVICE_ID, p->event_id, type_name(p->type), value, ts, bindu_mode_name(p->mode));
+}
+
 static void sync_task(void *arg)
 {
+    const int64_t hb_period_us = (int64_t)CONFIG_BINDU_HEARTBEAT_S * 1000000;
+    int64_t next_hb_us = esp_timer_get_time() + 5LL * 1000000;   // first heartbeat soon after boot
+    int64_t link_up_since = -1;
+    uint32_t backoff_ms = 0;
+    char body[256];
+
     for (;;) {
-        if (bindu_get_mode() != BINDU_MODE_SAFETY) {
-            // TODO (Member 1): upload JSON to the authenticated Express HTTPS API over Wi-Fi/LTE.
-            // TODO (Member 1): flush the offline queue from the storage partition.
-            ESP_LOGD(TAG, "sync (stub)");
+        int64_t now = esp_timer_get_time();
+        if (hb_period_us > 0 && now >= next_hb_us) {
+            next_hb_us = now + hb_period_us;
+            if (bindu_get_mode() != BINDU_MODE_SAFETY) {
+                sync_report_event(SYNC_EVT_HEARTBEAT, 0.0f, false);
+            }
         }
-        vTaskDelay(pdMS_TO_TICKS(30000));
+
+        pending_t p;
+        uint32_t wait_ms = 1000;
+        if (peek_head(&p)) {
+            if (!uplink_transport_connect()) {
+                link_up_since = -1;
+                wait_ms = 2000;
+            } else {
+                if (link_up_since < 0) {
+                    link_up_since = esp_timer_get_time();
+                }
+                if (!clock_valid() && esp_timer_get_time() - link_up_since < TIME_SYNC_WAIT_US) {
+                    wait_ms = 500;   // give SNTP / network time a moment so ts is real
+                } else {
+                    if (!clock_valid()) {
+                        ESP_LOGW(TAG, "clock not set - sending %s with unsynced ts", p.event_id);
+                    }
+                    build_body(&p, body, sizeof(body));
+                    int status = 0;
+                    esp_err_t err = uplink_transport_post(s_url, CONFIG_BINDU_DEVICE_TOKEN, body, &status);
+                    if (err == ESP_OK && status >= 200 && status < 300) {
+                        if (p.type == SYNC_EVT_HEARTBEAT || p.type == SYNC_EVT_VITALS) {
+                            ESP_LOGD(TAG, "%s ok (%d)", type_name(p.type), status);
+                        } else {
+                            ESP_LOGW(TAG, "%s %s delivered (HTTP %d%s)", type_name(p.type), p.event_id,
+                                     status, status == 200 ? ", duplicate" : "");
+                        }
+                        pop_head(p.event_id);
+                        backoff_ms = 0;
+                        wait_ms = 0;
+                    } else if (err == ESP_OK && (status == 400 || status == 401)) {
+                        ESP_LOGE(TAG, "%s %s rejected (HTTP %d%s) - dropped", type_name(p.type), p.event_id,
+                                 status, status == 401 ? ", check device token" : ", bad body");
+                        pop_head(p.event_id);
+                        backoff_ms = 0;
+                        wait_ms = 0;
+                    } else {
+                        backoff_ms = backoff_ms ? backoff_ms * 2 : BACKOFF_MIN_MS;
+                        if (backoff_ms > BACKOFF_MAX_MS) {
+                            backoff_ms = BACKOFF_MAX_MS;
+                        }
+                        ESP_LOGW(TAG, "%s %s not delivered (%s, HTTP %d) - retry in %" PRIu32 " ms",
+                                 type_name(p.type), p.event_id, esp_err_to_name(err), status, backoff_ms);
+                        wait_ms = backoff_ms;
+                    }
+                }
+            }
+        } else if (hb_period_us > 0) {
+            int64_t until_hb_ms = (next_hb_us - esp_timer_get_time()) / 1000;
+            wait_ms = until_hb_ms > 0 ? (uint32_t)until_hb_ms : 0;
+        } else {
+            wait_ms = 60000;
+        }
+
+        if (wait_ms > 0) {
+            // A new alert wakes us early, except during backoff of a failing head.
+            int64_t end = esp_timer_get_time() + (int64_t)wait_ms * 1000;
+            do {
+                int64_t left_ms = (end - esp_timer_get_time()) / 1000;
+                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(left_ms > 0 ? left_ms : 1));
+            } while (backoff_ms > 0 && esp_timer_get_time() < end);
+        }
     }
+}
+
+bool sync_link_up(void)
+{
+    return uplink_transport_is_up();
 }
 
 esp_err_t sync_init(void)
 {
-    BaseType_t ok = xTaskCreatePinnedToCore(sync_task, "sync", 6144, NULL,
-                                            BINDU_PRIO_SYNC, NULL, BINDU_CORE_NET);
-    return ok == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "NVS partition reset (%s)", esp_err_to_name(err));
+        nvs_flash_erase();
+        err = nvs_flash_init();
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "NVS init failed (%s)", esp_err_to_name(err));
+    }
+    load_boot_count();
+
+    snprintf(s_url, sizeof(s_url), "%s/api/v1/events", CONFIG_BINDU_BACKEND_URL);
+    size_t n = strlen(CONFIG_BINDU_BACKEND_URL);
+    if (n > 0 && CONFIG_BINDU_BACKEND_URL[n - 1] == '/') {
+        snprintf(s_url, sizeof(s_url), "%.*sapi/v1/events", (int)n, CONFIG_BINDU_BACKEND_URL);
+    }
+    if (strlen(CONFIG_BINDU_DEVICE_TOKEN) == 0) {
+        ESP_LOGW(TAG, "no device token set (menuconfig > Bindu alert uplink) - backend will answer 401");
+    }
+
+    s_lock = xSemaphoreCreateMutex();
+    if (s_lock == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    restore_queue();   // before the uplink task exists, so no locking needed
+    err = uplink_transport_init();
+    if (err != ESP_OK) {
+        // Not fatal: alerts stay queued and local feedback keeps working.
+        ESP_LOGE(TAG, "transport init failed (%s) - alerts will only be queued", esp_err_to_name(err));
+    }
+
+    // TLS handshakes need a large stack; runs on the network core at low priority.
+    BaseType_t ok = xTaskCreatePinnedToCore(sync_task, "sync", 8192, NULL,
+                                            BINDU_PRIO_SYNC, &s_task, BINDU_CORE_NET);
+    if (ok != pdPASS) {
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "uplink -> %s as %s (boot %" PRIu32 ")", s_url, CONFIG_BINDU_DEVICE_ID, s_boot_count);
+    return ESP_OK;
 }

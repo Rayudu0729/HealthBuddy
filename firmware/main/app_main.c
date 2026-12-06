@@ -10,12 +10,17 @@
 #include "voice.h"
 #include "alerts.h"
 #include "sync.h"
+#include "strap.h"
+#include "vitals.h"
 #include "power.h"
+#include "obstacle.h"
+#include "bindu_pins.h"
 
 static const char *TAG = "main";
 
 void app_main(void)
 {
+    pins_check();
     ESP_ERROR_CHECK(bindu_init());
 
     // Shared I2C bus first; a failure only disables MPU/haptics, buttons + buzzer still work.
@@ -33,6 +38,9 @@ void app_main(void)
     ESP_ERROR_CHECK(power_init());
     ESP_ERROR_CHECK(voice_init());
     ESP_ERROR_CHECK(sync_init());
+    ESP_ERROR_CHECK(strap_init());   // after sync: it reports through the uplink
+    ESP_ERROR_CHECK(vitals_init());  // probes the MAX30102 in its own task; absent sensor is not an error
+    ESP_ERROR_CHECK(obstacle_init()); // probes the VL53L1X in its own task; absent sensor is not an error
 
     // Fail-safe OTA: reaching here means this firmware boots fine, so keep it.
     // If a new image crashes before this line, the bootloader rolls back.

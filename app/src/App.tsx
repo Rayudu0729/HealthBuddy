@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
+import { CallProvider } from './call'
+import { CallPanel } from './components/CallPanel'
 import { Header } from './components/Header'
 import { LiveProvider } from './live'
 import DeviceList from './pages/DeviceList'
@@ -12,14 +14,17 @@ export default function App() {
   if (!caregiver) return <Login />
   return (
     <LiveProvider>
-      <Header />
-      <main className="container">
-        <Routes>
-          <Route path="/" element={<DeviceList />} />
-          <Route path="/devices/:deviceId" element={<DevicePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
+      <CallProvider>
+        <Header />
+        <main className="container">
+          <CallPanel />
+          <Routes>
+            <Route path="/" element={<DeviceList />} />
+            <Route path="/devices/:deviceId" element={<DevicePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </CallProvider>
     </LiveProvider>
   )
 }

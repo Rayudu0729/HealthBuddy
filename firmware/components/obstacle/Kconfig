@@ -1,0 +1,86 @@
+menu "Bindu obstacle warning (VL53L1X)"
+
+    config BINDU_OBST_ENABLE
+        bool "Enable obstacle warning (VL53L1X + wrist gesture)"
+        default y
+        help
+            If the VL53L1X does not answer at 0x29 the task logs it and exits; boot is never blocked.
+
+    config BINDU_OBST_FOREARM_AXIS
+        int "MPU axis along the forearm (0=X 1=Y 2=Z)"
+        depends on BINDU_OBST_ENABLE
+        range 0 2
+        default 0
+        help
+            Gravity is perpendicular to this axis when the forearm is horizontal. Set it to the
+            axis that points from elbow to fingers on your strap.
+
+    config BINDU_OBST_BEND_GYRO_AXIS
+        int "MPU gyro axis of the wrist bend (0=X 1=Y 2=Z)"
+        depends on BINDU_OBST_ENABLE
+        range 0 2
+        default 1
+
+    config BINDU_OBST_HORIZ_TOL_MG
+        int "Forearm counts as horizontal while |accel on forearm axis| < (mg)"
+        depends on BINDU_OBST_ENABLE
+        default 350
+        help
+            350 mg is about 20 degrees from horizontal.
+
+    config BINDU_OBST_LOWERED_MG
+        int "Arm counts as lowered while |accel on forearm axis| > (mg)"
+        depends on BINDU_OBST_ENABLE
+        default 700
+
+    config BINDU_OBST_STEADY_MS
+        int "Steady time before the gesture is armed (ms)"
+        depends on BINDU_OBST_ENABLE
+        default 1500
+
+    config BINDU_OBST_STEADY_DPS
+        int "Gyro magnitude below this counts as steady (deg/s)"
+        depends on BINDU_OBST_ENABLE
+        default 40
+
+    config BINDU_OBST_BEND_DPS
+        int "Wrist-bend spike threshold (deg/s on the bend axis)"
+        depends on BINDU_OBST_ENABLE
+        default 200
+
+    config BINDU_OBST_LOWERED_OFF_S
+        int "Switch OFF when the arm stays lowered this long (s)"
+        depends on BINDU_OBST_ENABLE
+        default 5
+
+    config BINDU_OBST_TIMEOUT_S
+        int "Switch OFF automatically after (s)"
+        depends on BINDU_OBST_ENABLE
+        default 60
+
+    config BINDU_OBST_NEAR_MM
+        int "Continuous / very fast haptics below (mm)"
+        depends on BINDU_OBST_ENABLE
+        default 500
+
+    config BINDU_OBST_MID_MM
+        int "Fast haptics below (mm)"
+        depends on BINDU_OBST_ENABLE
+        default 1000
+
+    config BINDU_OBST_FAR_MM
+        int "Slow haptics below (mm); silent beyond"
+        depends on BINDU_OBST_ENABLE
+        default 2000
+
+    config BINDU_OBST_BUZZER
+        bool "Also beep the buzzer with each haptic pulse"
+        depends on BINDU_OBST_ENABLE
+        default n
+
+    config BINDU_OBST_DEBUG_LOG
+        bool "Log gesture state (helps tune false activations)"
+        depends on BINDU_OBST_ENABLE
+        default y
+
+endmenu

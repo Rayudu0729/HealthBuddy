@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: pending; no completion evidence recorded.
 
+**Code update — 6 December 2026 (evening):** 
+Deploy files added: backend/deploy (Dockerfile, docker-compose.prod.yml, an optional Cloudflare quick tunnel, README). In production the backend serves the dashboard from the same origin. Nothing is deployed and the Docker image build is untested. Still needed: the httpSMS gateway phone, SIM and keys, and an OpenRouter key.
+
 Deploy the application on the existing Kubernetes VM and connect the selected httpSMS gateway. Work is planned; deployment and SMS delivery are not demonstrated.
 
 ## Requirements and work

@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: implemented locally with tests (22 November); not deployed and not yet fed by the real watch.
 
+**Code update — 6 December 2026 (evening):** 
+Added backend and dashboard support for STRAP_OPEN/CLOSED, VITALS, battery, STANDUP_WARNING and BATTERY_LOW events. Also added the OpenRouter voice assistant (POST /voice/ask, X-Action sos or measure_vitals, per-device en/hi/te language, cached prompts) and a live-call WebSocket relay with a dashboard call panel. Backend tests pass 39/39 and app tests 10/10. Firmware now uploads events (sync component, NVS-persisted queue). Not exercised with the real watch or a real OpenRouter key.
+
 Connect local watch events to the selected caregiver application.
 
 ## Requirements and work

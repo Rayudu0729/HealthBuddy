@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: pending; no completion evidence recorded.
 
+**Code update — 6 December 2026 (evening):** 
+A7670C AT-command HTTP transport written (UART D6/D7, GPIO43/44, APN jionet; selected in Kconfig). It is compile-only because the modem has not arrived. Over LTE, voice, calls and prompt downloads do not work: they use Wi-Fi only.
+
 Enable caregiver event delivery without watch Wi-Fi or a nearby wearer phone. Work is planned; LTE hardware selection and integration remain pending.
 
 ## Requirements and work

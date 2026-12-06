@@ -9,7 +9,10 @@ export function deviceStatus(lastSeen: Date | string | null, now = Date.now()): 
   return age < 2 * 60_000 ? 'online' : age < 10 * 60_000 ? 'stale' : 'offline';
 }
 
-const DEVICE_SQL = 'SELECT d.id, d.name, d.last_seen FROM devices d';
+const DEVICE_SQL = 'SELECT d.id, d.name, d.last_seen, d.battery, d.battery_at, d.language FROM devices d';
+export const LANGUAGES = ['en', 'hi', 'te'] as const;
+export type Language = (typeof LANGUAGES)[number];
+export const asLanguage = (v: unknown): Language => ((LANGUAGES as readonly unknown[]).includes(v) ? (v as Language) : 'en');
 
 async function withOpenAlerts(q: Q, rows: any[]) {
   if (!rows.length) return [];
@@ -17,9 +20,18 @@ async function withOpenAlerts(q: Q, rows: any[]) {
     "SELECT device_id, COUNT(*) AS n FROM alerts WHERE state = 'open' GROUP BY device_id",
   );
   const byId = new Map(counts.map((c) => [c.device_id, Number(c.n)]));
-  return rows.map((r) => ({
-    id: r.id, name: r.name, last_seen: iso(r.last_seen), status: deviceStatus(r.last_seen), open_alerts: byId.get(r.id) ?? 0,
-  }));
+  const out = [];
+  for (const r of rows) {
+    const v = await latestVitals(q, r.id);
+    out.push({
+      id: r.id as string, name: r.name as string, last_seen: iso(r.last_seen), status: deviceStatus(r.last_seen),
+      open_alerts: byId.get(r.id) ?? 0,
+      battery: r.battery == null ? null : Number(r.battery), battery_at: iso(r.battery_at),
+      language: asLanguage(r.language),
+      vitals: v ? { hr: v.hr, spo2: v.spo2, measured_at: v.measured_at } : null,
+    });
+  }
+  return out;
 }
 
 export async function getDevice(q: Q, id: string) {
@@ -89,4 +101,53 @@ export async function getAlertByEvent(q: Q, deviceId: string, eventId: string) {
 export async function listAlerts(q: Q, deviceId: string, limit: number) {
   const { rows } = await q(`${ALERT_SQL} WHERE a.device_id = $1 ORDER BY a.id DESC LIMIT $2`, [deviceId, limit]);
   return rows.map(mapAlert);
+}
+
+export function mapVoice(r: any) {
+  return {
+    id: r.id, device_id: r.device_id, transcript: r.transcript ?? null, reply: r.reply ?? null,
+    error: r.error ?? null, action: r.action ?? 'none', created_at: iso(r.created_at),
+  };
+}
+
+export async function insertVoice(q: Q, deviceId: string, v: { transcript: string | null; reply: string | null; error: string | null; action?: string }) {
+  const { rows } = await q(
+    'INSERT INTO voice_exchanges (device_id, transcript, reply, error, action, created_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+    [deviceId, v.transcript, v.reply, v.error, v.action ?? 'none', new Date()],
+  );
+  return mapVoice(rows[0]);
+}
+
+export async function listVoice(q: Q, deviceId: string, limit: number) {
+  const { rows } = await q('SELECT * FROM voice_exchanges WHERE device_id = $1 ORDER BY id DESC LIMIT $2', [deviceId, limit]);
+  return rows.map(mapVoice);
+}
+
+/** Server-generated event (e.g. CALL_STARTED / CALL_ENDED): no alert, no SMS. */
+export async function insertServerEvent(q: Q, deviceId: string, type: string, value: number | null, eventId: string) {
+  const now = new Date();
+  const { rows } = await q(
+    `INSERT INTO events (device_id, event_id, type, value, mode, source, device_ts, received_at)
+     VALUES ($1,$2,$3,$4,NULL,'device',$5,$5) RETURNING *`,
+    [deviceId, eventId, type, value, now],
+  );
+  return mapEvent(rows[0]);
+}
+
+export function mapVitals(r: any) {
+  return {
+    id: r.id as number, device_id: r.device_id as string, event_id: r.event_id as string, hr: Number(r.hr), spo2: Number(r.spo2),
+    measured_at: iso(r.measured_at)!, received_at: iso(r.received_at)!,
+  };
+}
+export type Vitals = ReturnType<typeof mapVitals>;
+
+export async function latestVitals(q: Q, deviceId: string): Promise<Vitals | null> {
+  const { rows } = await q('SELECT * FROM vitals WHERE device_id = $1 ORDER BY id DESC LIMIT 1', [deviceId]);
+  return rows[0] ? mapVitals(rows[0]) : null;
+}
+
+export async function listVitals(q: Q, deviceId: string, limit: number) {
+  const { rows } = await q('SELECT * FROM vitals WHERE device_id = $1 ORDER BY id DESC LIMIT $2', [deviceId, limit]);
+  return rows.map(mapVitals);
 }

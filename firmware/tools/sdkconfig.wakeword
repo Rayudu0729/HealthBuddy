@@ -1,0 +1,7 @@
+# Overlay for the wake word build: idf.py -B build-ww -DSDKCONFIG=build-ww/sdkconfig
+#   -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.wakeword" build
+# Then flash build-ww/srmodels/srmodels.bin to the "model" partition (idf.py -B build-ww flash does it).
+CONFIG_BINDU_WAKEWORD_ENABLE=y
+CONFIG_SR_WN_WN9_HIESP=y
+CONFIG_SR_MN_CN_NONE=y
+CONFIG_SR_MN_EN_NONE=y

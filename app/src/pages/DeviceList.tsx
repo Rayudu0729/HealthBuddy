@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { Battery } from '../components/Battery'
 import { StatusBadge } from '../components/StatusBadge'
 import { useLive } from '../live'
 import { computeStatus, timeAgo } from '../lib/time'
@@ -29,6 +30,9 @@ export default function DeviceList() {
                   <strong>{d.name || d.id}</strong>
                   <div className="muted">{d.id}</div>
                   <div className="muted">Last update: {timeAgo(d.last_seen, now)}</div>
+                  <div className="muted">
+                    <Battery percent={d.battery ?? null} />
+                  </div>
                 </div>
                 <div className="right">
                   <StatusBadge status={computeStatus(d.last_seen, now)} />

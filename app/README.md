@@ -25,7 +25,12 @@ Scripts: `npm run build`, `npm run lint`, `npm test`.
 ## Live vs stubbed
 
 - Live: login/session, device list with online/stale/offline status (recomputed every second), device page with alert banner and acknowledge, alert history with SMS status, recent events, SSE connection indicator (full refetch on reconnect).
-- Not built: vitals, map, medicine log, fall-risk trends, contacts/settings screens. No push notifications; alerts show only while the dashboard is open.
+- Live: watch-strap alerts (STRAP_OPEN, cancelled by STRAP_CLOSED), "Recent assistant conversations" on the device page (AI voice assistant transcripts/replies, live via SSE).
+- Live caregiver call: **Call watch** button on the device page, incoming-call banner (Accept/Reject) on any page when the watch calls, in-call bar with Mute and Hang up. Audio: `getUserMedia` (echo cancellation + noise suppression) -> AudioWorklet `public/worklets/pcm-capture.js` (16 kHz s16le, 20 ms frames) -> WebSocket `/api/v1/call/ws`; playback through `public/worklets/pcm-playback.js` (~120 ms jitter buffer). The Vite dev proxy forwards the WebSocket (`ws: true`).
+- **Microphone access needs a secure context**: use `http://localhost:5173` in development or HTTPS when deployed (a LAN IP over plain HTTP will not get the mic). A deployment proxy must forward WebSocket upgrades on `/api/v1/call/ws`.
+- Live: heart rate / SpO2 panel on the device page (latest reading with age, inline SVG sparklines, history; labelled "uncalibrated demo readings", live via SSE `vitals`), battery level on the list and device page with a warning badge below 15 %, watch language selector (English / Hindi / Telugu -> `PATCH /devices/:id`), assistant action badges (SOS requested / measure vitals), STANDUP_WARNING and BATTERY_LOW in the event history.
+- Production: `npm run build`, then the backend serves `dist/` on the same origin when `APP_DIST` is set (see `backend/deploy/README.md`).
+- Not built: map, medicine log, fall-risk trends, contacts/settings screens. No push notifications; alerts show only while the dashboard is open.
 
 ## Planned screens
 - Live vitals and map (last known location)

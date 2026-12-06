@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import bcrypt from 'bcryptjs';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -8,6 +10,8 @@ import type { Bus } from './bus';
 import type { Config } from './config';
 import { tx, type Db } from './db';
 import * as repo from './repo';
+import { MAX_PCM_BYTES, OUT_RATE, PROMPTS, ProviderError, promptEtag, runVoicePipeline, synthesize, type FetchFn, type VoiceConfig } from './voice';
+import { parseWav } from './wav';
 
 declare module 'express-session' {
   interface SessionData { caregiverId?: number }
@@ -21,10 +25,20 @@ declare global {
 export interface AppDeps {
   db: Db;
   bus: Bus;
-  config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'>;
+  config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig }
+    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist'>>;
   /** express-session store; defaults to MemoryStore (tests). Server passes connect-pg-simple. */
   sessionStore?: session.Store;
+  /** fetch used for OpenRouter calls (tests inject a mock). */
+  fetch?: FetchFn;
 }
+
+/** WAV header + a little slack for extra chunks (LIST etc.) on top of 30 s of 16 kHz mono 16-bit PCM. */
+const MAX_WAV_BYTES = MAX_PCM_BYTES + 4096;
+const ALERT_TYPES = new Set(['SOS', 'FALL', 'STRAP_OPEN']);
+/** Event type -> alert type it cancels (state open -> cancelled, no SMS). */
+const CANCELS: Record<string, string> = { FALL_CANCELLED: 'FALL', STRAP_CLOSED: 'STRAP_OPEN' };
+const headerText = (s: string | null) => encodeURIComponent((s ?? '').slice(0, 1000));
 
 export const hashToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -34,12 +48,20 @@ class HttpError extends Error {
 
 const eventBody = z.object({
   event_id: z.uuid(),
-  type: z.enum(['SOS', 'FALL', 'FALL_CANCELLED', 'HEARTBEAT']),
+  type: z.enum(['SOS', 'FALL', 'FALL_CANCELLED', 'HEARTBEAT', 'STRAP_OPEN', 'STRAP_CLOSED', 'VITALS', 'BATTERY_LOW', 'STANDUP_WARNING']),
   value: z.number().finite().optional(),
   ts: z.iso.datetime({ offset: true }),
   mode: z.enum(['DAY', 'NIGHT', 'ALERT', 'SAFETY']).optional(),
   source: z.enum(['simulated']).optional(),
+  hr: z.number().int().min(20).max(250).optional(),
+  spo2: z.number().int().min(50).max(100).optional(),
+  battery: z.number().int().min(0).max(100).optional(),
+}).superRefine((b, ctx) => {
+  if (b.type === 'VITALS' && (b.hr === undefined || b.spo2 === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250) and spo2 (50..100)' });
+  }
 });
+const patchDeviceBody = z.object({ language: z.enum(repo.LANGUAGES) }).strict();
 const limitQuery = z.coerce.number().int().min(1).max(200).default(50);
 const loginBody = z.object({ email: z.string().min(1), password: z.string().min(1) });
 
@@ -51,18 +73,20 @@ export function createApp(deps: AppDeps) {
   const q = db.query.bind(db) as Db['query'];
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy ?? false);
   app.use(cors({ origin: config.dashboardOrigin, credentials: true }));
   app.use(express.json({ limit: '32kb' }));
-  app.use(
-    session({
-      store: deps.sessionStore,
-      secret: config.sessionSecret,
-      name: 'bindu.sid',
-      resave: false,
-      saveUninitialized: false,
-      cookie: { httpOnly: true, sameSite: 'lax', maxAge: 7 * 24 * 3600 * 1000 },
-    }),
-  );
+  const sessionMw = session({
+    store: deps.sessionStore,
+    secret: config.sessionSecret,
+    name: 'bindu.sid',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure ?? 'auto', maxAge: 7 * 24 * 3600 * 1000 },
+  });
+  app.use(sessionMw);
+  // Shared with the call WebSocket upgrade handler (src/call.ts).
+  app.locals.sessionMiddleware = sessionMw;
 
   const api = express.Router();
 
@@ -95,8 +119,23 @@ export function createApp(deps: AppDeps) {
       const event = repo.mapEvent(ins.rows[0]);
       await tq('UPDATE devices SET last_seen = $2 WHERE id = $1', [deviceId, new Date()]);
 
+      let vitals: repo.Vitals | null = null;
+      if (b.type === 'VITALS') {
+        const v = await tq(
+          'INSERT INTO vitals (device_id, event_id, hr, spo2, measured_at, received_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+          [deviceId, b.event_id, b.hr, b.spo2, new Date(b.ts), new Date()],
+        );
+        vitals = repo.mapVitals(v.rows[0]);
+      }
+      const lowValue = b.type === 'BATTERY_LOW' && Number.isInteger(b.value) && b.value! >= 0 && b.value! <= 100 ? b.value : undefined;
+      const battery = b.battery ?? lowValue;
+      if (battery !== undefined) {
+        // Keep the newest reading by device timestamp (late offline-queued events must not overwrite it).
+        await tq('UPDATE devices SET battery = $2, battery_at = $3 WHERE id = $1 AND (battery_at IS NULL OR battery_at <= $3)', [deviceId, battery, new Date(b.ts)]);
+      }
+
       const changed: number[] = [];
-      if (b.type === 'SOS' || b.type === 'FALL') {
+      if (ALERT_TYPES.has(b.type)) {
         const a = await tq(
           `INSERT INTO alerts (device_id, event_id, type, value, source, state, created_at)
            VALUES ($1,$2,$3,$4,$5,'open',$6) RETURNING id`,
@@ -104,19 +143,24 @@ export function createApp(deps: AppDeps) {
         );
         changed.push(a.rows[0].id);
         if (config.caregiverSmsTo) {
+          let content = `Bindu ${b.type} from ${deviceId} at ${b.ts}`;
+          if (b.type === 'STRAP_OPEN') {
+            const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
+            content = `${d.rows[0]?.name || deviceId}: watch strap opened / watch removed`;
+          }
           await tq(
             'INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)',
-            [a.rows[0].id, config.caregiverSmsTo, `Bindu ${b.type} from ${deviceId} at ${b.ts}`, new Date()],
+            [a.rows[0].id, config.caregiverSmsTo, content, new Date()],
           );
         }
-      } else if (b.type === 'FALL_CANCELLED') {
+      } else if (CANCELS[b.type]) {
         const u = await tq(
-          `UPDATE alerts SET state = 'cancelled' WHERE device_id = $1 AND type = 'FALL' AND state = 'open' RETURNING id`,
-          [deviceId],
+          `UPDATE alerts SET state = 'cancelled' WHERE device_id = $1 AND type = $2 AND state = 'open' RETURNING id`,
+          [deviceId, CANCELS[b.type]],
         );
         changed.push(...u.rows.map((r: any) => r.id));
       }
-      return { duplicate: false as const, event, changed };
+      return { duplicate: false as const, event, changed, vitals };
     }).catch((e) => { if (e?.code === '23505') return { duplicate: true as const }; throw e; });
 
     if (result.duplicate) {
@@ -127,6 +171,7 @@ export function createApp(deps: AppDeps) {
 
     const device = await repo.getDevice(q, deviceId);
     bus.publish({ kind: 'event', deviceId, data: result.event });
+    if (result.vitals) bus.publish({ kind: 'vitals', deviceId, data: result.vitals });
     bus.publish({ kind: 'device', deviceId, data: device });
     for (const id of result.changed) {
       const alert = await repo.getAlert(q, id);
@@ -134,6 +179,80 @@ export function createApp(deps: AppDeps) {
     }
     const own = await repo.getAlertByEvent(q, deviceId, b.event_id);
     res.status(201).json({ event: result.event, alert: own });
+  });
+
+  // ---- AI voice assistant (device) ----
+  const rawWav = express.raw({ type: ['audio/wav', 'audio/x-wav', 'audio/wave', 'application/octet-stream'], limit: MAX_WAV_BYTES });
+  api.post('/voice/ask', deviceAuth, (_req, _res, next) => {
+    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+    next();
+  }, rawWav, async (req, res) => {
+    const deviceId = req.deviceId!;
+    if (!Buffer.isBuffer(req.body)) throw new HttpError(415, 'Content-Type must be audio/wav');
+    let pcm;
+    try { pcm = parseWav(req.body); } catch (e) { throw new HttpError(400, `Invalid WAV: ${(e as Error).message}`); }
+    if (pcm.sampleRate !== OUT_RATE || pcm.channels !== 1 || pcm.bitsPerSample !== 16) {
+      throw new HttpError(400, `Invalid WAV: need 16000 Hz mono 16-bit PCM, got ${pcm.sampleRate} Hz ${pcm.channels} ch ${pcm.bitsPerSample}-bit`);
+    }
+    if (pcm.data.length > MAX_PCM_BYTES) throw new HttpError(413, 'Audio longer than 30 s');
+    if (pcm.data.length < OUT_RATE / 10 * 2) throw new HttpError(400, 'Audio shorter than 0.1 s');
+
+    await q('UPDATE devices SET last_seen = $2 WHERE id = $1', [deviceId, new Date()]);
+    const device = (await repo.getDevice(q, deviceId))!;
+    bus.publish({ kind: 'device', deviceId, data: device });
+    const ctx = { language: device.language, vitals: device.vitals, battery: device.battery, battery_at: device.battery_at };
+
+    try {
+      const out = await runVoicePipeline(req.body, config.voice!, deps.fetch ?? fetch, ctx);
+      const ex = await repo.insertVoice(q, deviceId, { transcript: out.transcript, reply: out.reply, error: null, action: out.action });
+      bus.publish({ kind: 'voice', deviceId, data: ex });
+      res.set({
+        'Content-Type': 'audio/wav', 'X-Transcript': headerText(out.transcript), 'X-Reply': headerText(out.reply),
+        'X-Action': out.action, 'Content-Language': device.language,
+      });
+      res.status(200).send(out.audio);
+    } catch (e) {
+      if (!(e instanceof ProviderError)) throw e;
+      console.warn('[voice]', e.message);
+      const ex = await repo.insertVoice(q, deviceId, { transcript: e.transcript, reply: e.reply, error: e.message.slice(0, 500), action: e.action });
+      bus.publish({ kind: 'voice', deviceId, data: ex });
+      res.set('X-Action', e.action).status(502).json({ error: 'Voice provider failed', stage: e.stage, action: e.action });
+    }
+  });
+
+  // ---- fixed spoken prompts (device): generated once per name+language+model+voice, cached in the DB ----
+  api.get('/voice/prompt/:name', deviceAuth, async (req, res) => {
+    const name = String(req.params.name);
+    if (!Object.hasOwn(PROMPTS, name)) throw new HttpError(404, `Unknown prompt "${name}"; known: ${Object.keys(PROMPTS).join(', ')}`);
+    const v = config.voice;
+    const device = (await repo.getDevice(q, req.deviceId!))!;
+    const lang = req.query.lang === undefined ? device.language : repo.asLanguage(req.query.lang);
+    const etag = promptEtag(name, lang, { ttsModel: v?.ttsModel ?? '', ttsVoice: v?.ttsVoice ?? '' });
+    const inm = req.header('if-none-match');
+    if (inm && inm.split(/\s*,\s*/).includes(etag)) {
+      return res.set({ ETag: etag, 'Cache-Control': 'private, max-age=86400' }).status(304).end();
+    }
+    const hit = await q('SELECT audio_b64 FROM voice_prompts WHERE etag = $1', [etag]);
+    let audio: Buffer;
+    if (hit.rows[0]) {
+      audio = Buffer.from(hit.rows[0].audio_b64, 'base64');
+    } else {
+      if (!v?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+      try {
+        audio = await synthesize(PROMPTS[name][lang], v, deps.fetch ?? fetch);
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e;
+        console.warn('[voice prompt]', e.message);
+        return res.status(502).json({ error: 'Voice provider failed', stage: e.stage });
+      }
+      const exists = await q('SELECT 1 FROM voice_prompts WHERE etag = $1', [etag]);
+      if (!exists.rows[0]) {
+        await q('INSERT INTO voice_prompts (etag, name, lang, audio_b64) VALUES ($1,$2,$3,$4)', [etag, name, lang, audio.toString('base64')])
+          .catch((e) => { if (e?.code !== '23505') throw e; });
+      }
+    }
+    res.set({ 'Content-Type': 'audio/wav', ETag: etag, 'Cache-Control': 'private, max-age=86400', 'Content-Language': lang });
+    res.status(200).send(audio);
   });
 
   // ---- caregiver auth ----
@@ -198,6 +317,28 @@ export function createApp(deps: AppDeps) {
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ alerts: await repo.listAlerts(q, device.id, limit.data) });
   });
+  api.get('/devices/:deviceId/voice', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const limit = limitQuery.safeParse(req.query.limit ?? 20);
+    if (!limit.success) throw new HttpError(400, 'Invalid limit');
+    res.json({ exchanges: await repo.listVoice(q, device.id, limit.data) });
+  });
+
+  api.get('/devices/:deviceId/vitals', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const limit = limitQuery.safeParse(req.query.limit);
+    if (!limit.success) throw new HttpError(400, 'Invalid limit');
+    res.json({ vitals: await repo.listVitals(q, device.id, limit.data) });
+  });
+  api.patch('/devices/:deviceId', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const p = patchDeviceBody.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'Invalid body: language must be one of ' + repo.LANGUAGES.join(', '));
+    await q('UPDATE devices SET language = $2 WHERE id = $1', [device.id, p.data.language]);
+    const fresh = await repo.getDevice(q, device.id);
+    bus.publish({ kind: 'device', deviceId: device.id, data: fresh });
+    res.json({ device: fresh });
+  });
 
   api.post('/alerts/:alertId/acknowledge', caregiverAuth, async (req, res) => {
     const id = Number(req.params.alertId);
@@ -235,9 +376,26 @@ export function createApp(deps: AppDeps) {
   app.get('/health', (_req, res) => { res.json({ ok: true }); });
   app.use('/api/v1', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
+  // Production: serve the built dashboard (app/dist) on the same origin, SPA fallback to index.html.
+  if (config.appDist) {
+    const dist = path.resolve(config.appDist);
+    const index = path.join(dist, 'index.html');
+    if (!fs.existsSync(index)) throw new Error(`APP_DIST=${dist} has no index.html (build app/ first)`);
+    app.use(express.static(dist, {
+      index: false,
+      setHeaders: (r, p) => { if (p.includes(`${path.sep}assets${path.sep}`)) r.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+    }));
+    app.get('/{*splat}', (req, res, next) => {
+      if (req.path.startsWith('/api/')) return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(index);
+    });
+  }
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return res.end();
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err?.type === 'entity.too.large' || err?.status === 413) return res.status(413).json({ error: 'Request body too large' });
     if (err?.type === 'entity.parse.failed' || err?.status === 400) return res.status(400).json({ error: 'Invalid JSON' });
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

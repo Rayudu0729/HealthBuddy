@@ -1,0 +1,173 @@
+menu "Bindu voice, AI assistant and calls"
+
+    comment "Network voice features use the backend URL / token from 'Bindu alert uplink' and need Wi-Fi."
+
+    menu "AI assistant (call button hold-to-talk)"
+
+        config BINDU_AI_MAX_RECORD_S
+            int "Maximum recording length (s)"
+            range 2 30
+            default 15
+            help
+                Recording stops (and is sent) after this time even if the button is still held.
+                The buffer (32 kB per second) lives in PSRAM.
+
+        config BINDU_AI_MIN_HOLD_MS
+            int "Shorter presses are taps, not recordings (ms)"
+            range 100 1000
+            default 300
+
+        config BINDU_AI_DOUBLE_TAP_MS
+            int "Max gap between two taps for a double-tap (ms)"
+            range 200 1500
+            default 500
+            help
+                Double-tap = call the caregiver.
+
+        config BINDU_AI_HTTP_TIMEOUT_S
+            int "/voice/ask HTTP timeout (s)"
+            range 20 120
+            default 60
+
+        config BINDU_AI_MAX_REPLY_KB
+            int "Largest reply WAV accepted (kB, PSRAM)"
+            range 64 4096
+            default 1024
+            help
+                32 kB per second of reply audio. Longer replies are truncated.
+
+        config BINDU_AI_VITALS_WAIT_S
+            int "X-Action measure_vitals: wait this long for the measurement (s)"
+            range 10 120
+            default 45
+            help
+                After the measurement finishes (or this time passes) the same recording is sent
+                once more so the assistant can answer with the fresh reading.
+
+        config BINDU_VAD_THRESHOLD
+            int "Voice activity threshold (RMS of s16 mic samples)"
+            range 50 10000
+            default 600
+            help
+                Used by the wake-word flow to stop recording on silence. Tune with the mic on the wrist.
+
+        config BINDU_VAD_SILENCE_MS
+            int "Stop after this much silence once speech started (ms)"
+            range 300 5000
+            default 1000
+
+        config BINDU_VAD_NO_SPEECH_MS
+            int "Give up if no speech starts within (ms)"
+            range 1000 15000
+            default 5000
+
+    endmenu
+
+    menu "Live call (caregiver dashboard)"
+
+        config BINDU_CALL_ENABLE
+            bool "Enable live calls over the call WebSocket"
+            default y
+
+        config BINDU_CALL_JITTER_FRAMES
+            int "Jitter buffer prefill (20 ms frames)"
+            depends on BINDU_CALL_ENABLE
+            range 1 20
+            default 3
+
+        config BINDU_CALL_JITTER_MAX_FRAMES
+            int "Jitter buffer size (20 ms frames); oldest dropped when full"
+            depends on BINDU_CALL_ENABLE
+            range 4 50
+            default 12
+
+        config BINDU_CALL_DUCK_THRESHOLD
+            int "Echo suppression: far-end level that ducks the mic (RMS)"
+            depends on BINDU_CALL_ENABLE
+            range 0 20000
+            default 400
+            help
+                While the caregiver's voice plays louder than this, the mic is attenuated
+                (half-duplex-ish). 0 = no ducking.
+
+        config BINDU_CALL_DUCK_PCT
+            int "Mic level while ducked (%)"
+            depends on BINDU_CALL_ENABLE
+            range 0 100
+            default 10
+
+        config BINDU_CALL_DUCK_HANG_MS
+            int "Keep ducking this long after far-end speech (ms)"
+            depends on BINDU_CALL_ENABLE
+            range 0 1000
+            default 200
+
+        config BINDU_CALL_AUTO_ANSWER_ALERT_S
+            int "Auto-answer incoming calls in ALERT mode after (s), 0 = never"
+            depends on BINDU_CALL_ENABLE
+            range 0 25
+            default 5
+            help
+                After a fall/SOS the wearer may not be able to press the button; the caregiver's
+                call is answered automatically while the device is in ALERT mode.
+
+        config BINDU_CALL_LOCAL_TIMEOUT_S
+            int "Give up ringing / dialing locally after (s)"
+            depends on BINDU_CALL_ENABLE
+            range 10 120
+            default 40
+            help
+                Safety net only: the server ends unanswered calls after 30 s.
+
+    endmenu
+
+    menu "Spoken prompts"
+
+        config BINDU_PROMPTS_ENABLE
+            bool "Fetch and play spoken prompts (sit_down, sos_sent, fall_check, low_battery)"
+            default y
+            help
+                WAVs from /api/v1/voice/prompt/:name are cached in the 'storage' FAT partition
+                (/store/prompts) and refreshed with If-None-Match. Not cached = buzzer/haptics only.
+
+        config BINDU_PROMPTS_REFRESH_H
+            int "Re-check prompts every (hours)"
+            depends on BINDU_PROMPTS_ENABLE
+            range 1 168
+            default 24
+
+    endmenu
+
+    menu "Wake word (ESP-SR WakeNet)"
+
+        config BINDU_WAKEWORD_ENABLE
+            bool "Enable wake word (pulls in espressif/esp-sr)"
+            depends on SPIRAM
+            default n
+            help
+                Uses a built-in ESP-SR English wake word (choose it in
+                'ESP Speech Recognition > Load Multiple Wake Words', e.g. "Hi ESP" = wn9_hiesp)
+                as a placeholder for "Hey Bindu". A custom wake word needs Espressif's custom
+                wake word service. The model is flashed to the 'model' partition.
+                Listening is off during calls / recording / ALERT / NIGHT / SAFETY.
+
+        config BINDU_WAKEWORD_MODEL
+            string "WakeNet model name filter (empty = first one found)"
+            depends on BINDU_WAKEWORD_ENABLE
+            default ""
+            help
+                Substring of the model name, e.g. "hiesp" or "alexa".
+
+        choice BINDU_WAKEWORD_DET
+            prompt "Detection mode"
+            depends on BINDU_WAKEWORD_ENABLE
+            default BINDU_WAKEWORD_DET_95
+            config BINDU_WAKEWORD_DET_90
+                bool "DET_MODE_90 (fewer false triggers)"
+            config BINDU_WAKEWORD_DET_95
+                bool "DET_MODE_95 (more sensitive)"
+        endchoice
+
+    endmenu
+
+endmenu

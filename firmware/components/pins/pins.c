@@ -1,0 +1,48 @@
+#include "esp_log.h"
+#include "bindu_pins.h"
+
+static const char *TAG = "pins";
+
+typedef struct {
+    const char *name;
+    int gpio;
+} pin_t;
+
+static const pin_t PINS[] = {
+    { "I2C SDA", BINDU_PIN_I2C_SDA },
+    { "I2C SCL", BINDU_PIN_I2C_SCL },
+    { "buzzer", BINDU_PIN_BUZZER },
+    { "SOS", BINDU_PIN_SOS },
+    { "CANCEL", BINDU_PIN_CANCEL },
+    { "I2S BCLK", BINDU_PIN_I2S_BCLK },
+    { "I2S WS", BINDU_PIN_I2S_WS },
+    { "I2S mic DIN", BINDU_PIN_I2S_MIC_DIN },
+    { "I2S amp DOUT", BINDU_PIN_I2S_AMP_DOUT },
+    { "call button", BINDU_PIN_CALL_BUTTON },
+    { "MPU INT", BINDU_PIN_MPU_INT },
+    { "battery ADC", BINDU_PIN_BATTERY_ADC },
+#ifdef CONFIG_BINDU_STRAP_ENABLE
+    { "strap reed", CONFIG_BINDU_STRAP_GPIO },
+#endif
+#ifdef CONFIG_BINDU_UPLINK_LTE
+    { "modem TX", CONFIG_BINDU_LTE_TX_GPIO },
+    { "modem RX", CONFIG_BINDU_LTE_RX_GPIO },
+#endif
+};
+
+void pins_check(void)
+{
+    const int n = sizeof(PINS) / sizeof(PINS[0]);
+    int clashes = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (PINS[i].gpio == PINS[j].gpio) {
+                ESP_LOGE(TAG, "GPIO%d assigned twice: %s and %s", PINS[i].gpio, PINS[i].name, PINS[j].name);
+                clashes++;
+            }
+        }
+    }
+    if (clashes == 0) {
+        ESP_LOGI(TAG, "pin allocation ok (%d pins)", n);
+    }
+}

@@ -2,6 +2,9 @@
 
 Planned: 13 November 2026 (Asia/Calcutta). Status: pending; no completion evidence recorded.
 
+**Code update — 6 December 2026 (evening):** 
+Direction for the deadline: a forearm demo using the parts already ordered. The compact PCB is deferred. MAX30102 and a mini rocker switch were ordered from Robocraze. Audio firmware is written (INMP441/MAX98357A I2S, hold-to-talk AI, double-tap call, optional wake word) and builds, but the parts have not arrived. Battery ADC needs an external 2×100k divider. Back-pad GPIO numbers need checking on the board.
+
 Turn the validated bench prototype into a battery-powered wrist device. Work is planned; final dimensions, PCB, battery design and runtime remain unvalidated.
 
 ## Requirements and work

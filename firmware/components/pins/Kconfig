@@ -1,0 +1,91 @@
+menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
+
+    comment "See README 'Pin allocation'. Strap reed and modem UART pins live in their own menus."
+
+    config BINDU_PIN_I2C_SDA
+        int "I2C SDA (MPU-6050, DRV2605L, MAX30102, VL53L1X)"
+        range 0 48
+        default 5
+        help
+            D4 = GPIO5.
+
+    config BINDU_PIN_I2C_SCL
+        int "I2C SCL"
+        range 0 48
+        default 6
+        help
+            D5 = GPIO6.
+
+    config BINDU_PIN_BUZZER
+        int "Buzzer (active-high, LEDC tone)"
+        range 0 48
+        default 1
+        help
+            D0 = GPIO1.
+
+    config BINDU_PIN_SOS
+        int "SOS button (to GND, internal pull-up)"
+        range 0 48
+        default 2
+        help
+            D1 = GPIO2.
+
+    config BINDU_PIN_CANCEL
+        int "CANCEL button (to GND, internal pull-up)"
+        range 0 48
+        default 3
+        help
+            D2 = GPIO3 (also the JTAG-source strapping pin; only sampled at reset,
+            an idle-high button is fine).
+
+    config BINDU_PIN_I2S_BCLK
+        int "I2S BCLK (shared by INMP441 mic and MAX98357A amp)"
+        range 0 48
+        default 7
+        help
+            D8 = GPIO7. Driven by the audio / buttons components.
+
+    config BINDU_PIN_I2S_WS
+        int "I2S WS / LRCLK (shared)"
+        range 0 48
+        default 8
+        help
+            D9 = GPIO8. Driven by the audio / buttons components.
+
+    config BINDU_PIN_I2S_MIC_DIN
+        int "I2S data in from INMP441 SD"
+        range 0 48
+        default 9
+        help
+            D10 = GPIO9. Driven by the audio / buttons components.
+
+    config BINDU_PIN_I2S_AMP_DOUT
+        int "I2S data out to MAX98357A DIN"
+        range 0 48
+        default 38
+        help
+            D11 = GPIO38 (back pad). Driven by the audio / buttons components.
+
+    config BINDU_PIN_CALL_BUTTON
+        int "Call / AI button (to GND, internal pull-up)"
+        range 0 48
+        default 11
+        help
+            D19 = GPIO11 (back pad). Driven by the audio / buttons components.
+
+    config BINDU_PIN_MPU_INT
+        int "MPU-6050 INT (optional motion wake) - reserved"
+        range 0 48
+        default 12
+        help
+            D18 = GPIO12 (back pad). Reserved; not used yet.
+
+    config BINDU_PIN_BATTERY_ADC
+        int "Battery voltage ADC pin (ADC1 only)"
+        range 1 10
+        default 10
+        help
+            ADC1 covers GPIO1..GPIO10 only (Wi-Fi blocks ADC2). Default GPIO10 = the
+            Plus back pad D16 / "ADC_BAT" in Seeed's pin map.
+
+endmenu

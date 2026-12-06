@@ -1,0 +1,254 @@
+// Live call socket: ws(s)://<backend>/api/v1/call/ws with "Authorization: Bearer <token>".
+//
+// The socket stays open while Wi-Fi is up (esp_websocket_client auto-reconnect, backoff
+// 1 s -> 2 s -> ... 30 s, reset on connect). Text frames are the JSON control protocol
+// (call / ring / accept / reject / busy / hangup / error), binary frames are 20 ms of
+// s16le 16 kHz mono PCM (640 bytes). Control messages go to the voice task; incoming audio
+// lands in a small jitter buffer that the voice task drains one frame per 20 ms.
+
+#include <stdio.h>
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "esp_log.h"
+#include "sdkconfig.h"
+#include "audio.h"
+#include "voice_internal.h"
+
+#if defined(CONFIG_BINDU_CALL_ENABLE) && defined(CONFIG_BINDU_UPLINK_WIFI)
+
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_websocket_client.h"
+#include "binduos.h"
+
+static const char *TAG = "call_ws";
+
+#define FRAME_BYTES     (AUDIO_FRAME_SAMPLES * 2)
+#define JMAX            CONFIG_BINDU_CALL_JITTER_MAX_FRAMES
+#define BACKOFF_MIN_MS  1000
+#define BACKOFF_MAX_MS  30000
+
+static esp_websocket_client_handle_t s_client;
+static volatile bool s_connected;
+static int s_backoff_ms = BACKOFF_MIN_MS;
+static char s_uri[192];
+static char s_headers[192];
+
+// Jitter buffer (ring of whole frames).
+static int16_t s_jbuf[JMAX][AUDIO_FRAME_SAMPLES];
+static int s_jhead, s_jcount;
+static bool s_jplaying;          // prefill reached
+static volatile bool s_jaccept;  // call active: keep incoming frames
+static uint32_t s_jdropped;
+static portMUX_TYPE s_jmux = portMUX_INITIALIZER_UNLOCKED;
+
+static void jitter_push(const void *frame)
+{
+    taskENTER_CRITICAL(&s_jmux);
+    if (s_jcount == JMAX) {              // full: drop the oldest so latency stays bounded
+        s_jhead = (s_jhead + 1) % JMAX;
+        s_jcount--;
+        s_jdropped++;
+    }
+    memcpy(s_jbuf[(s_jhead + s_jcount) % JMAX], frame, FRAME_BYTES);
+    s_jcount++;
+    taskEXIT_CRITICAL(&s_jmux);
+}
+
+bool call_pop_frame(int16_t *out)
+{
+    bool ok = false;
+    taskENTER_CRITICAL(&s_jmux);
+    if (!s_jplaying && s_jcount >= CONFIG_BINDU_CALL_JITTER_FRAMES) {
+        s_jplaying = true;
+    }
+    if (s_jplaying) {
+        if (s_jcount > 0) {
+            memcpy(out, s_jbuf[s_jhead], FRAME_BYTES);
+            s_jhead = (s_jhead + 1) % JMAX;
+            s_jcount--;
+            ok = true;
+        } else {
+            s_jplaying = false;          // underrun: prefill again
+        }
+    }
+    taskEXIT_CRITICAL(&s_jmux);
+    return ok;
+}
+
+void call_audio_reset(bool accept_frames)
+{
+    taskENTER_CRITICAL(&s_jmux);
+    s_jhead = s_jcount = 0;
+    s_jplaying = false;
+    s_jaccept = accept_frames;
+    taskEXIT_CRITICAL(&s_jmux);
+    if (s_jdropped) {
+        ESP_LOGI(TAG, "jitter buffer dropped %u frames", (unsigned)s_jdropped);
+        s_jdropped = 0;
+    }
+}
+
+static void on_control(const char *data, int len)
+{
+    cJSON *root = cJSON_ParseWithLength(data, len);
+    const cJSON *type = root ? cJSON_GetObjectItemCaseSensitive(root, "type") : NULL;
+    if (!cJSON_IsString(type)) {
+        ESP_LOGW(TAG, "bad control frame: %.*s", len > 80 ? 80 : len, data);
+        cJSON_Delete(root);
+        return;
+    }
+    const char *t = type->valuestring;
+    ESP_LOGI(TAG, "<- %s", t);
+    if (strcmp(t, "ring") == 0) {
+        voice_post(VMSG_CALL_RING);
+    } else if (strcmp(t, "accept") == 0) {
+        voice_post(VMSG_CALL_ACCEPT);
+    } else if (strcmp(t, "hangup") == 0 || strcmp(t, "reject") == 0 || strcmp(t, "busy") == 0) {
+        voice_post(VMSG_CALL_END);
+    } else if (strcmp(t, "error") == 0) {
+        const cJSON *msg = cJSON_GetObjectItemCaseSensitive(root, "message");
+        ESP_LOGW(TAG, "server error: %s", cJSON_IsString(msg) ? msg->valuestring : "?");
+    }
+    cJSON_Delete(root);
+}
+
+static void on_ws_event(void *arg, esp_event_base_t base, int32_t id, void *event_data)
+{
+    const esp_websocket_event_data_t *d = event_data;
+    switch (id) {
+    case WEBSOCKET_EVENT_CONNECTED:
+        ESP_LOGI(TAG, "connected");
+        s_connected = true;
+        s_backoff_ms = BACKOFF_MIN_MS;
+        esp_websocket_client_set_reconnect_timeout(s_client, s_backoff_ms);
+        voice_post(VMSG_WS_UP);
+        break;
+    case WEBSOCKET_EVENT_DISCONNECTED:
+    case WEBSOCKET_EVENT_CLOSED:
+    case WEBSOCKET_EVENT_ERROR:
+        if (id == WEBSOCKET_EVENT_ERROR && d && d->error_handle.esp_ws_handshake_status_code == 401) {
+            ESP_LOGE(TAG, "401: device token rejected");
+        }
+        if (s_connected || id != WEBSOCKET_EVENT_ERROR) {
+            s_connected = false;
+            voice_post(VMSG_WS_DOWN);
+        }
+        if (id != WEBSOCKET_EVENT_ERROR) {
+            ESP_LOGW(TAG, "disconnected - retry in %d ms", s_backoff_ms);
+            esp_websocket_client_set_reconnect_timeout(s_client, s_backoff_ms);
+            s_backoff_ms = s_backoff_ms * 2 > BACKOFF_MAX_MS ? BACKOFF_MAX_MS : s_backoff_ms * 2;
+        }
+        break;
+    case WEBSOCKET_EVENT_DATA:
+        if (d == NULL || d->payload_offset != 0 || d->data_len != d->payload_len) {
+            break;   // fragmented frames: neither control nor 640-byte audio frames are
+        }
+        if (d->op_code == 0x1) {
+            on_control(d->data_ptr, d->data_len);
+        } else if (d->op_code == 0x2 && s_jaccept && d->data_len == FRAME_BYTES) {
+            jitter_push(d->data_ptr);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+esp_err_t call_init(void)
+{
+    const char *base = CONFIG_BINDU_BACKEND_URL;
+    const char *rest = base;
+    const char *scheme = "ws://";
+    if (strncmp(base, "https://", 8) == 0) {
+        scheme = "wss://";
+        rest = base + 8;
+    } else if (strncmp(base, "http://", 7) == 0) {
+        rest = base + 7;
+    }
+    size_t n = strlen(rest);
+    while (n > 0 && rest[n - 1] == '/') {
+        n--;
+    }
+    snprintf(s_uri, sizeof(s_uri), "%s%.*s/api/v1/call/ws", scheme, (int)n, rest);
+    snprintf(s_headers, sizeof(s_headers), "Authorization: Bearer %s\r\n", CONFIG_BINDU_DEVICE_TOKEN);
+    return ESP_OK;
+}
+
+void call_poll(void)
+{
+    if (s_client != NULL || !voice_net_ready()) {
+        return;
+    }
+    esp_websocket_client_config_t cfg = {
+        .uri = s_uri,
+        .headers = s_headers,
+        .reconnect_timeout_ms = BACKOFF_MIN_MS,
+        .enable_close_reconnect = true,      // server closes (e.g. code 4000) -> come back
+        .network_timeout_ms = 10000,
+        .ping_interval_sec = 20,
+        .buffer_size = 2048,
+        .task_prio = BINDU_PRIO_VOICE - 1,
+        .task_stack = 6144,
+        .task_core_id_set = true,
+        .task_core_id = BINDU_CORE_NET,
+    };
+    if (strncmp(s_uri, "wss://", 6) == 0) {
+        cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    }
+    s_client = esp_websocket_client_init(&cfg);
+    if (s_client == NULL) {
+        ESP_LOGE(TAG, "client init failed");
+        return;
+    }
+    esp_websocket_register_events(s_client, WEBSOCKET_EVENT_ANY, on_ws_event, NULL);
+    esp_err_t err = esp_websocket_client_start(s_client);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "start failed: %s", esp_err_to_name(err));
+        esp_websocket_client_destroy(s_client);
+        s_client = NULL;
+        return;
+    }
+    ESP_LOGI(TAG, "connecting to %s", s_uri);
+}
+
+bool call_connected(void)
+{
+    return s_client != NULL && s_connected;
+}
+
+esp_err_t call_send_ctrl(const char *type)
+{
+    if (!call_connected()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    char msg[32];
+    int len = snprintf(msg, sizeof(msg), "{\"type\":\"%s\"}", type);
+    ESP_LOGI(TAG, "-> %s", type);
+    return esp_websocket_client_send_text(s_client, msg, len, pdMS_TO_TICKS(1000)) == len ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
+{
+    if (!call_connected()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    int len = (int)(samples * 2);
+    return esp_websocket_client_send_bin(s_client, (const char *)pcm, len, pdMS_TO_TICKS(20)) == len
+           ? ESP_OK : ESP_FAIL;
+}
+
+#else  // calls disabled or LTE transport (Wi-Fi only for now)
+
+esp_err_t call_init(void)
+{
+    return ESP_OK;
+}
+void call_poll(void) {}
+bool call_connected(void) { return false; }
+esp_err_t call_send_ctrl(const char *type) { return ESP_ERR_NOT_SUPPORTED; }
+esp_err_t call_send_audio(const int16_t *pcm, size_t samples) { return ESP_ERR_NOT_SUPPORTED; }
+void call_audio_reset(bool accept_frames) {}
+bool call_pop_frame(int16_t *out) { return false; }
+
+#endif
