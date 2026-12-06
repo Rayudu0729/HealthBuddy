@@ -1,82 +1,89 @@
 # Bindu — Standalone Safety and Accessibility Wearable
 
-Bindu is a standalone 4G wrist-wearable project for older adults, blind and low-vision users, and their caregivers. The planned design combines physical SOS, motion-based fall detection, gesture-activated obstacle warnings, and watch-removal alerts. Location sharing, vitals and Telugu/Hindi voice interaction are planned extensions. Built for HackWithAditya 2026 (HealthTech track).
+Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision users, and their caregivers. Built for HackWithAditya 2026 (HealthTech track).
 
-## Current status — reviewed 13 November 2026
+**Status (6 December 2026):** feature code for the forearm demo is written; everything builds and the backend/app tests pass, but **none of the new code has run on hardware yet**. The compact watch and custom PCB are a later phase. Details: [docs/current-status.md](docs/current-status.md) · [phase index](Phases/README.md) · [parts](docs/parts-list.md).
 
-Latest evidence includes direct hardware tests on 13 November 2026. The tracked [VL53L1X diagnostic](firmware/diagnostics/tof-check/README.md) builds and ranges, but confirmed 10/20 cm targets read short and intermittent I2C faults remain. Start with the [current status summary](docs/current-status.md) and [phase index](Phases/README.md).
+## Features
 
-Current handoff: [Phase 1 sensor investigation](Phases/Phase%201/context.md). Phase 0 setup/boot evidence: [Phase 0 context](Phases/Phase%200/context.md).
+| Feature | Code | Hardware-tested |
+| --- | --- | --- |
+| SOS button → caregiver alert | Done | Yes (2 Dec bench, Wi-Fi) |
+| Fall detection with cancel countdown | Done | Yes (bench), thresholds experimental |
+| Stand-up guard (warns on fast stand-up / poor vitals) | Done | No |
+| Alert uplink over Wi-Fi or A7670C LTE, with NVS-persisted queue | Done | Wi-Fi only; LTE modem not arrived |
+| Strap-open notice (reed switch) | Done | No (parts not arrived) |
+| Heart rate / SpO₂ (MAX30102) | Done | No (sensor ordered) |
+| Gesture-activated obstacle warning (VL53L1X + haptics) | Done | Sensor ranges but reads ~32 % short |
+| Battery level and low-battery alert | Done | No |
+| AI voice assistant via OpenRouter (hold button to talk), voice prompts in en/hi/te | Done | No (audio parts not arrived) |
+| Live caregiver call (double-tap to call, press to accept/hang up) | Done | No |
+| Wake word (optional build) | Done | No |
+| Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Runs locally |
+| SMS to caregiver via httpSMS gateway phone | Backend done | No (gateway phone not set up) |
+| GPS location (NEO-6M) | Not started | — |
+| Low-power sleep schedule | Not started (`power.c` TODOs) | — |
+| Wi-Fi CSI room-motion experiment ([Phase 8](Phases/Phase%208/context.md)) | Not started | — |
 
-The repository contains an ESP-IDF/FreeRTOS firmware scaffold: event dispatch, task priorities, power-mode state, and component task loops. Hardware readings, SMS, voice and cloud sync are currently stubs. Initial board bring-up is verified from user-provided local logs: ESP-IDF v5.5.6 built and booted firmware revision `9c8b2c4` with 16 MB flash, 8 MB PSRAM, a passing SRAM memory test and `Bindu ready`. End-to-end sensor/alert demonstrations and measured accuracy/battery results remain pending.
+No clinical-accuracy, fall-prevention or clear-path claims are made.
 
-All ten items in the latest hardware list are confirmed ordered. The user reports all initial-list items received and soldered as of 1 November 2026. XIAO initial boot/memory checks passed. The standalone repository VL53L1X diagnostic confirms ID and ranging, but accuracy checks fail and intermittent I2C read errors remain unresolved. Other peripheral tests and main-firmware integration remain pending. Follow the [build tracker](docs/build-tracker.md) for delivery checks, local component tests and integration milestones. The standalone milestone is SOS-button activation followed by caregiver SMS delivery over LTE with watch Wi-Fi disabled. The final wrist device requires an integrated PCB, battery/power design, antennas and a measured enclosure layout; its size and runtime are not yet validated.
+## Architecture
 
-Submission PDF refreshed with the reviewed status: [Download Bindu project submission](output/pdf/Bindu-Project.pdf).
-
-Submission fields ready to copy: [Bindu project submission](docs/project-submission.html). Open in a browser; use its print button to save a PDF if required.
-
-Full plan (roles, week-by-week tasks, parts, pitch): [docs/HackWithAditya-Plan.html](docs/HackWithAditya-Plan.html)
-
-Parts to order, with order/received tracking: [docs/parts-list.md](docs/parts-list.md)
-
-## Planned features
-
-The [complete phase roadmap](Phases/README.md) covers setup through compact wearable integration and the final Wi-Fi CSI experiment. All later phases are pending; current execution remains the Phase 1 sensor investigation.
-
-### Final phase: indoor Wi-Fi CSI experiment
-
-Use an additional stationary ESP32 and a compatible Wi-Fi router to explore movement detection in a controlled indoor area. Send local events to Bindu for a distinct automatic vibration. A defined non-SOS button action checks recent movement, with separate acknowledgements for no recent detection and sensing unavailable. This is a planned experiment, not validated person-entry detection or a 3D map; existing distance-based obstacle assistance remains separate. See [Phase 8 requirements and test plan](Phases/Phase%208/context.md). Extra CSI hardware is not confirmed purchased.
-
-### Accessibility: obstacle alerts
-
-Gesture-activated obstacle alerts for blind and low-vision users: raise the forearm so the watch's distance sensor faces forward, then make a deliberate wrist-bending gesture to activate scanning. Vibration pulses speed up as an obstacle gets closer, with an optional audible warning. Distinct vibration patterns confirm activation and deactivation.
-
-This is a proposed feature, not implemented firmware. The gesture needs prototyping: a watch-mounted motion sensor detects watch movement, but hand bending alone may require an additional sensor across the wrist. See the [accessibility design notes](docs/HackWithAditya-Plan.html#obstacle-assistance) for constraints and validation.
-
-### Watch-removal alerts
-
-Notify the caregiver when the watch is removed, after a short confirmation delay to filter brief contact loss. Evaluate skin-contact sensing, optionally combined with a strap-open sensor; missing heart-rate readings alone must not be treated as proof of removal. Include a caregiver-approved charging/removal mode and a separate worn-again update. This feature is proposed, not implemented. See the [watch-removal design notes](docs/HackWithAditya-Plan.html#watch-removal-alerts).
+Watch (Wi-Fi/LTE) → Express API + PostgreSQL → React dashboard (SSE live updates) and httpSMS → Android gateway phone → caregiver SMS. Voice and calls go through the backend (Wi-Fi only for now). API keys stay server-side.
 
 ## Repo layout
 
-| Folder | What lives here | Owner |
-| --- | --- | --- |
-| `firmware/` | ESP-IDF project for the ESP32-S3 wearable, including BinduOS | Member 2 (hardware) + Lead (BinduOS, voice) |
-| `backend/` | Planned Node.js/TypeScript/Express API, PostgreSQL, httpSMS integration; deployed on existing Kubernetes VM | Member 1 |
-| `app/` | Planned React/TypeScript caregiver dashboard, built with Vite | Member 1 |
-| `ml/` | Walking-stability score, risk causes, anomaly detection | Lead |
-| `data/` | Recorded test sessions (falls, stand-ups, wake word) | Member 3 |
-| `docs/` | Plan, architecture, interview notes, pitch material | Member 3 |
+| Folder | What |
+| --- | --- |
+| `firmware/` | ESP-IDF v5.5 / FreeRTOS firmware for the XIAO ESP32-S3 Plus ([README](firmware/README.md): pins, gestures, wiring) |
+| `backend/` | Node/TypeScript/Express API, PostgreSQL, httpSMS, voice and call relay ([README](backend/README.md), [API](backend/API.md), [deploy](backend/deploy/README.md)) |
+| `app/` | React/Vite caregiver dashboard ([README](app/README.md)) |
+| `ml/` | Walking-stability and anomaly experiments |
+| `data/` | Recorded bench sessions |
+| `docs/`, `Phases/` | Status, parts, plan and per-phase context |
 
-## Firmware quick start
-
-Selected application architecture: wearable → authenticated Express HTTPS API → PostgreSQL → React caregiver dashboard (live SSE updates). Run containerised frontend, API and SMS worker on the existing Kubernetes VM, with persistent database storage. SMS route: backend → httpSMS API → dedicated Android gateway phone → caregiver SMS. The wearer does not need a nearby phone, but delivery requires internet, a reachable backend and an operational gateway phone. Use open-source application software and httpSMS's available free allowance (recheck its current terms during setup); existing infrastructure and SIM/data/SMS charges remain separate. Gateway credentials stay server-side. Frontend/backend implementation is pending.
-
-Requirements: ESP-IDF v5.x installed. The selected controller is the XIAO ESP32-S3 Plus. The existing 16 MB flash / 8 MB octal PSRAM settings passed the user-provided XIAO boot test. The separate distance diagnostic uses D4/GPIO5 and D5/GPIO6; allocate remaining GPIOs before integrating other peripherals.
+## Quick start
 
 ```bash
+# Database
+docker compose up -d db
+
+# Backend
+cd backend && cp .env.example .env && npm install && npm run migrate && npm run dev
+
+# Dashboard
+cd app && npm install && npm run dev
+
+# Firmware (ESP-IDF environment loaded)
 cd firmware
-idf.py set-target esp32s3
-idf.py build
-idf.py -p COM5 flash monitor
+idf.py -B build-demo menuconfig   # Wi-Fi, backend URL, device token (kept in git-ignored sdkconfig)
+idf.py -B build-demo build
+idf.py -B build-demo -p COMx flash monitor
 ```
 
-Replace `COM5` with your board's port. On boot the serial log should end with `Bindu ready`.
+LTE and wake-word builds, and the full pin map, are in [firmware/README.md](firmware/README.md). Coding-agent rules and commands: [AGENTS.md](AGENTS.md).
+
+## Still needed
+
+- OpenRouter API key, Android httpSMS gateway phone with SIM, optional NEO-6M GPS.
+- Hardware bring-up of each part as it arrives; verify back-pad GPIOs, thresholds, mic gain and volume.
 
 ## Team workflow
 
-- Everyone commits their own work under their own Git name. The ownership viva checks commit history.
-- Work on a branch per feature (`feature/fall-detect`, `feature/voice-pipeline`), open a pull request, the lead reviews.
-- Never commit API keys. Store future backend secrets in a local `backend/.env`; `backend/.env.example` records the planned configuration fields.
-- Credit any open-source library you use in this README under **Credits**.
+- Everyone commits their own work under their own Git name; the ownership viva checks commit history.
+- Branch per feature, open a pull request, the lead reviews.
+- Never commit API keys, Wi-Fi passwords or device tokens (`backend/.env` and firmware `sdkconfig` are git-ignored).
 
-## Previously recorded event dates (IST; verify with organiser)
+## Event dates (IST; verify with organiser)
 
-- 25 Nov, 11:59 PM — Level 1 prototype submission
 - 17 Dec — baseline freeze
 - 18–20 Dec — 48-hour on-site build
 
+Submission: [project-submission.html](docs/project-submission.html) · [PDF](output/pdf/Bindu-Project.pdf) · [full plan](docs/HackWithAditya-Plan.html)
+
 ## Credits
 
-- [ESP-IDF](https://github.com/espressif/esp-idf) and FreeRTOS (Espressif)
+- [ESP-IDF](https://github.com/espressif/esp-idf), FreeRTOS and [ESP-SR](https://github.com/espressif/esp-sr) (Espressif)
+- STMicroelectronics VL53L1X Ultra Lite Driver
+- [OpenRouter](https://openrouter.ai) (speech-to-text, chat, text-to-speech), [httpSMS](https://httpsms.com)
+- React, Vite, Express, PostgreSQL
