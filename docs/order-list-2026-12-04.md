@@ -1,5 +1,9 @@
 # Bindu — proposed prototype order, 4 December 2026
 
+## Latest decision — compact-watch purchases on hold, 6 December
+
+User rejected the bulky split watch/strap-pod concept and wants a single watch case. Some parts are already ordered and cannot be cancelled; individual affected items remain unidentified. Preserve them and do not order duplicates. **Do not buy the large Robu case or the smaller replacement modem/battery based on the previous proposals.** Assistant-designed PCB work was requested to save external design fees but has not been completed. The corrected single-case study is 58 × 54 × 40 mm with assumptions and unresolved fit/RF details, not a verified compact design. See [complete findings and PCB handoff](compact-watch-findings-2026-12-06.md). Prices below remain historical references; no final compact-watch order or minimum delivered cost is established.
+
 Delivery PIN: 400601, Thane, Maharashtra. The remaining-purchase table uses Robu prices checked on 6 December; the older full-build tables retain 4 December planning figures. Neither records amounts paid. Reuse the existing XIAO ESP32-S3 Plus, MPU6050, VL53L1X, DRV2605L, motor, buzzer, SOS/Cancel buttons, headers, soldering equipment, multimeter, and 5 V / 3 A USB-C charger. Do not order another multimeter or its battery.
 
 ## Remaining purchases — user update, 6 December 2026
