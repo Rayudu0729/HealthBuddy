@@ -21,7 +21,12 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Wake word (optional build) | Done | No |
 | Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Runs locally |
 | SMS to caregiver via httpSMS gateway phone | Backend done | No (gateway phone not set up) |
-| GPS location (NEO-6M) | Not started | — |
+| GPS location (NEO-6M, optional) on SOS/FALL, maps link in SMS | Done | No (GPS not wired) |
+| Missed-call alert (both directions, SMS if wearer unanswered) | Done | No |
+| Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | No (no APK built or run) |
+| Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |
+| MCP integrations: voice assistant uses caregiver-connected tools | Done | In-process test server only |
+| Brand and premium UI (logo, icons, splash, dark mode) | Done | Screenshots only |
 | Low-power sleep schedule | Not started (`power.c` TODOs) | — |
 | Wi-Fi CSI room-motion experiment ([Phase 8](Phases/Phase%208/context.md)) | Not started | — |
 
@@ -65,7 +70,7 @@ LTE and wake-word builds, and the full pin map, are in [firmware/README.md](firm
 
 ## Still needed
 
-- OpenRouter API key, Android httpSMS gateway phone with SIM, optional NEO-6M GPS.
+- OpenRouter API key, Android httpSMS gateway phone with SIM, Firebase files, `MCP_SECRET_KEY`, Android SDK 37, optional NEO-6M GPS, native review of translations.
 - Hardware bring-up of each part as it arrives; verify back-pad GPIOs, thresholds, mic gain and volume.
 
 ## Team workflow
@@ -86,4 +91,5 @@ Submission: [project-submission.html](docs/project-submission.html) · [PDF](out
 - [ESP-IDF](https://github.com/espressif/esp-idf), FreeRTOS and [ESP-SR](https://github.com/espressif/esp-sr) (Espressif)
 - STMicroelectronics VL53L1X Ultra Lite Driver
 - [OpenRouter](https://openrouter.ai) (speech-to-text, chat, text-to-speech), [httpSMS](https://httpsms.com)
-- React, Vite, Express, PostgreSQL
+- React, Vite, Express, PostgreSQL, Tailwind, Capacitor
+- [Model Context Protocol](https://modelcontextprotocol.io) (MCP integrations)

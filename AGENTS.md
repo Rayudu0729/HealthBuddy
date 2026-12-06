@@ -25,7 +25,7 @@ Bindu is a safety wearable for elderly users: physical SOS, fall detection with 
 
 Backend (`cd backend`): `npm run build`, `npm test`, `npm run dev`, `npm run migrate`, `npm run simulate`. Local DB: `docker compose up -d db` from the repo root.
 
-App (`cd app`): `npm run build`, `npm run lint`, `npm test`.
+App (`cd app`): `npm run build`, `npm run lint`, `npm test`; `npm run cap:sync` (build + Capacitor sync, Node 24+).
 
 Firmware (`cd firmware`, ESP-IDF environment loaded):
 - Wi-Fi demo: `tools\build_demo.cmd` (or `idf.py -B build-demo build`)
@@ -38,6 +38,9 @@ Before calling work done, run the build and tests for every part you changed and
 ## Rules
 
 - **Secrets:** never commit Wi-Fi passwords, device tokens or API keys. Firmware secrets live in git-ignored `sdkconfig` (never `sdkconfig.defaults`); backend secrets in `.env`. The OpenRouter key stays server-side only.
+- **Env secrets:** `MCP_SECRET_KEY` and `FIREBASE_SERVICE_ACCOUNT_FILE` live in backend `.env`; `google-services.json` (Android) is never committed.
+- **Locales:** any new UI string goes into all six `app/src/locales/*.json` (en/hi/te/mr/ta/kn).
+- **Brand:** assets are in `app/public/brand` plus [docs/brand.md](docs/brand.md).
 - **Pins:** all GPIOs are Kconfig options in `components/pins` (`bindu_pins.h`); don't hard-code pins. Pin map is in `firmware/README.md`.
 - **Hardware truth:** nothing from the 6 Dec code has run on hardware. Don't claim a feature works on the device unless a bench log shows it; label thresholds and gains as untested.
 - **Safety wording:** no clinical-accuracy, fall-prevention or clear-path claims. Invalid sensor readings must never be reported as safe.

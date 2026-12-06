@@ -6,22 +6,20 @@ Updated 6 December 2026. This is the single overview; phase files and other docs
 
 For the hackathon (about a week away) build a **forearm demo from the parts already ordered**. The compact watch and custom PCB are a later phase ([summary](compact-watch-findings-2026-12-06.md)). Parts status: [parts-list.md](parts-list.md).
 
-## Code (commit 6d13127, 6 Dec) — compile/test only
+## Code (commit 3d53c4c, 6 Dec) — compile/test only
 
-- **Firmware** builds (Wi-Fi, LTE and wake-word variants):
+- **Firmware** (Wi-Fi, LTE and wake-word builds pass):
   - LTE/Wi-Fi uplink with an NVS-persisted event queue (A7670C transport untested)
-  - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics)
-  - stand-up guard, battery ADC, ALERT mode exits after SOS
+  - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, double-tap = call caregiver, press = accept/hang up), optional wake word
-  - pins allocated in Kconfig, listed in [firmware/README.md](../firmware/README.md)
-  - optional NEO-6M GPS (off by default): SOS/FALL carry the last fix if < 10 min old; missed-call cue and prompt on the watch
-- **Backend and dashboard:** support for all of the above, voice assistant, live-call WebSocket relay and call panel, location (Map link in SMS and dashboard) and missed calls (logged both ways; SMS when the wearer's call is unanswered); deploy files in [backend/deploy](../backend/deploy/README.md). Dashboard restyled with Tailwind v4 (responsive: desktop sidebar, phone tab bar, safe-area ready for Capacitor); screenshots in [docs/ui](ui/). Premium redesign with motion (reduced-motion safe) and UI in 6 languages (en/hi/te/mr/ta/kn; translations need native review). Tests: backend 67/67, app 28/28 pass.
-- **Dashboard redesign + languages (uncommitted):** premium teal look with light/dark, motion (`motion/react`, reduced-motion respected, alerts never delayed) and app UI in en/hi/te/mr/ta/kn (lazy-loaded; translations need native-speaker review). See [app/README](../app/README.md).
-- **Caregiver mobile app (Capacitor 9, uncommitted):** Android/iOS projects in `app/`. Native build uses `VITE_API_BASE` with a bearer token. Local notification for SOS/FALL/MISSED_CALL alerts that arrive over SSE. Optional FCM push (Android; backend firebase-admin via `FIREBASE_SERVICE_ACCOUNT_FILE`). See [app/README](../app/README.md). `gradlew assembleDebug` needs SDK platform android-37 (only 36 is installed here). Not run on any phone. iOS push is not wired.
-
-- **MCP integrations (uncommitted):** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant can use their enabled tools (read-only run at once, actions need a spoken "yes"; SOS always wins). Backend-only, no firmware change; needs `MCP_SECRET_KEY`. Tested against an in-process MCP server only, no real third-party server. See [backend/README](../backend/README.md).
-
-- **Brand (uncommitted):** dot + pulse-ring logo in teal and gold, app icons and splash screens for web/PWA/Android/iOS, branded loaders and login hero. Guide: [brand.md](brand.md).
+  - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
+  - missed-call cue and voice prompt on the watch
+  - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
+- **Backend** (tests 67/67 pass): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, optional FCM push (firebase-admin), deploy files in [backend/deploy](../backend/deploy/README.md).
+- **MCP integrations:** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant uses the enabled tools. Read-only tools run directly, action tools need a spoken "yes", SOS always wins. Needs `MCP_SECRET_KEY`; SSRF guard. Tested against an in-process server only. See [backend/README](../backend/README.md).
+- **Dashboard** (tests 28/28, lint and build pass): premium Tailwind v4 redesign with motion (reduced-motion safe), light/dark, responsive. UI in en/hi/te/mr/ta/kn with switcher; translations need native review. Screenshots in [docs/ui](ui/). See [app/README](../app/README.md).
+- **Mobile app:** Capacitor 9 Android/iOS projects in `app/`; bearer-token login, local notifications for SOS/FALL/MISSED_CALL, FCM push (Android). `gradlew assembleDebug` needs SDK platform android-37 (only 36 installed here). iOS needs a Mac; iOS push not wired.
+- **Brand:** dot + pulse-ring logo in teal and gold, icons, splash, branded loaders. Guide: [brand.md](brand.md); images in [docs/brand](brand/).
 
 ## Bench evidence (hardware)
 
@@ -31,23 +29,26 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 
 ## Not verified
 
-- Back-pad GPIO numbers; fall/obstacle thresholds, mic gain and volume are guesses.
-- No real OpenRouter or httpSMS calls; Docker image not built.
-- Mobile app: no APK built yet, no phone run, no real FCM send.
+- Nothing has run on the watch or a phone. Back-pad GPIO numbers (incl. GPS), fall/obstacle thresholds, mic gain and volume are guesses.
+- No real OpenRouter, httpSMS, FCM or third-party MCP calls; Docker image not built.
+- No APK built; iOS untouched.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
 - SOS line read LOW at boot (possible stuck button); buzzer loudness and motor feel unconfirmed.
 
 ## Still needed from the user
 
-- OpenRouter API key.
-- Android httpSMS gateway phone with SIM.
-- Optional: NEO-6M GPS (driver written, untested; wiring in [firmware/README.md](../firmware/README.md)).
+- OpenRouter API key; Android httpSMS gateway phone with SIM.
+- Firebase project files (`google-services.json`, service-account JSON); `MCP_SECRET_KEY`.
+- Android SDK platform 37 for the APK.
+- Optional: NEO-6M GPS (wiring in [firmware/README.md](../firmware/README.md)).
+- Native-speaker review of the hi/te/mr/ta/kn translations.
 
 ## Next
 
 1. Bench-test the Wi-Fi uplink with the local backend.
-2. Arrange the OpenRouter key, gateway phone and tunnel.
-3. Test each part as it arrives.
+2. Arrange the OpenRouter key, gateway phone, Firebase files and tunnel.
+3. Build the APK and try it on a phone.
+4. Test each part as it arrives.
 
 ## Scope and architecture
 
