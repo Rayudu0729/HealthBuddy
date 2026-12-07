@@ -16,6 +16,7 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 #include "audio.h"
+#include "power.h"
 
 static const char *TAG = "audio";
 
@@ -198,6 +199,7 @@ esp_err_t audio_acquire(void)
         s_dc_x = s_dc_y = 0;
     }
     if (err == ESP_OK) {
+        if (s_users == 0) power_hold();   // no light sleep while I2S runs
         s_users++;
     } else {
         ESP_LOGE(TAG, "enable failed: %s", esp_err_to_name(err));
@@ -215,6 +217,7 @@ void audio_release(void)
     if (s_users > 0 && --s_users == 0) {
         i2s_channel_disable(s_rx);
         i2s_channel_disable(s_tx);
+        power_release();
     }
     xSemaphoreGive(s_lock);
 }

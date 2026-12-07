@@ -19,3 +19,47 @@ menu "Bindu battery monitor"
             the on-board path, calibrate this against a multimeter reading of BAT+.
 
 endmenu
+
+menu "Bindu night mode and light sleep"
+
+    config BINDU_NIGHT_MODE_ENABLE
+        bool "Switch to NIGHT mode during the night window"
+        default y
+        help
+            Needs a synced clock (SNTP over Wi-Fi, or the modem clock on LTE). Until the
+            clock is valid the device stays in DAY mode.
+
+    config BINDU_NIGHT_START_HOUR
+        int "Night starts at (local hour 0-23)"
+        depends on BINDU_NIGHT_MODE_ENABLE
+        range 0 23
+        default 22
+
+    config BINDU_NIGHT_END_HOUR
+        int "Night ends at (local hour 0-23)"
+        depends on BINDU_NIGHT_MODE_ENABLE
+        range 0 23
+        default 6
+        help
+            A start hour above the end hour wraps past midnight. Equal hours disable night.
+
+    config BINDU_TZ
+        string "POSIX time zone"
+        default "IST-5:30"
+
+    config BINDU_NTP_SERVER
+        string "SNTP server (Wi-Fi transport)"
+        default "pool.ntp.org"
+
+    config BINDU_LIGHT_SLEEP_ENABLE
+        bool "Automatic light sleep with MPU6050 / button wake (untested on hardware)"
+        default n
+        depends on PM_ENABLE && FREERTOS_USE_TICKLESS_IDLE
+        help
+            esp_pm_configure with light sleep, Wi-Fi modem sleep, GPIO wake on the SOS,
+            CANCEL and CALL buttons, and the MPU6050 motion interrupt (INT pin
+            BINDU_PIN_MPU_INT) while in NIGHT mode. Sleep is blocked during audio and
+            ALERT. Build with tools/sdkconfig.sleep. The 100 Hz fall-detect poll still
+            wakes the CPU, so the real saving is unmeasured.
+
+endmenu

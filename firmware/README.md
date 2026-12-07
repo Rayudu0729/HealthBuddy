@@ -114,6 +114,10 @@ The mic and amp share BCLK/WS (one I2S bus, full duplex). Code uses these symbol
 - `alerts.c` turns it into `BINDU_EVT_STANDUP_WARNING` when vitals are fresh (< 10 min) with HR > 100 or SpO2 < 92, or always with `BINDU_STANDUP_DEMO_ALWAYS` (default y). Gentle double pulse, uplink event `STANDUP_WARNING` (not persisted), cooldown 2 min. Skipped in ALERT mode. The voice component plays the cached `sit_down` prompt on it.
 - Thresholds in menu *Bindu stand-up guard*. Gesture thresholds are first guesses: tune on the wrist.
 
+## Night mode and light sleep
+- NIGHT mode: SNTP (Wi-Fi) or the modem clock (LTE) gives local time (`BINDU_TZ`, default `IST-5:30`); `BINDU_NIGHT_START_HOUR` 22 to `BINDU_NIGHT_END_HOUR` 6 (wraps midnight; `BINDU_NIGHT_MODE_ENABLE=n` disables). Until the clock is valid it stays DAY. ALERT and SAFETY win. SNTP server: `BINDU_NTP_SERVER`.
+- Light sleep, off by default (`BINDU_LIGHT_SLEEP_ENABLE`, needs `PM_ENABLE` + tickless idle, both already in `sdkconfig.defaults`): CPU 40 MHz min, Wi-Fi modem sleep, GPIO wake on SOS/CANCEL/CALL and MPU6050 INT (`BINDU_PIN_MPU_INT`, GPIO12, motion interrupt armed only in NIGHT). Sleep is blocked while audio is on and during ALERT (`power_hold()`/`power_release()`). Build: `idf.py -B build-sleep -DSDKCONFIG=build-sleep/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.sleep" build`. Thresholds and wake behaviour untested on hardware; the 100 Hz fall-detect poll still wakes the CPU, so savings are unmeasured.
+
 ## Battery %
 - Component `power`: ADC1 oneshot + calibration on `BINDU_PIN_BATTERY_ADC` (GPIO10), 16-sample average, EMA smoothing, simple 1S LiPo curve (3.3 V = 0 %, 4.2 V = 100 %), read every 60 s.
 - Wiring: BAT+ - 100k - GPIO10 - 100k - GND (ratio 2.0 = `BINDU_BATTERY_DIVIDER_X1000` 2000). Seeed does not document the Plus's internal ADC_BAT divider ratio: if you use that path, calibrate the ratio against a multimeter. Charging voltage reads high.

@@ -11,6 +11,11 @@ static const char *TAG = "mpu6050";
 #define REG_CONFIG        0x1A
 #define REG_GYRO_CONFIG   0x1B
 #define REG_ACCEL_CONFIG  0x1C
+#define REG_MOT_THR       0x1F
+#define REG_MOT_DUR       0x20
+#define REG_INT_PIN_CFG   0x37
+#define REG_INT_ENABLE    0x38
+#define REG_INT_STATUS    0x3A
 #define REG_ACCEL_XOUT_H  0x3B
 #define REG_PWR_MGMT_1    0x6B
 #define REG_WHO_AM_I      0x75
@@ -82,4 +87,39 @@ esp_err_t mpu6050_read_accel_g(float *x, float *y, float *z)
     *y = (int16_t)((raw[2] << 8) | raw[3]) / ACCEL_LSB_PER_G;
     *z = (int16_t)((raw[4] << 8) | raw[5]) / ACCEL_LSB_PER_G;
     return ESP_OK;
+}
+
+// Note: the sample path (ACCEL_CONFIG) is left untouched so fall detection data is unchanged;
+// whether motion detect fires without the MPU high-pass filter is untested on hardware.
+esp_err_t mpu6050_motion_wake(bool on, int thr_mg, int dur_ms)
+{
+    if (s_dev == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err;
+    if (on) {
+        int thr = thr_mg / 32, dur = dur_ms;
+        if (thr < 1) thr = 1;
+        if (thr > 255) thr = 255;
+        if (dur < 1) dur = 1;
+        if (dur > 255) dur = 255;
+        if ((err = i2c_bus_write_reg(s_dev, REG_MOT_THR, (uint8_t)thr)) != ESP_OK ||
+            (err = i2c_bus_write_reg(s_dev, REG_MOT_DUR, (uint8_t)dur)) != ESP_OK ||
+            (err = i2c_bus_write_reg(s_dev, REG_INT_PIN_CFG, 0x20)) != ESP_OK) {   // active high, push-pull, latched
+            return err;
+        }
+        return i2c_bus_write_reg(s_dev, REG_INT_ENABLE, 0x40);                     // bit6 = motion
+    }
+    err = i2c_bus_write_reg(s_dev, REG_INT_ENABLE, 0x00);
+    uint8_t st;
+    mpu6050_motion_wake_clear(&st);
+    return err;
+}
+
+esp_err_t mpu6050_motion_wake_clear(uint8_t *status)
+{
+    if (s_dev == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    return i2c_bus_read_regs(s_dev, REG_INT_STATUS, status, 1);
 }

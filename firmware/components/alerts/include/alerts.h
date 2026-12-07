@@ -1,7 +1,7 @@
 #pragma once
 
 // Fall alert with 10 s cancel window, SOS alert, buzzer/haptic feedback.
-// Sending is a stub; the route will be backend -> httpSMS.
+// Alerts go through the sync uplink (Wi-Fi/LTE) to the backend, which sends httpSMS.
 // Owner: Member 1 (logic).
 
 #include "esp_err.h"

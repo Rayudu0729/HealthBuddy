@@ -83,7 +83,7 @@ esp_err_t uplink_transport_init(void)
     }
 
     // Real wall-clock time for event ts; syncs once Wi-Fi is up.
-    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_BINDU_NTP_SERVER);
     esp_netif_sntp_init(&sntp);
 
     s_started = true;

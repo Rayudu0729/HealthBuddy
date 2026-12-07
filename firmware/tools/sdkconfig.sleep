@@ -1,0 +1,5 @@
+# Overlay for the light-sleep build (untested on hardware): idf.py -B build-sleep -DSDKCONFIG=build-sleep/sdkconfig
+#   -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.sleep" build
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_BINDU_LIGHT_SLEEP_ENABLE=y

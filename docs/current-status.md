@@ -43,6 +43,9 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 - Optional: NEO-6M GPS (wiring in [firmware/README.md](../firmware/README.md)).
 - Native-speaker review of the hi/te/mr/ta/kn translations.
 
+## Night mode / light sleep
+- `is_night()` works from the synced clock (22:00-06:00 IST default). Optional light sleep (`tools/sdkconfig.sleep`, off by default) with button + MPU6050 motion wake is code-complete, builds, untested on hardware. Open: fall-detect polling still wakes the CPU; MPU motion detect without the high-pass filter is unverified.
+
 ## Next
 
 1. Bench-test the Wi-Fi uplink with the local backend.

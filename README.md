@@ -27,7 +27,7 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |
 | MCP integrations: voice assistant uses caregiver-connected tools | Done | In-process test server only |
 | Brand and premium UI (logo, icons, splash, dark mode) | Done | Screenshots only |
-| Low-power sleep schedule | Not started (`power.c` TODOs) | — |
+| Low-power sleep schedule | Done (light sleep off by default) | No |
 | Wi-Fi CSI room-motion experiment ([Phase 8](Phases/Phase%208/context.md)) | Not started | — |
 
 No clinical-accuracy, fall-prevention or clear-path claims are made.
