@@ -1,6 +1,6 @@
 # Bindu phases
 
-Latest status: [current-status.md](../docs/current-status.md). Phases 2–7 map to build-tracker Steps 3–8; Phase 8 is Step 9.
+Latest status: [current-status.md](../docs/current-status.md). Phases 2–7 map to build-tracker Steps 3–8;
 
 | Phase | Status | Context |
 | --- | --- | --- |
@@ -12,6 +12,5 @@ Latest status: [current-status.md](../docs/current-status.md). Phases 2–7 map 
 | 5: LTE operation | A7670C damaged, replacement pending | [context.md](Phase%205/context.md) |
 | 6: removal detection | Strap sensor code written, parts received, bench test pending | [context.md](Phase%206/context.md) |
 | 7: compact wearable | Deferred; forearm demo first | [context.md](Phase%207/context.md) |
-| 8: Wi-Fi CSI experiment | Planned, last | [context.md](Phase%208/context.md) |
 
-Received parts and passing builds do not imply working integrations. GNSS, display and ML trends remain deferred extensions.
+Received parts and passing builds do not imply working integrations. GNSS and display remain deferred extensions; ML trends will run server-side only, after the hackathon (no load on the watch).

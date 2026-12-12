@@ -8,6 +8,7 @@ Updated 12 December 2026. Overview: [current-status.md](current-status.md). Orde
 | A7670C LTE board, battery, BMS, INMP441, MAX98357A, speaker, reed switch + magnets, misc. | Ordered 4 Dec, reported received by 12 Dec |
 | MAX30102 (Rs 249), mini rocker switch (Rs 25) | Ordered 6 Dec from Robocraze, reported received by 12 Dec |
 | A7670C and LiPo involved in reverse-polarity incident | Out of service. Replacement modem pending |
+| 1.3" SH1106 I2C OLED, white, ×2 (clock display) | To order later ([order list](order-list-2026-12-04.md)) |
 | OpenRouter key | Needed from user |
 | Android httpSMS gateway phone + SIM | Needed from user |
 | NEO-6M GPS | Optional |

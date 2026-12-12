@@ -23,6 +23,14 @@ The item details and quantities below come from the 4 Dec proposal. Receipt veri
 
 The seller does not publish the rocker's current rating; check it (modem peaks exceed 2 A). Check the MAX30102 board's I2C pull-ups go to 3.3 V.
 
+## To order later — not ordered yet
+
+| Item | Qty | INR (approx.) | Where |
+| --- | --- | ---: | --- |
+| 1.3" OLED, **SH1106, I2C, 4-pin, white** (clock display; shares I2C GPIO5/6, address 0x3C) | 1 + 1 spare | 250–330 each | [Quartz Components](https://quartzcomponents.com/products/oled-display-1-3-inch-i2c-interface-4-pin-white-sh1106), [Probots](https://probots.co.in/1-3-inch-128x64-oled-blue-display-sh1106-i2c.html) (blue), or a local electronics market (e.g. Lamington Road) |
+
+Check the board says SH1106 with exactly 4 pins (not the 7-pin SPI version), and check the VCC/GND order before wiring. Prices are from search listings, not checked live. Haptic braille parts, if approved: [haptic-braille-proposal.md](haptic-braille-proposal.md).
+
 ## Cautions
 
 - The protection board is not a charger; the XIAO onboard charger is slow. Never power the modem from XIAO 3V3.

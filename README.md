@@ -28,7 +28,6 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | MCP integrations: voice assistant uses caregiver-connected tools | Done | In-process test server only |
 | Brand and premium UI (logo, icons, splash, dark mode) | Done | Screenshots only |
 | Low-power sleep schedule | Done (light sleep off by default) | No |
-| Wi-Fi CSI room-motion experiment ([Phase 8](Phases/Phase%208/context.md)) | Not started | — |
 
 No clinical-accuracy, fall-prevention or clear-path claims are made.
 
@@ -43,7 +42,7 @@ Watch (Wi-Fi/LTE) → Express API + PostgreSQL → React dashboard (SSE live upd
 | `firmware/` | ESP-IDF v5.5 / FreeRTOS firmware for the XIAO ESP32-S3 Plus ([README](firmware/README.md): pins, gestures, wiring) |
 | `backend/` | Node/TypeScript/Express API, PostgreSQL, httpSMS, voice and call relay ([README](backend/README.md), [API](backend/API.md), [deploy](backend/deploy/README.md)) |
 | `app/` | React/Vite caregiver dashboard ([README](app/README.md)) |
-| `ml/` | Walking-stability and anomaly experiments |
+| `ml/` | Server-side trend analysis plan (after the hackathon; no ML on the watch) |
 | `data/` | Recorded bench sessions |
 | `docs/`, `Phases/` | Status, parts, plan and per-phase context |
 
