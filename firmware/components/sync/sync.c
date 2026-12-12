@@ -444,6 +444,8 @@ static void sync_task(void *arg)
             }
         }
 
+        uplink_transport_poll();
+
         pending_t p;
         uint32_t wait_ms = 1000;
         if (peek_head(&p)) {
@@ -497,6 +499,11 @@ static void sync_task(void *arg)
             wait_ms = 60000;
         }
 
+#ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
+        if (wait_ms > CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U) {
+            wait_ms = CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U;   // wake for the next GNSS poll
+        }
+#endif
         if (wait_ms > 0) {
             // A new alert wakes us early, except during backoff of a failing head.
             int64_t end = esp_timer_get_time() + (int64_t)wait_ms * 1000;

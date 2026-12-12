@@ -13,6 +13,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, double-tap = call caregiver, press = accept/hang up), optional wake word
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
+  - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - missed-call cue and voice prompt on the watch
   - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
 - **Backend** (tests 67/67 pass): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, optional FCM push (firebase-admin), deploy files in [backend/deploy](../backend/deploy/README.md).

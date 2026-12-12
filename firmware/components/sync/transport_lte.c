@@ -1,5 +1,9 @@
-// LTE transport: SIMCom A7670C (A76xx AT command set) on a UART.
+// LTE transport: SIMCom A7670C/A7672S (A76xx AT set) on a UART.
 // UNTESTED on hardware - written against the A76xx AT manual until the modem arrives.
+//
+// Optional modem GNSS (CONFIG_BINDU_GPS_SOURCE_MODEM): uplink_transport_poll() powers GNSS
+// (AT+CGNSSPWR=1) and polls AT+CGNSSINFO every BINDU_GPS_MODEM_POLL_S, feeding gps_set_fix().
+// Independent of LTE registration. All AT traffic stays in the sync task.
 //
 // Bring-up: AT -> ATE0 -> AT+CPIN? (READY) -> AT+CGDCONT (APN) -> wait for
 // AT+CEREG?/AT+CREG? registered -> AT+CGACT=1,1 -> network time via AT+CCLK?.
@@ -7,6 +11,7 @@
 //           AT+HTTPACTION=1 -> +HTTPACTION: 1,<status>,<len>, AT+HTTPREAD, AT+HTTPTERM.
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include "freertos/FreeRTOS.h"
@@ -15,6 +20,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "uplink_transport.h"
+#include "gps.h"
 
 static const char *TAG = "uplink_lte";
 
@@ -163,6 +169,130 @@ static bool bring_up(void)
     ESP_LOGI(TAG, "LTE data up (APN %s)", CONFIG_BINDU_LTE_APN);
     return true;
 }
+
+// ---- modem GNSS ----
+
+#ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
+
+#define GNSS_FIELDS 16
+
+static bool s_gnss_on;
+static int64_t s_next_poll_us;
+
+// Number of SV fields counted (GPS, GLONASS, BEIDOU); "" counts as 0.
+static int field_int(const char *s)
+{
+    return s[0] ? atoi(s) : 0;
+}
+
+// ddmm.mmmm (or decimal degrees) + hemisphere -> signed degrees. `limit` is 90 or 180.
+static bool gnss_coord(const char *v, const char *hemi, double limit, double *out)
+{
+    if (v[0] == '\0' || hemi[0] == '\0') {
+        return false;
+    }
+    double d = atof(v);
+    if (d < 0) {
+        return false;
+    }
+    if (d > limit) {   // NMEA ddmm.mmmm
+        int deg = (int)(d / 100);
+        d = deg + (d - deg * 100) / 60.0;
+    }
+    if (hemi[0] == 'S' || hemi[0] == 'W') {
+        d = -d;
+    }
+    if (d < -limit || d > limit) {
+        return false;
+    }
+    *out = d;
+    return true;
+}
+
+// Parses "+CGNSSINFO: mode,gpsSV,gloSV,bdSV,lat,N/S,lon,E/W,date,utc,alt,speed,course,pdop,hdop,vdop".
+// Returns true only for a usable fix. Empty fields (",,,,") mean no fix. Modifies `line`.
+static bool parse_cgnssinfo(char *line, double *lat, double *lon, uint8_t *sats, float *hdop)
+{
+    char *p = strstr(line, "+CGNSSINFO:");
+    if (!p) {
+        return false;
+    }
+    p += strlen("+CGNSSINFO:");
+    while (*p == ' ') {
+        p++;
+    }
+    char *e = p + strcspn(p, "\r\n");
+    *e = '\0';
+    char *f[GNSS_FIELDS];
+    int n = 0;
+    f[n++] = p;
+    for (; *p && n < GNSS_FIELDS; p++) {
+        if (*p == ',') {
+            *p = '\0';
+            f[n++] = p + 1;
+        }
+    }
+    if (n < 8) {
+        return false;
+    }
+    double la, lo;
+    if (!gnss_coord(f[4], f[5], 90.0, &la) || !gnss_coord(f[6], f[7], 180.0, &lo)) {
+        return false;
+    }
+    if (la == 0.0 && lo == 0.0) {
+        return false;
+    }
+    int s = field_int(f[1]) + field_int(f[2]) + field_int(f[3]);
+    *lat = la;
+    *lon = lo;
+    *sats = (uint8_t)(s > 255 ? 255 : s);
+    *hdop = n > 14 && f[14][0] ? (float)atof(f[14]) : 0.0f;
+    return true;
+}
+
+void uplink_transport_poll(void)
+{
+    int64_t now = esp_timer_get_time();
+    if (now < s_next_poll_us) {
+        return;
+    }
+    s_next_poll_us = now + (int64_t)CONFIG_BINDU_GPS_MODEM_POLL_S * 1000000;
+
+    if (!s_gnss_on) {
+        if (at_cmd("AT", "OK", 500) != ESP_OK) {
+            ESP_LOGD(TAG, "GNSS: modem not answering yet");
+            return;
+        }
+        // "+CGNSSPWR: READY!" URC follows later; it is dropped by the next uart_flush_input.
+        if (at_cmd("AT+CGNSSPWR=1", "OK", 3000) != ESP_OK) {
+            ESP_LOGW(TAG, "GNSS power on failed [%s]", s_rx);
+            return;
+        }
+        s_gnss_on = true;
+        ESP_LOGI(TAG, "modem GNSS powered on");
+        return;   // fix needs time anyway; first poll next interval
+    }
+
+    if (at_cmd("AT+CGNSSINFO", "OK", 2000) != ESP_OK) {
+        ESP_LOGD(TAG, "AT+CGNSSINFO failed [%s]", s_rx);
+        s_gnss_on = false;   // modem may have restarted; power GNSS on again next interval
+        return;
+    }
+    double lat, lon;
+    uint8_t sats;
+    float hdop;
+    if (parse_cgnssinfo(s_rx, &lat, &lon, &sats, &hdop)) {
+        gps_set_fix(lat, lon, sats, hdop);
+    }
+}
+
+#else
+
+void uplink_transport_poll(void)
+{
+}
+
+#endif
 
 // ---- transport interface ----
 

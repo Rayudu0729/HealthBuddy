@@ -90,15 +90,16 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | Call / AI button | 11 (back pad D11) | buttons -> voice |
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
-| GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default |
+| GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default; modem GNSS needs no XIAO pins (only the modem GNSS antenna) |
 
 Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 (flash/PSRAM). GPIO3 is only a JTAG strapping pin at reset (fine for the button). The Plus's back pads D11+ are free GPIOs; the ADC1 battery pin must be GPIO1-10 (Wi-Fi owns ADC2). Verify back-pad numbers against your board revision before soldering. Mic and amp share BCLK/WS (one I2S bus, full duplex).
 
-## GPS location (NEO-6M, component `gps`, compile-only until the module arrives)
-- Off by default: `CONFIG_BINDU_GPS_ENABLE` (menu *Bindu GPS (NEO-6M)*). Disabled or without a fix, events are sent exactly as before.
+## GPS location (component `gps`, compile-only until hardware arrives)
+- Off by default: `CONFIG_BINDU_GPS_ENABLE` (menu *Bindu GPS*, source choice NEO-6M or A7672S modem). Disabled or without a fix, events are sent exactly as before.
 - Wiring: VCC to 3V3 (or 5V if the breakout has its own regulator, check it), GND, module TX → GPIO40 (ESP RX), module RX ← GPIO39 (ESP TX, optional, `-1` = not wired). UART2, 9600 baud. With LTE enabled the modem keeps UART1 on GPIO43/44 (LTE on UART2 is a build error).
 - Parses `$GPRMC/$GNRMC` (status A) and `$GPGGA/$GNGGA` (quality, satellites, HDOP) with checksum; `gps_get_last_fix()` returns the last valid fix and its age.
 - SOS and FALL events get `"lat"`, `"lon"`, `"fix_age_s"` when the fix is younger than `BINDU_GPS_MAX_FIX_AGE_S` (default 600 s). Location is fixed when the event is queued and stored in NVS (blob layout `SYN2`; older `SYN1` queues still restored). Untested on hardware.
+- Modem GNSS source (`BINDU_GPS_SOURCE_MODEM`, needs `BINDU_UPLINK_LTE`, overlay `tools/sdkconfig.lte-gnss`): the sync task powers the A7672S GNSS (`AT+CGNSSPWR=1`) and polls `AT+CGNSSINFO` every `BINDU_GPS_MODEM_POLL_S` (30 s), feeding `gps_set_fix()`. No XIAO pins, but the modem's GNSS antenna must be fitted. Compile-only, untested on hardware.
 
 ## Obstacle warning (VL53L1X, component `obstacle`)
 - VL53L1X at 0x29 on the shared I2C bus (100 kHz), ST ULD v3.5.5 vendored in `components/obstacle/vl53l1x` with its licence. Long-distance mode, 8x8 SPAD ROI, ~14 Hz. Absent sensor: logged, task ends.

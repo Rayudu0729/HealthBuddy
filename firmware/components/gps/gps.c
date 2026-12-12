@@ -1,4 +1,5 @@
-// NEO-6M GPS: reads NMEA on UART2 and keeps the last valid fix.
+// GPS: keeps the last valid fix. Source is the NEO-6M on UART2 (NMEA, parsed here) or the
+// A7672S modem GNSS (the LTE transport polls AT+CGNSSINFO and calls gps_set_fix()).
 // Parses $GPRMC/$GNRMC (status A = valid) and $GPGGA/$GNGGA (quality > 0, sats, HDOP).
 // Untested on hardware: the module is not fitted yet.
 
@@ -17,11 +18,17 @@
 #include "binduos.h"
 #include "bindu_pins.h"
 
+static const char *TAG = "gps";
+
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static gps_fix_t s_fix;
+static bool s_have_fix;
+
+#ifdef CONFIG_BINDU_GPS_SOURCE_NEO6M
+
 #if defined(CONFIG_BINDU_UPLINK_LTE) && CONFIG_BINDU_LTE_UART_NUM == 2
 #error "GPS uses UART2; set BINDU_LTE_UART_NUM to 1"
 #endif
-
-static const char *TAG = "gps";
 
 #define GPS_UART      UART_NUM_2
 #define GPS_BAUD      9600
@@ -29,9 +36,6 @@ static const char *TAG = "gps";
 #define NMEA_LINE_MAX      100   // NMEA sentences are at most 82 chars
 #define MAX_FIELDS    20
 
-static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
-static gps_fix_t s_fix;
-static bool s_have_fix;
 static uint8_t s_sats;    // latest GGA values, merged into the next RMC fix
 static float s_hdop;
 
@@ -178,7 +182,7 @@ static void gps_task(void *arg)
     }
 }
 
-esp_err_t gps_init(void)
+static esp_err_t neo6m_init(void)
 {
     uart_config_t cfg = {
         .baud_rate = GPS_BAUD,
@@ -211,6 +215,35 @@ esp_err_t gps_init(void)
     return ESP_OK;
 }
 
+#endif  // CONFIG_BINDU_GPS_SOURCE_NEO6M
+
+esp_err_t gps_init(void)
+{
+#ifdef CONFIG_BINDU_GPS_SOURCE_NEO6M
+    return neo6m_init();
+#else
+    // Modem source: no UART or task here; the sync task feeds gps_set_fix().
+    ESP_LOGI(TAG, "source: A7672S modem GNSS (polled by the LTE transport)");
+    return ESP_OK;
+#endif
+}
+
+void gps_set_fix(double lat, double lon, uint8_t sats, float hdop)
+{
+    portENTER_CRITICAL(&s_lock);
+    bool first = !s_have_fix;
+    s_fix.lat = lat;
+    s_fix.lon = lon;
+    s_fix.sats = sats;
+    s_fix.hdop = hdop;
+    s_fix.mono_us = esp_timer_get_time();
+    s_have_fix = true;
+    portEXIT_CRITICAL(&s_lock);
+    if (first) {
+        ESP_LOGI(TAG, "first fix %.5f,%.5f (sats %u)", lat, lon, sats);
+    }
+}
+
 bool gps_get_last_fix(gps_fix_t *out)
 {
     portENTER_CRITICAL(&s_lock);
@@ -231,6 +264,11 @@ bool gps_get_last_fix(gps_fix_t *out)
 esp_err_t gps_init(void)
 {
     return ESP_OK;
+}
+
+void gps_set_fix(double lat, double lon, uint8_t sats, float hdop)
+{
+    (void)lat; (void)lon; (void)sats; (void)hdop;
 }
 
 bool gps_get_last_fix(gps_fix_t *out)

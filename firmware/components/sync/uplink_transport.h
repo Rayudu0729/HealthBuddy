@@ -18,5 +18,9 @@ bool uplink_transport_connect(void);
 esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
                                 const char *body, int *http_status);
 
+// Called once per sync-loop iteration from the sync task (single owner of the modem UART).
+// Must be cheap: rate-limits its own work. LTE: polls modem GNSS when it is the GPS source.
+void uplink_transport_poll(void);
+
 // Non-blocking: true while the link is up (Wi-Fi has an IP / LTE data session ready).
 bool uplink_transport_is_up(void);

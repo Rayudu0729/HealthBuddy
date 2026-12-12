@@ -130,6 +130,10 @@ esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
     return err;
 }
 
+void uplink_transport_poll(void)
+{
+}
+
 bool uplink_transport_is_up(void)
 {
     return s_started && (xEventGroupGetBits(s_events) & GOT_IP_BIT);

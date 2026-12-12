@@ -1,13 +1,38 @@
-menu "Bindu GPS (NEO-6M)"
+menu "Bindu GPS"
 
     config BINDU_GPS_ENABLE
-        bool "Enable NEO-6M GPS on UART2"
+        bool "Enable GPS (location on SOS/FALL events)"
         default n
         help
-            Reads NMEA ($GxRMC, $GxGGA) at 9600 baud and keeps the last valid fix.
-            SOS and FALL events carry lat/lon when the fix is younger than
-            BINDU_GPS_MAX_FIX_AGE_S. Off by default: the module is not fitted yet.
-            Pins are in "Bindu pin allocation". Untested on hardware.
+            Keeps the last valid fix. SOS and FALL events carry lat/lon when the fix is
+            younger than BINDU_GPS_MAX_FIX_AGE_S. Off by default: no GPS source is fitted yet.
+            Untested on hardware.
+
+    choice BINDU_GPS_SOURCE
+        prompt "GPS source"
+        depends on BINDU_GPS_ENABLE
+        default BINDU_GPS_SOURCE_NEO6M
+
+        config BINDU_GPS_SOURCE_NEO6M
+            bool "NEO-6M on UART2"
+            help
+                Reads NMEA ($GxRMC, $GxGGA) at 9600 baud. Pins are in
+                "Bindu pin allocation". Untested on hardware.
+
+        config BINDU_GPS_SOURCE_MODEM
+            bool "A7672S modem GNSS"
+            depends on BINDU_UPLINK_LTE
+            help
+                Uses the GNSS built into the A7672S modem (AT+CGNSSPWR / AT+CGNSSINFO),
+                polled by the LTE transport in the sync task. Needs no XIAO pins, but
+                needs the modem's GNSS antenna. Compile-checked only; untested on hardware.
+    endchoice
+
+    config BINDU_GPS_MODEM_POLL_S
+        int "Modem GNSS poll interval (s)"
+        depends on BINDU_GPS_SOURCE_MODEM
+        range 5 600
+        default 30
 
     config BINDU_GPS_MAX_FIX_AGE_S
         int "Attach location only if the fix is younger than (s)"
