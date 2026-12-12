@@ -82,7 +82,9 @@ Then rebuild and flash. `firmware/sdkconfig` is git-ignored, so the token stays 
 
 Manifests in [`k8s/`](k8s) (Kustomize): namespace `bindu`, Postgres StatefulSet (5Gi PVC), backend Deployment (+ dashboard, same image), Service, Ingress (nginx + cert-manager), NetworkPolicy. Nothing here has been applied to a real cluster.
 
-- **One replica only.** `replicas: 1` + `Recreate`: call state, live voice sessions and pending MCP confirmations are in process memory. No HPA.
+- **One replica only.** `replicas: 1` + `Recreate`: call state, live voice sessions, pending MCP confirmations and the sign-up/login/pairing rate limits are in process memory. No HPA.
+- **Mail (password reset, invites):** set `SMTP_HOST`/`SMTP_PORT`/`SMTP_FROM` in `configmap.yaml` and `SMTP_USER`/`SMTP_PASS` in the Secret. Any SMTP server works, e.g. Gmail (`smtp.gmail.com`, port 587, an app password). `SMTP_HOST` empty = no mail is sent; links appear only in the server log. Links use `DASHBOARD_ORIGIN`, so it must be the public URL.
+- `CAREGIVER_SMS_TO` is only a fallback for watches with no emergency contacts.
 - Probes use `GET /health`. A wait-for-Postgres initContainer is needed because the image runs migrations once without retry.
 
 Prerequisites: a cluster with a default StorageClass, [ingress-nginx](https://kubernetes.github.io/ingress-nginx/) and [cert-manager](https://cert-manager.io/), DNS for your host pointing at the ingress.

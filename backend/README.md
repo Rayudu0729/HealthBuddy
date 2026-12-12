@@ -10,7 +10,7 @@ Self-hosted API for wearable events, caregiver access and HTTP SMS delivery (Nod
 # from repo root
 docker compose up -d db
 cd backend
-cp .env.example .env        # set CAREGIVER_SMS_TO to queue SMS; empty = no SMS
+cp .env.example .env        # CAREGIVER_SMS_TO = fallback SMS number for watches without emergency contacts
 npm install
 npm run migrate
 npm run seed                # demo caregiver + device bindu-001; prints/saves a device token
@@ -65,6 +65,20 @@ For a non-Gemini TTS model set `VOICE_TTS_FORMAT=pcm` and the provider's PCM rat
 `VOICE_LIVE_PROVIDER=sarvam` runs `/voice/live` as a streamed cascade (`src/liveSarvam.ts`), same device protocol: Sarvam streaming STT over WebSocket (16 kHz PCM, no resampling, Sarvam VAD `START_SPEECH`/`END_SPEECH` -> `speech_started`/`speech_stopped`, language `en-IN`/`hi-IN`/`te-IN` from the device) -> on each final transcript the emergency keyword check first (strong hit: action `sos`, pending MCP action dropped, fixed SOS reply, no chat call), else the `/voice/ask` chat step via OpenRouter (`VOICE_CHAT_MODEL`, same prompt, context, structured action and MCP tool loop with spoken confirmation) -> Sarvam Bulbul streaming TTS over WebSocket (`linear16`, 16 kHz) in 640-byte frames, then `turn_done`. Barge-in (speech during the reply) stops the audio and closes the TTS socket. Needs both `SARVAM_API_KEY` and `OPENROUTER_API_KEY`.
 
 **Untested against the live Sarvam API.** Built from docs.sarvam.ai (12 Dec 2026); unverified: the STT audio message for raw PCM (`encoding: "audio/wav"` with `input_audio_codec=pcm_s16le`, `sample_rate` as a string), the exact STT `data`/`events` wire JSON (docs give schemas only) and the default speaker ids. Cost (Sarvam pay-as-you-go pricing page, Dec 2026; check current pricing): STT ₹0.49 per minute of audio streamed (the whole session is streamed, not only speech), Bulbul v4 Flash about ₹2 per 1,000 characters, plus the OpenRouter chat tokens.
+
+## Accounts, watch pairing and sharing
+
+Caregivers sign up (`/auth/signup`) and reset passwords by emailed link (`/auth/password/forgot` + `/reset`; single-use, 30 min, stored hashed; a reset signs out web sessions and revokes app tokens). Without `SMTP_HOST` the reset/invite mail (with its link) is only written to the server log. A watch without a Kconfig token pairs itself: `/pair/start` gives a 6-digit code (10 min) that the caregiver enters under Add watch; the watch polls `/pair/status` for its device token. The pairing caregiver is the owner: only they set emergency contacts (max 5; each alert SMS goes to every contact, else `CAREGIVER_SMS_TO`), invite caregivers by email (8-char code, 7 days) or remove the watch. Rate limits are in memory, so run one API replica. Pairing is untested on hardware. API: [API.md](API.md).
+
+| Env var | Default | Purpose |
+| - | - | - |
+| `CAREGIVER_SMS_TO` | (empty) | Fallback SMS number (E.164) for watches with no emergency contacts; empty = no SMS for them |
+| `SMTP_HOST` | (empty) | SMTP server for reset/invite mail; empty = links only in the server log |
+| `SMTP_PORT` | `587` | SMTP port (465 = implicit TLS) |
+| `SMTP_USER`, `SMTP_PASS` | (empty) | SMTP credentials (secrets) |
+| `SMTP_FROM` | `Bindu <no-reply@localhost>` | From address |
+| `DASHBOARD_ORIGIN` | `http://localhost:5173` | Also the base of reset and invite links |
+| `PAIR_TEST_CODE` | (empty) | Testing only: fixed 6-digit pairing code (invalid values ignored, warning logged). Leave empty in production |
 
 ## MCP integrations (assistant tools)
 

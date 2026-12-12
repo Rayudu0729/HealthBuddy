@@ -39,6 +39,9 @@ typedef enum {
     BINDU_EVT_STANDUP_WARNING, // stood up with risky/demo vitals: voice should say "sit down"
     BINDU_EVT_SOS_SENT,     // alerts queued an SOS for the uplink: voice says "help is on the way"
     BINDU_EVT_CALL_BUTTON,  // call / AI button edge: value 1 = pressed, 0 = released (timestamp = debounced edge)
+    BINDU_EVT_PAIR_CODE,    // sync got a new pairing code (sync_get_pairing()): voice says it aloud
+    BINDU_EVT_PAIRED,       // pairing finished, device token stored in NVS
+    BINDU_EVT_REPAIR_REQUEST, // CANCEL held BINDU_REPAIR_HOLD_S: sync releases the token, pairs again
     BINDU_EVT_COUNT
 } bindu_event_id_t;
 

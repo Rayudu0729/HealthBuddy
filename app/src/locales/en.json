@@ -37,7 +37,9 @@
     "simulated": "SIMULATED",
     "unreachable": "Cannot reach the server",
     "loadFailed": "Failed to load data",
-    "requestFailed": "Request failed ({{status}})"
+    "requestFailed": "Request failed ({{status}})",
+    "tooMany": "Too many tries. Please wait a few minutes and try again.",
+    "phoneHint": "International format with country code, e.g. +919876543210"
   },
   "alertType": {
     "SOS": "SOS alert",
@@ -68,7 +70,8 @@
       "failed": "failed"
     },
     "attempts_one": "{{count}} attempt",
-    "attempts_other": "{{count}} attempts"
+    "attempts_other": "{{count}} attempts",
+    "smsOf": "{{sent}} of {{total}}"
   },
   "event": {
     "SOS": "SOS",
@@ -206,7 +209,8 @@
     "watches": "Watches",
     "watchesHelp": "The watch voice language is set on each watch page.",
     "about": "About",
-    "aboutText": "Bindu caregiver dashboard, demo prototype. Vitals are uncalibrated and the watch is not a medical device."
+    "aboutText": "Bindu caregiver dashboard, demo prototype. Vitals are uncalibrated and the watch is not a medical device.",
+    "noPhone": "No phone number on file"
   },
   "mcp": {
     "title": "Integrations",
@@ -265,5 +269,123 @@
     "sosBody": "{{name}} pressed SOS. Please check now.",
     "channelName": "Bindu alerts",
     "channelDesc": "SOS, fall and missed-call alerts"
+  },
+  "signup": {
+    "title": "Create account",
+    "subtitle": "For family members and carers",
+    "name": "Your name",
+    "nameRequired": "Enter your name",
+    "phone": "Mobile number",
+    "phoneInvalid": "Enter the number with + and country code, e.g. +919876543210",
+    "passwordShort": "Use at least {{count}} characters",
+    "passwordHint": "At least {{count}} characters",
+    "exists": "This email is already registered. Sign in or reset your password.",
+    "failed": "Could not create the account",
+    "submit": "Create account",
+    "busy": "Creating account…",
+    "haveAccount": "Already have an account?",
+    "backToSignIn": "Back to sign in",
+    "prompt": "New to Bindu?",
+    "link": "Create an account"
+  },
+  "forgot": {
+    "link": "Forgot password?",
+    "title": "Reset password",
+    "subtitle": "We will email you a link to set a new password.",
+    "sent": "If an account exists for that email, a reset link is on its way. The link works for 30 minutes.",
+    "submit": "Send reset link",
+    "busy": "Sending…"
+  },
+  "reset": {
+    "title": "Set a new password",
+    "subtitle": "Choose a new password for your account.",
+    "password": "New password",
+    "confirm": "Repeat new password",
+    "mismatch": "The passwords do not match",
+    "invalid": "This link is invalid or has expired. Ask for a new one.",
+    "submit": "Save new password",
+    "busy": "Saving…",
+    "done": "Password changed. Sign in with your new password."
+  },
+  "pair": {
+    "add": "Add watch",
+    "title": "Add a watch",
+    "subtitle": "Link a Bindu watch to your account with its pairing code.",
+    "howTitle": "Find the code",
+    "help": "Start the watch; it says its code aloud and prints it in the serial log. The code works for 10 minutes.",
+    "formTitle": "Watch details",
+    "code": "Pairing code",
+    "codeHint": "6 digits",
+    "codeInvalid": "Enter the 6-digit code",
+    "nameHint": "Shown on alerts and SMS",
+    "nameRequired": "Enter a name",
+    "notFound": "Code not found or expired. Restart pairing on the watch to get a new code.",
+    "submit": "Add watch",
+    "busy": "Adding…"
+  },
+  "wearer": {
+    "title": "Wearer",
+    "name": "Wearer's name",
+    "ageOptional": "Age (optional)",
+    "ageInvalid": "Enter an age from 0 to 130",
+    "notesOptional": "Notes (optional)",
+    "notesHint": "For caregivers only, e.g. preferred name or daily routine. Not used by the assistant.",
+    "save": "Save",
+    "saved": "Saved"
+  },
+  "contacts": {
+    "title": "Emergency contacts",
+    "help": "SOS, fall and strap alerts are sent by SMS to these numbers, in this order. Up to {{count}}.",
+    "none": "No contacts: alerts use the server default number.",
+    "ownerOnly": "Only the watch owner can change contacts.",
+    "number": "Contact {{n}}",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Remove {{name}}",
+    "name": "Name",
+    "phone": "Phone",
+    "nameRequired": "Enter a name",
+    "duplicate": "This number is already in the list",
+    "add": "Add contact",
+    "save": "Save contacts",
+    "saved": "Saved"
+  },
+  "share": {
+    "title": "Who can see this watch",
+    "roleOwner": "Owner",
+    "roleCaregiver": "Caregiver",
+    "you": "(you)",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{name}} from this watch?",
+    "pending": "Pending invites",
+    "expires": "Expires {{time}}",
+    "revoke": "Revoke",
+    "inviteEmail": "Invite by email",
+    "inviteHint": "They must sign in with this email to accept.",
+    "invite": "Send invite",
+    "already": "This person already has access to this watch.",
+    "emailed": "Invite emailed to {{email}}. You can also share the code or link.",
+    "notEmailed": "Email is not set up on the server. Share this code or link yourself.",
+    "code": "Invite code",
+    "link": "Invite link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyNamed": "Copy {{what}}",
+    "leave": "Leave this watch",
+    "leaveConfirm": "Stop following {{name}}? You will no longer see its alerts.",
+    "removeWatch": "Remove watch",
+    "removeWatchHelp": "Unlinks the watch from everyone. It stops sending alerts until it is paired again. History is kept.",
+    "removeWatchConfirm": "Remove {{name}}? The watch stops sending alerts and must be paired again."
+  },
+  "invite": {
+    "title": "Accept invite",
+    "subtitle": "Help look after a watch someone shared with you.",
+    "formTitle": "Invite code",
+    "code": "Code",
+    "codeHint": "Invites only work for the email they were sent to ({{email}}).",
+    "codeRequired": "Enter the invite code",
+    "notFound": "Invite not found or expired. Check that it was sent to {{email}}.",
+    "submit": "Accept invite",
+    "busy": "Accepting…"
   }
 }

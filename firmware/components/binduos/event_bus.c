@@ -39,6 +39,9 @@ static const char *const EVENT_NAMES[BINDU_EVT_COUNT] = {
     [BINDU_EVT_STANDUP_WARNING] = "STANDUP_WARNING",
     [BINDU_EVT_SOS_SENT]    = "SOS_SENT",
     [BINDU_EVT_CALL_BUTTON] = "CALL_BUTTON",
+    [BINDU_EVT_PAIR_CODE]   = "PAIR_CODE",
+    [BINDU_EVT_PAIRED]      = "PAIRED",
+    [BINDU_EVT_REPAIR_REQUEST] = "REPAIR_REQUEST",
 };
 
 const char *bindu_event_name(bindu_event_id_t id)

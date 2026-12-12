@@ -43,7 +43,18 @@ static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
     [FEEDBACK_VOICE_LISTEN]        = { "VOICE_LISTEN",        { 0 },                                   { 1 } },
     [FEEDBACK_CALL_RING]           = { "CALL_RING",           { 0 },                                   { 47, 47 } },
     [FEEDBACK_MISSED_CALL]         = { "MISSED_CALL",         { 120, 120, 120 },                       { 10, 10 } },
+    [FEEDBACK_NOT_PAIRED]          = { "NOT_PAIRED",          { 700, 200, 700, 200, 700 },             { 47, 47 } },
 };
+
+#define DIGITS_MAX     8
+#define DIGIT_BEEP_MS  150
+#define DIGIT_GAP_MS   700
+#define DIGITS_REPEAT_GAP_MS 2000
+
+typedef struct {
+    int pattern;                 // feedback_pattern_t, or -1 = digits
+    char digits[DIGITS_MAX];
+} fb_item_t;
 
 static QueueHandle_t s_queue;
 
@@ -101,13 +112,47 @@ static void play_pattern(const pattern_t *p)
     buzzer_set(false);
 }
 
+// Waits ms with the buzzer in `on` state; false = another item is waiting (stop the digits).
+static bool digits_step(bool on, uint32_t ms)
+{
+    buzzer_set(on);
+    vTaskDelay(pdMS_TO_TICKS(ms));
+    return uxQueueMessagesWaiting(s_queue) == 0;
+}
+
+static void play_digits(const char *code)
+{
+    for (int rep = 0; rep < 2; rep++) {
+        for (int i = 0; code[i] != '\0'; i++) {
+            int n = code[i] == '0' ? 10 : code[i] - '0';
+            for (int b = 0; b < n; b++) {
+                if (!digits_step(true, DIGIT_BEEP_MS) || !digits_step(false, DIGIT_BEEP_MS)) {
+                    buzzer_set(false);
+                    return;
+                }
+            }
+            if (!digits_step(false, DIGIT_GAP_MS)) {
+                return;
+            }
+        }
+        if (rep == 0 && !digits_step(false, DIGITS_REPEAT_GAP_MS)) {
+            return;
+        }
+    }
+}
+
 static void feedback_task(void *arg)
 {
-    feedback_pattern_t id;
+    fb_item_t it;
     for (;;) {
-        if (xQueueReceive(s_queue, &id, portMAX_DELAY) == pdTRUE && id < FEEDBACK_PATTERN_COUNT) {
-            ESP_LOGD(TAG, "pattern %s", PATTERNS[id].name);
-            play_pattern(&PATTERNS[id]);
+        if (xQueueReceive(s_queue, &it, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        if (it.pattern < 0) {
+            play_digits(it.digits);
+        } else if (it.pattern < FEEDBACK_PATTERN_COUNT) {
+            ESP_LOGD(TAG, "pattern %s", PATTERNS[it.pattern].name);
+            play_pattern(&PATTERNS[it.pattern]);
         }
     }
 }
@@ -124,7 +169,7 @@ esp_err_t feedback_init(void)
         ESP_LOGI(TAG, "DRV2605L ready (ERM, library 1)");
     }
 
-    s_queue = xQueueCreate(8, sizeof(feedback_pattern_t));
+    s_queue = xQueueCreate(8, sizeof(fb_item_t));
     if (s_queue == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -138,7 +183,28 @@ void feedback_play(feedback_pattern_t pattern)
     if (s_queue == NULL || pattern >= FEEDBACK_PATTERN_COUNT) {
         return;
     }
-    if (xQueueSend(s_queue, &pattern, 0) != pdTRUE) {
+    fb_item_t it = { .pattern = (int)pattern };
+    if (xQueueSend(s_queue, &it, 0) != pdTRUE) {
         ESP_LOGW(TAG, "queue full - dropped pattern %s", PATTERNS[pattern].name);
+    }
+}
+
+void feedback_play_digits(const char *code)
+{
+    if (s_queue == NULL || code == NULL) {
+        return;
+    }
+    fb_item_t it = { .pattern = -1 };
+    size_t n = 0;
+    for (const char *c = code; *c && n < DIGITS_MAX - 1; c++) {
+        if (*c >= '0' && *c <= '9') {
+            it.digits[n++] = *c;
+        }
+    }
+    if (n == 0) {
+        return;
+    }
+    if (xQueueSend(s_queue, &it, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "queue full - dropped pairing code beeps");
     }
 }

@@ -99,10 +99,13 @@ bool uplink_transport_connect(void)
     return xEventGroupWaitBits(s_events, GOT_IP_BIT, pdFALSE, pdTRUE, pdMS_TO_TICKS(5000)) & GOT_IP_BIT;
 }
 
-esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
-                                const char *body, int *http_status)
+esp_err_t uplink_transport_request(const char *url, const char *bearer_token, const char *body,
+                                   int *http_status, char *resp, size_t resp_len)
 {
     *http_status = 0;
+    if (resp && resp_len) {
+        resp[0] = '\0';
+    }
     esp_http_client_config_t cfg = {
         .url = url,
         .method = HTTP_METHOD_POST,
@@ -116,15 +119,38 @@ esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
         return ESP_ERR_NO_MEM;
     }
 
-    char auth[128];
-    snprintf(auth, sizeof(auth), "Bearer %s", bearer_token);
     esp_http_client_set_header(c, "Content-Type", "application/json");
-    esp_http_client_set_header(c, "Authorization", auth);
-    esp_http_client_set_post_field(c, body, strlen(body));
+    if (bearer_token != NULL) {
+        char auth[128];
+        snprintf(auth, sizeof(auth), "Bearer %s", bearer_token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
 
-    esp_err_t err = esp_http_client_perform(c);
+    int len = (int)strlen(body);
+    esp_err_t err = esp_http_client_open(c, len);
     if (err == ESP_OK) {
-        *http_status = esp_http_client_get_status_code(c);
+        int sent = 0;
+        while (sent < len) {
+            int w = esp_http_client_write(c, body + sent, len - sent);
+            if (w <= 0) {
+                err = ESP_FAIL;
+                break;
+            }
+            sent += w;
+        }
+    }
+    if (err == ESP_OK) {
+        if (esp_http_client_fetch_headers(c) < 0) {
+            err = ESP_FAIL;
+        } else {
+            *http_status = esp_http_client_get_status_code(c);
+            if (resp && resp_len > 1) {
+                int n = esp_http_client_read_response(c, resp, (int)resp_len - 1);
+                resp[n > 0 ? n : 0] = '\0';
+            } else {
+                esp_http_client_flush_response(c, NULL);
+            }
+        }
     }
     esp_http_client_cleanup(c);
     return err;

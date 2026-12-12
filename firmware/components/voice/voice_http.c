@@ -1,8 +1,11 @@
 // HTTP calls to the backend voice API (backend/API.md):
 //   POST /api/v1/voice/ask          WAV up, WAV reply down, X-Action header
 //   GET  /api/v1/voice/prompt/:name If-None-Match / ETag cached prompts
+//   POST /api/v1/pair/audio         spoken pairing code (no Authorization)
 
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include "esp_crt_bundle.h"
@@ -36,7 +39,7 @@ static esp_err_t on_http_event(esp_http_client_event_t *e)
 }
 
 static esp_http_client_handle_t open_client(const char *path, esp_http_client_method_t method,
-                                            int timeout_ms, resp_hdrs_t *hdrs)
+                                            int timeout_ms, resp_hdrs_t *hdrs, bool with_auth)
 {
     char url[192];
     voice_url(url, sizeof(url), path);
@@ -53,7 +56,7 @@ static esp_http_client_handle_t open_client(const char *path, esp_http_client_me
         cfg.crt_bundle_attach = esp_crt_bundle_attach;
     }
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    if (c != NULL) {
+    if (c != NULL && with_auth) {
         char auth[160];
         voice_auth(auth, sizeof(auth));
         esp_http_client_set_header(c, "Authorization", auth);
@@ -72,6 +75,79 @@ static ai_action_t parse_action(const char *s)
     return AI_ACTION_NONE;
 }
 
+// Reads a WAV body (max BINDU_AI_MAX_REPLY_KB) into PSRAM (falls back to internal RAM).
+static esp_err_t read_wav(esp_http_client_handle_t c, int64_t content_len, uint8_t **out, size_t *out_len)
+{
+    size_t cap = (size_t)CONFIG_BINDU_AI_MAX_REPLY_KB * 1024;
+    if (content_len > 0 && (size_t)content_len < cap) {
+        cap = (size_t)content_len;
+    }
+    uint8_t *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (buf == NULL) {
+        buf = malloc(cap);
+    }
+    if (buf == NULL) {
+        ESP_LOGE(TAG, "no memory for a %u byte reply", (unsigned)cap);
+        return ESP_ERR_NO_MEM;
+    }
+    size_t n = 0;
+    while (n < cap) {
+        int r = esp_http_client_read(c, (char *)buf + n, (int)(cap - n));
+        if (r <= 0) {
+            break;
+        }
+        n += r;
+    }
+    if (content_len > 0 && n < (size_t)content_len && n == cap) {
+        ESP_LOGW(TAG, "reply truncated to %u bytes (BINDU_AI_MAX_REPLY_KB)", (unsigned)n);
+    }
+    *out = buf;
+    *out_len = n;
+    return ESP_OK;
+}
+
+esp_err_t voice_http_pair_audio(const char *hwid, const char *secret, uint8_t **wav, size_t *len,
+                                int *status)
+{
+    *wav = NULL;
+    *len = 0;
+    *status = 0;
+    char body[128];
+    int blen = snprintf(body, sizeof(body), "{\"hardware_id\":\"%s\",\"secret\":\"%s\"}", hwid, secret);
+    esp_http_client_handle_t c = open_client("/api/v1/pair/audio", HTTP_METHOD_POST,
+                                             CONFIG_BINDU_AI_HTTP_TIMEOUT_S * 1000, NULL, false);
+    if (c == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_http_client_set_header(c, "Content-Type", "application/json");
+    esp_err_t err = esp_http_client_open(c, blen);
+    if (err == ESP_OK && esp_http_client_write(c, body, blen) != blen) {
+        err = ESP_FAIL;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "/pair/audio connect failed: %s", esp_err_to_name(err));
+        esp_http_client_cleanup(c);
+        return err;
+    }
+    int64_t content_len = esp_http_client_fetch_headers(c);
+    *status = esp_http_client_get_status_code(c);
+    if (*status == 200) {
+        err = read_wav(c, content_len, wav, len);
+        if (err == ESP_OK && *len <= 44) {
+            free(*wav);
+            *wav = NULL;
+            *len = 0;
+            err = ESP_FAIL;
+        }
+    } else {
+        char msg[120] = { 0 };
+        esp_http_client_read(c, msg, sizeof(msg) - 1);
+        ESP_LOGW(TAG, "/pair/audio HTTP %d: %s", *status, msg);
+    }
+    esp_http_client_cleanup(c);
+    return err;
+}
+
 esp_err_t voice_http_ask(const uint8_t *wav, size_t len, uint8_t **reply, size_t *reply_len,
                          int *status, ai_action_t *action)
 {
@@ -82,7 +158,7 @@ esp_err_t voice_http_ask(const uint8_t *wav, size_t len, uint8_t **reply, size_t
 
     resp_hdrs_t hdrs = { 0 };
     esp_http_client_handle_t c = open_client("/api/v1/voice/ask", HTTP_METHOD_POST,
-                                             CONFIG_BINDU_AI_HTTP_TIMEOUT_S * 1000, &hdrs);
+                                             CONFIG_BINDU_AI_HTTP_TIMEOUT_S * 1000, &hdrs, true);
     if (c == NULL) {
         return ESP_ERR_NO_MEM;
     }
@@ -110,32 +186,7 @@ esp_err_t voice_http_ask(const uint8_t *wav, size_t len, uint8_t **reply, size_t
     *action = parse_action(hdrs.action);
 
     if (*status == 200) {
-        size_t cap = (size_t)CONFIG_BINDU_AI_MAX_REPLY_KB * 1024;
-        if (content_len > 0 && (size_t)content_len < cap) {
-            cap = (size_t)content_len;
-        }
-        uint8_t *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (buf == NULL) {
-            buf = malloc(cap);
-        }
-        if (buf == NULL) {
-            ESP_LOGE(TAG, "no memory for a %u byte reply", (unsigned)cap);
-            err = ESP_ERR_NO_MEM;
-        } else {
-            size_t n = 0;
-            while (n < cap) {
-                int r = esp_http_client_read(c, (char *)buf + n, (int)(cap - n));
-                if (r <= 0) {
-                    break;
-                }
-                n += r;
-            }
-            if (content_len > 0 && n < (size_t)content_len && n == cap) {
-                ESP_LOGW(TAG, "reply truncated to %u bytes (BINDU_AI_MAX_REPLY_KB)", (unsigned)n);
-            }
-            *reply = buf;
-            *reply_len = n;
-        }
+        err = read_wav(c, content_len, reply, reply_len);
     } else {
         char body[160] = { 0 };
         esp_http_client_read(c, body, sizeof(body) - 1);
@@ -152,7 +203,7 @@ esp_err_t voice_http_prompt(const char *name, const char *etag_in, const char *t
     char path[64];
     snprintf(path, sizeof(path), "/api/v1/voice/prompt/%s", name);
     resp_hdrs_t hdrs = { 0 };
-    esp_http_client_handle_t c = open_client(path, HTTP_METHOD_GET, 30000, &hdrs);
+    esp_http_client_handle_t c = open_client(path, HTTP_METHOD_GET, 30000, &hdrs, true);
     if (c == NULL) {
         return ESP_ERR_NO_MEM;
     }

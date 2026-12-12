@@ -7,6 +7,7 @@ Route: watch → HTTPS backend → httpSMS → Android gateway → caregiver. Lo
 ## Done
 
 - `backend/deploy`: Dockerfile, `docker-compose.prod.yml`, optional Cloudflare quick tunnel, README. In production the backend serves the dashboard same-origin.
+- `backend/deploy/k8s`: SMTP settings for reset/invite mail (optional), `CAREGIVER_SMS_TO` now only a fallback; one replica (in-memory rate limits). Not applied to a cluster.
 
 ## Open
 

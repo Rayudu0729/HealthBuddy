@@ -32,11 +32,17 @@ typedef enum {
     FEEDBACK_VOICE_LISTEN,          // call button held: short haptic click (no buzzer, the mic is open)
     FEEDBACK_CALL_RING,             // incoming call: haptic buzz (the speaker plays the ringtone)
     FEEDBACK_MISSED_CALL,           // incoming call stopped ringing unanswered: two short beeps + soft double buzz
+    FEEDBACK_NOT_PAIRED,            // error tone: alert raised but the watch is not paired (local only)
     FEEDBACK_PATTERN_COUNT
 } feedback_pattern_t;
 
 esp_err_t feedback_init(void);
 void feedback_play(feedback_pattern_t pattern);   // non-blocking
+
+// Pairing code without a speaker: each digit as n short beeps (0 = 10), 0.7 s between
+// digits, the whole code played twice. Non-blocking; any other pattern interrupts it.
+// Untested on hardware.
+void feedback_play_digits(const char *code);
 
 #ifdef __cplusplus
 }

@@ -329,12 +329,37 @@ bool uplink_transport_connect(void)
     return s_ready;
 }
 
-esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
-                                const char *body, int *http_status)
+// After AT+HTTPREAD=0,<n>: "+HTTPREAD: <n>\r\n<data>\r\n+HTTPREAD: 0". Copies <data>. Untested.
+static void copy_httpread(char *resp, size_t resp_len)
+{
+    const char *p = s_rx;
+    while ((p = strstr(p, "+HTTPREAD: ")) != NULL) {
+        int n = atoi(p + strlen("+HTTPREAD: "));
+        const char *data = strstr(p, "\n");
+        if (n > 0 && data != NULL) {
+            data++;
+            size_t avail = strlen(data);
+            size_t take = (size_t)n < avail ? (size_t)n : avail;
+            if (take > resp_len - 1) {
+                take = resp_len - 1;
+            }
+            memcpy(resp, data, take);
+            resp[take] = '\0';
+            return;
+        }
+        p += strlen("+HTTPREAD: ");
+    }
+}
+
+esp_err_t uplink_transport_request(const char *url, const char *bearer_token, const char *body,
+                                   int *http_status, char *resp, size_t resp_len)
 {
     char cmd[256];
     esp_err_t err = ESP_FAIL;
     *http_status = 0;
+    if (resp && resp_len) {
+        resp[0] = '\0';
+    }
 
     at_cmd("AT+HTTPTERM", "OK", 1000);   // clear a stale session; ERROR expected if none
     if (at_cmd("AT+HTTPINIT", "OK", 5000) != ESP_OK) {
@@ -345,9 +370,11 @@ esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
         at_cmd("AT+HTTPPARA=\"CONTENT\",\"application/json\"", "OK", 2000) != ESP_OK) {
         goto done;
     }
-    snprintf(cmd, sizeof(cmd), "AT+HTTPPARA=\"USERDATA\",\"Authorization: Bearer %s\"", bearer_token);
-    if (at_cmd(cmd, "OK", 2000) != ESP_OK) {
-        goto done;
+    if (bearer_token != NULL) {
+        snprintf(cmd, sizeof(cmd), "AT+HTTPPARA=\"USERDATA\",\"Authorization: Bearer %s\"", bearer_token);
+        if (at_cmd(cmd, "OK", 2000) != ESP_OK) {
+            goto done;
+        }
     }
 
     snprintf(cmd, sizeof(cmd), "AT+HTTPDATA=%d,10000", (int)strlen(body));
@@ -377,8 +404,12 @@ esp_err_t uplink_transport_post(const char *url, const char *bearer_token,
         goto link_fail;
     }
     if (len > 0) {
-        snprintf(cmd, sizeof(cmd), "AT+HTTPREAD=0,%d", len < 256 ? len : 256);
-        at_cmd(cmd, "+HTTPREAD: 0", 3000);   // drain the response; content not needed
+        // s_rx (512 B) holds the whole reply for the small JSON bodies used here.
+        int want = len < 320 ? len : 320;
+        snprintf(cmd, sizeof(cmd), "AT+HTTPREAD=0,%d", want);
+        if (at_cmd(cmd, "+HTTPREAD: 0", 3000) == ESP_OK && resp && resp_len > 1) {
+            copy_httpread(resp, resp_len);
+        }
     }
     goto done;
 

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Info, Languages, LogOut, UserRound, Watch } from 'lucide-react'
+import { Check, ChevronRight, Info, Languages, LogOut, Plus, UserRound, Watch } from 'lucide-react'
 import { LayoutGroup, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -79,6 +79,7 @@ export default function SettingsPage() {
         <CardTitle icon={UserRound}>{t('settings.account')}</CardTitle>
         <p className="text-lg font-semibold">{caregiver?.name}</p>
         <p className="break-all text-muted">{caregiver?.email}</p>
+        <p className="text-muted tabular-nums">{caregiver?.phone || t('settings.noPhone')}</p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
           <span className="flex flex-wrap items-center gap-2">
             {t('settings.liveUpdates')} <ConnectionIndicator />
@@ -102,6 +103,10 @@ export default function SettingsPage() {
             </li>
           ))}
         </ul>
+        <Link to="/watches/add" className={btn('secondary', 'mt-3')}>
+          <Plus className="size-5" aria-hidden />
+          {t('pair.add')}
+        </Link>
       </Card>
       <Integrations devices={devices} />
       <Card>

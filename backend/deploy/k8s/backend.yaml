@@ -6,6 +6,7 @@ metadata:
 spec:
   # MUST stay 1 replica with Recreate: call relay state, live voice sessions and pending MCP
   # confirmations live in the memory of ONE process. Do not add an HPA or raise replicas.
+  # The sign-up/login/reset/pairing rate limits are in memory too, so they also need exactly 1 replica.
   replicas: 1
   strategy:
     type: Recreate

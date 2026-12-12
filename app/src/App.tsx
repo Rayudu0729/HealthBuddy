@@ -8,9 +8,11 @@ import { Sidebar, TabBar } from './components/Nav'
 import { AppSplash } from './components/brand/Loader'
 import { Stagger } from './components/ui'
 import { LiveProvider } from './live'
+import AddWatchPage from './pages/AddWatchPage'
 import AlertsPage from './pages/AlertsPage'
 import DeviceList from './pages/DeviceList'
 import DevicePage from './pages/DevicePage'
+import InvitePage from './pages/InvitePage'
 import Login from './pages/Login'
 import SettingsPage from './pages/SettingsPage'
 
@@ -42,6 +44,10 @@ function Shell() {
                   <Route path="/alerts" element={<AlertsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/devices/:deviceId" element={<DevicePage />} />
+                  <Route path="/watches/add" element={<AddWatchPage />} />
+                  {/* an invite link opened while signed out shows Login first; the URL is kept, so it lands here after sign-in */}
+                  <Route path="/invite" element={<InvitePage />} />
+                  <Route path="/reset-password" element={<Navigate to="/" replace />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Stagger>

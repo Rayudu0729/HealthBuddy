@@ -10,7 +10,7 @@ Device ingestion:
         lat?: number -90..90, lon?: number -180..180, fix_age_s?: int 0..86400}   (JSON integers: 72, not 72.0 or "72")
   201 new {event: Event, alert: Alert|null}; 200 duplicate (same device+event_id), same shape as the existing record; 401 missing/bad/revoked token; 400 invalid body.
   FALL_CANCELLED: store event; an open FALL alert for the device -> "cancelled" (no new SMS).
-  SOS, FALL, STRAP_OPEN create an alert of the same type (state "open") and queue one SMS. STRAP_OPEN SMS: "<device name>: watch strap opened / watch removed".
+  SOS, FALL, STRAP_OPEN create an alert of the same type (state "open") and queue one SMS per emergency contact (none: CAREGIVER_SMS_TO). STRAP_OPEN SMS: "<device name>: watch strap opened / watch removed".
   STRAP_CLOSED: store event; open STRAP_OPEN alerts for the device -> "cancelled" (no SMS); response alert: null. Send STRAP_OPEN when the strap opens / watch is taken off, STRAP_CLOSED when closed / worn again.
   Server-generated types (never from the device): CALL_STARTED (value null), CALL_ENDED (value = duration s). No alert, no SMS.
      MISSED_CALL (value null, direction "incoming"|"outgoing", see Live call). A device-sent MISSED_CALL is only stored.
@@ -109,7 +109,7 @@ Caregiver:
 - GET  /api/v1/devices/:deviceId -> {device: Device}
 - GET  /api/v1/devices/:deviceId/events?limit=50 -> {events: Event[]} newest first
 - GET  /api/v1/devices/:deviceId/alerts?limit=50 -> {alerts: Alert[]} newest first
-- PATCH /api/v1/devices/:deviceId {language: "en"|"hi"|"te"} -> {device: Device} (only that key; 400 otherwise; publishes SSE device)
+- PATCH /api/v1/devices/:deviceId {language?, name?, age?, notes?} -> {device: Device} (see Wearer profile; publishes SSE device)
 - GET  /api/v1/devices/:deviceId/voice?limit=20 -> {exchanges: VoiceExchange[]} newest first (limit 1..200, default 20)
 - GET  /api/v1/devices/:deviceId/vitals?limit=50 -> {vitals: Vitals[]} newest first
 - POST /api/v1/alerts/:alertId/acknowledge -> {alert: Alert} (idempotent: already-acked returns the current alert, 200)
@@ -135,6 +135,44 @@ MCP integrations (caregiver auth; remote MCP servers whose tools the watch assis
 - PATCH  /api/v1/mcp/tools/:toolId {enabled?: bool, is_action?: bool} -> {tool}
 - 404 when the device/server/tool is not the caregiver's. URL: https only; http only to localhost/private addresses when MCP_ALLOW_INSECURE=1 (dev). Hosts resolving to private/loopback/link-local/metadata addresses are refused (checked at connect time, redirects not followed). Timeouts: 10 s connect/list, 15 s per tool call; responses capped at 1 MB.
 
+Accounts, watch pairing, contacts and sharing:
+Common: 429 {"error":"Too many requests"} + Retry-After (s). Limits are in memory (run one API replica). E.164 = ^\+[1-9]\d{7,14}$. Device language stays "en"|"hi"|"te". Owner-only routes: 403 {"error":"Only the watch owner can do this"} for non-owner caregivers.
+
+Caregiver accounts:
+- POST /api/v1/auth/signup (no auth; 5/h per IP) body {name 1..80, email, phone E.164, password 8..128, client?: "web"|"native"} -> 201 {caregiver:{id,email,name,phone}, token?} (same session/token behaviour as /auth/login); 400; 409 {"error":"Email already registered"}; 429.
+- GET /api/v1/auth/me also returns caregiver.phone (null for old accounts).
+- POST /api/v1/auth/password/forgot (no auth; 5/15min per IP, 3/h per email silently) body {email} -> always 202 {"ok":true}. If exists: link <DASHBOARD_ORIGIN>/reset-password?token=<token>, 30 min, emailed (SMTP_*); SMTP unset -> link only in server log. New request doesn't cancel older unexpired links.
+- POST /api/v1/auth/password/reset (no auth; 10/15min per IP) body {token, password 8..128} -> 204; 400 {"error":"Invalid or expired link"}. Effect: new password, link used, all native tokens revoked, web sessions signed out.
+
+Watch pairing (watch, no auth):
+- POST /api/v1/pair/start (20/10min per IP, 5/10min per hardware_id) body {hardware_id: 12 lowercase hex} -> 201 {code:"482190", secret:"<base64url 43>", expires_in:600, poll_s:5}; 400; 429.
+  Testing only: PAIR_TEST_CODE (exactly 6 digits) makes /pair/start always return that code; an older still-pending request with it is expired. Leave empty in production.
+- POST /api/v1/pair/status (600/10min per IP, 150/10min per hardware_id) body {hardware_id, secret} -> 200 {status:"pending", expires_in} | 200 {status:"paired", device_id:"bindu-3fa2c1", token:"<device token>"} (re-poll within 10 min of claim revokes previous token, returns new); 410 {"error":"Pairing expired"} (unknown/expired/wrong secret/window over); 400; 429.
+- POST /api/v1/pair/audio (3/10min per hardware_id) body {hardware_id, secret} (pending only) -> 200 audio/wav 16 kHz mono 16-bit: "Your Bindu pairing code is 4, 8, 2, 1, 9, 0. Again: ..." (English); 410 not pending; 503 voice not configured; 502 {"error":"Voice provider failed","stage":"tts"}; 429.
+- POST /api/v1/pair/release header Authorization: Bearer <device token>, body {} -> 204 revokes this device's tokens; 401.
+
+Watch pairing (caregiver):
+- POST /api/v1/devices/pair caregiver auth (10/10min per caregiver, 30/10min per IP) body {code 6 digits, name 1..60, language "en"|"hi"|"te", age?: int 0..130, notes?: <=500} -> 201 {device} (caller owner; single use); 404 {"error":"Code not found or expired"}; 400; 429.
+- DELETE /api/v1/devices/:deviceId owner -> 204 unpair: revoke all device tokens, remove caregivers, contacts, pending invites; history kept. Watch gets 401 and re-pairs. 403; 404.
+
+Wearer profile:
+- Device gains age: number|null, notes: string|null (name = wearer name).
+- PATCH /api/v1/devices/:deviceId any caregiver, strict body >=1 field {language?, name? 1..60, age? int 0..130|null, notes? <=500|null} -> 200 {device}; 400. Notes: caregiver free text, not used by assistant, no medical interpretation.
+
+Emergency contacts:
+- GET /api/v1/devices/:deviceId/contacts any caregiver -> 200 {contacts:[{name, phone}]} (SMS order)
+- PUT /api/v1/devices/:deviceId/contacts owner body {contacts:[{name 1..60, phone E.164}] max 5, no duplicate phones} -> 200 {contacts}; 400; 403.
+  SMS: SOS/FALL/STRAP_OPEN/outgoing MISSED_CALL enqueue one SMS per contact (same text). No contacts -> CAREGIVER_SMS_TO if set. Duplicate event_id never enqueues again.
+- Alert.sms gains sent:int, total:int; status "none"|"pending"(any pending)|"sent"(any sent)|"failed"; attempts=max, sent_at=earliest sent, last_error=newest error.
+
+Sharing:
+- GET /api/v1/devices/:deviceId/access any caregiver -> 200 {role:"owner"|"caregiver", caregivers:[{id,name,email,role}], invites:[{id,email,expires_at}]} (invites [] for non-owners)
+- POST /api/v1/devices/:deviceId/invites owner (20/h per caregiver) body {email} -> 201 {invite:{id,email,expires_at}, code:"K7Q2M9XD", link:"<DASHBOARD_ORIGIN>/invite?code=K7Q2M9XD", emailed: bool}; 400; 403; 409 already a caregiver.
+- DELETE /api/v1/invites/:inviteId owner of its device -> 204; 404.
+- POST /api/v1/invites/accept caregiver auth (10/10min per caregiver) body {code} -> 200 {device} (caller email must equal invite email; becomes caregiver; idempotent); 404 {"error":"Invite not found or expired"}; 429.
+- DELETE /api/v1/devices/:deviceId/caregivers/:caregiverId -> 204 (owner removes a caregiver, or caregiver removes self). Owner can't remove self (use DELETE /devices/:id). 403; 404.
+- SSE /stream: the device list reloads when access changes (pair / accept / remove / leave / unpair).
+
 Native app (Capacitor):
 - Auth: login with client "native", then "Authorization: Bearer <token>" on every caregiver request. EventSource/WebSocket can't set headers, so ?access_token=<token> is accepted only on GET /api/v1/stream and the call WebSocket (from a native Origin).
 - CORS: NATIVE_ORIGINS (default capacitor://localhost,https://localhost) get CORS without credentials (Authorization header allowed); DASHBOARD_ORIGIN keeps credentialed CORS; other origins get none. Same-origin web behaviour unchanged.
@@ -143,7 +181,7 @@ Native app (Capacitor):
 Shapes (snake_case, timestamps ISO strings, null when unknown):
 Device = {id, name, last_seen: string|null, status: "online"|"stale"|"offline", open_alerts: number,
           battery: number|null (0..100), battery_at: string|null (device ts of that reading), language: "en"|"hi"|"te",
-          vitals: {hr: number, spo2: number, measured_at: string}|null (latest reading)}
+          vitals: {hr: number, spo2: number, measured_at: string}|null (latest reading), age: number|null, notes: string|null}
 Vitals = {id: number, device_id, event_id, hr: number, spo2: number, measured_at (device ts), received_at}
 Event  = {id: number, device_id, event_id, type, value: number|null, mode: string|null, source: "device"|"simulated", device_ts, received_at,
           lat: number|null, lon: number|null, fix_age_s: number|null, direction: "incoming"|"outgoing"|null (MISSED_CALL only),
@@ -151,5 +189,5 @@ Event  = {id: number, device_id, event_id, type, value: number|null, mode: strin
 McpServer = {id: number, device_id, name, url, auth_header_name: string|null, auth_header_value: string|null (masked), enabled: bool,
           status: "unknown"|"connected"|"error", last_error: string|null, last_checked_at: string|null, created_at, updated_at, tools: McpTool[]}
 McpTool = {id: number, name, description, input_schema: object, enabled: bool, is_action: bool (ask the wearer first), read_only_hint: bool}
-Alert  = {id: number, device_id, event_id, type: "SOS"|"FALL"|"STRAP_OPEN"|"MISSED_CALL", value: number|null, source: "device"|"simulated", state: "open"|"acknowledged"|"cancelled", created_at, acknowledged_at: string|null, acknowledged_by: string|null (caregiver email/name), lat: number|null, lon: number|null, fix_age_s: number|null, sms: {status: "pending"|"sent"|"failed"|"none", attempts: number, last_error: string|null, sent_at: string|null}}
+Alert  = {id: number, device_id, event_id, type: "SOS"|"FALL"|"STRAP_OPEN"|"MISSED_CALL", value: number|null, source: "device"|"simulated", state: "open"|"acknowledged"|"cancelled", created_at, acknowledged_at: string|null, acknowledged_by: string|null (caregiver email/name), lat: number|null, lon: number|null, fix_age_s: number|null, sms: {status: "pending"|"sent"|"failed"|"none", attempts: number, last_error: string|null, sent_at: string|null, sent: number, total: number}}
 VoiceExchange = {id: number, device_id, transcript: string|null, reply: string|null, error: string|null, action: "none"|"sos"|"measure_vitals", created_at}

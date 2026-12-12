@@ -9,6 +9,7 @@ import { Bone, PanelSkeleton } from '../components/brand/Loader'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { Location } from '../components/Location'
 import { VitalsPanel, VitalsSkeleton } from '../components/VitalsPanel'
+import { WatchSettings } from '../components/WatchSettings'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
@@ -50,7 +51,9 @@ function smsText(a: Alert, t: TFunction): string {
   const s = a.sms
   if (!s || s.status === 'none') return t('alert.smsNone')
   const n = t('alert.attempts', { count: s.attempts })
-  const status = t(`alert.smsStatus.${s.status}`, { defaultValue: s.status })
+  let status = t(`alert.smsStatus.${s.status}`, { defaultValue: s.status })
+  // fan-out to several emergency contacts: show how many went out
+  if (s.total != null && s.total > 1) status += ` ${t('alert.smsOf', { sent: s.sent ?? 0, total: s.total })}`
   return `${status} (${n})${s.status === 'failed' && s.last_error ? ` – ${s.last_error}` : ''}`
 }
 
@@ -271,6 +274,8 @@ export default function DevicePage() {
                     </ul>
                   )}
                 </Card>
+
+                <WatchSettings device={device} onSaved={upsertDevice} className="order-10 lg:order-none" />
               </div>
             </div>
           </Stagger>

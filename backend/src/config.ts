@@ -19,7 +19,18 @@ export const config = {
   firebaseServiceAccountFile: e.FIREBASE_SERVICE_ACCOUNT_FILE || '',
   httpsmsApiKey: e.HTTPSMS_API_KEY || '',
   httpsmsFrom: e.HTTPSMS_FROM || '',
+  /** Fallback SMS number for a watch's alerts when it has no emergency contacts ('' = none). */
   caregiverSmsTo: e.CAREGIVER_SMS_TO || '',
+  /** Testing only: fixed 6-digit code returned by /pair/start (invalid values ignored). Leave empty in production. */
+  pairTestCode: e.PAIR_TEST_CODE || '',
+  /** Outgoing mail (password reset, invites). Empty host = links are only written to the server log. */
+  smtp: {
+    host: e.SMTP_HOST || '',
+    port: Number(e.SMTP_PORT || 587),
+    user: e.SMTP_USER || '',
+    pass: e.SMTP_PASS || '',
+    from: e.SMTP_FROM || 'Bindu <no-reply@localhost>',
+  },
   voice: {
     apiKey: e.OPENROUTER_API_KEY || '',
     baseUrl: (e.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),

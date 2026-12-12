@@ -8,7 +8,7 @@ data:
   NODE_ENV: production
   PORT: "3000"
   APP_DIST: /app/public
-  # Public URL of the dashboard; must match the Ingress host.
+  # Public URL of the dashboard; must match the Ingress host. Also used in password-reset and invite links.
   DASHBOARD_ORIGIN: https://bindu.example.com
   # Behind ingress-nginx: trust the first proxy hop for X-Forwarded-*.
   TRUST_PROXY: "1"
@@ -24,4 +24,9 @@ data:
   VOICE_RT_URL: wss://openrouter.ai/api/alpha/realtime
   # Other optional names: VOICE_LANGUAGE, VOICE_RT_VOICE, VOICE_RT_TRANSCRIBE_MODEL, NATIVE_ORIGINS
   HTTPSMS_FROM: ""
+  # Fallback SMS number, used only for watches that have no emergency contacts.
   CAREGIVER_SMS_TO: ""
+  # Mail for password reset and invites (user/pass in the Secret). SMTP_HOST empty = links only in the server log.
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_FROM: "Bindu <no-reply@bindu.example.com>"

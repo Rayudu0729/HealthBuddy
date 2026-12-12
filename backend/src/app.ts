@@ -9,14 +9,17 @@ import { z } from 'zod';
 import type { Bus } from './bus';
 import type { Config } from './config';
 import { tx, type Db } from './db';
+import { LogMailer, type Mailer } from './mail';
 import { McpError, McpService, serverBody, serverPatch, toolPatch, type McpConfig } from './mcp';
+import { RateLimiter } from './ratelimit';
 import * as repo from './repo';
 import { mapsLink } from './sms';
 import { MAX_PCM_BYTES, OUT_RATE, PROMPTS, ProviderError, promptEtag, runVoicePipeline, synthesize, type FetchFn, type VoiceConfig } from './voice';
 import { parseWav } from './wav';
 
 declare module 'express-session' {
-  interface SessionData { caregiverId?: number }
+  /** pwAt: caregivers.password_changed_at (ms, 0 = never) at sign-in; a later password reset signs the session out. */
+  interface SessionData { caregiverId?: number; pwAt?: number }
 }
 declare global {
   namespace Express {
@@ -28,13 +31,17 @@ export interface AppDeps {
   db: Db;
   bus: Bus;
   config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig; mcp?: McpConfig }
-    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins'>>;
+    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'pairTestCode'>>;
   /** true when FCM push is configured (reported to the app by POST /push/register). */
   pushEnabled?: () => boolean;
   /** express-session store; defaults to MemoryStore (tests). Server passes connect-pg-simple. */
   sessionStore?: session.Store;
   /** fetch used for OpenRouter calls (tests inject a mock). */
   fetch?: FetchFn;
+  /** Password reset / invite mail; defaults to LogMailer (links only in the server log). */
+  mailer?: Mailer;
+  /** Clock (ms) for pairing / invite / reset expiry and rate limits; tests inject one. */
+  now?: () => number;
 }
 
 /** WAV header + a little slack for extra chunks (LIST etc.) on top of 30 s of 16 kHz mono 16-bit PCM. */
@@ -71,18 +78,57 @@ const eventBody = z.object({
     ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250) and spo2 (50..100)' });
   }
 });
-const patchDeviceBody = z.object({ language: z.enum(repo.LANGUAGES) }).strict();
+const patchDeviceBody = z.object({
+  language: z.enum(repo.LANGUAGES).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  age: z.number().int().min(0).max(130).nullable().optional(),
+  notes: z.string().max(500).nullable().optional(),
+}).strict().refine((b) => Object.keys(b).length > 0, { message: 'at least one field required' });
 const limitQuery = z.coerce.number().int().min(1).max(200).default(50);
 const loginBody = z.object({ email: z.string().min(1), password: z.string().min(1), client: z.enum(['web', 'native']).optional() });
 const pushRegisterBody = z.object({ token: z.string().min(1).max(4096), platform: z.enum(['android', 'ios']) });
 const pushUnregisterBody = z.object({ token: z.string().min(1).max(4096) });
+export const E164 = /^\+[1-9]\d{7,14}$/;
+const email = z.string().trim().max(254).pipe(z.email());
+const password = z.string().min(8).max(128);
+const signupBody = z.object({
+  name: z.string().trim().min(1).max(80), email, phone: z.string().trim().regex(E164, 'must be E.164, e.g. +919876543210'),
+  password, client: z.enum(['web', 'native']).optional(),
+});
+const forgotBody = z.object({ email });
+const resetBody = z.object({ token: z.string().min(1).max(200), password });
+const HWID = z.string().regex(/^[0-9a-f]{12}$/, 'must be 12 lowercase hex chars');
+const pairStartBody = z.object({ hardware_id: HWID });
+const pairStatusBody = z.object({ hardware_id: HWID, secret: z.string().min(1).max(100) });
+const pairDeviceBody = z.object({
+  code: z.string().regex(/^\d{6}$/, 'must be 6 digits'), name: z.string().trim().min(1).max(60), language: z.enum(repo.LANGUAGES),
+  age: z.number().int().min(0).max(130).optional(), notes: z.string().max(500).optional(),
+});
+const contactsBody = z.object({
+  contacts: z.array(z.object({ name: z.string().trim().min(1).max(60), phone: z.string().trim().regex(E164, 'must be E.164, e.g. +919876543210') })).max(5),
+}).superRefine((b, ctx) => {
+  if (new Set(b.contacts.map((c) => c.phone)).size !== b.contacts.length) ctx.addIssue({ code: 'custom', path: ['contacts'], message: 'duplicate phone' });
+});
+const inviteBody = z.object({ email });
+const acceptBody = z.object({ code: z.string().trim().min(1).max(20) });
+const invalid = (e: z.ZodError) => new HttpError(400, 'Invalid body: ' + e.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '));
+/** password_changed_at as ms (0 = never changed); stored in the web session at sign-in. */
+const pwStamp = (v: unknown) => (v == null ? 0 : new Date(v as string | Date).getTime());
+const RESET_MINUTES = 30;
+const PAIR_TTL_S = 600;
+/** Re-polling /pair/status this long after the claim still returns (a new) token. */
+const PAIR_REPOLL_MS = 10 * 60_000;
+const INVITE_DAYS = 7;
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const OWNER_ONLY = 'Only the watch owner can do this';
+const sameHash = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** Native app bearer token lifetime (the web session cookie stays 7 days). */
 export const NATIVE_TOKEN_DAYS = 30;
 
 /** Caregiver for a native-app bearer token (valid, not revoked, not expired), or null. */
-export async function caregiverByToken(q: Db['query'], raw: string): Promise<{ id: number; email: string; name: string } | null> {
+export async function caregiverByToken(q: Db['query'], raw: string): Promise<{ id: number; email: string; name: string; phone: string | null } | null> {
   const { rows } = await q(
-    `SELECT c.id, c.email, c.name FROM caregiver_tokens t JOIN caregivers c ON c.id = t.caregiver_id
+    `SELECT c.id, c.email, c.name, c.phone FROM caregiver_tokens t JOIN caregivers c ON c.id = t.caregiver_id
      WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > $2`,
     [hashToken(raw), new Date()],
   );
@@ -95,6 +141,18 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 8);
 export function createApp(deps: AppDeps) {
   const { db, bus, config } = deps;
   const q = db.query.bind(db) as Db['query'];
+  const mailer = deps.mailer ?? new LogMailer();
+  const nowMs = deps.now ?? Date.now;
+  const now = () => new Date(nowMs());
+  const limiter = new RateLimiter(nowMs);
+  // PAIR_TEST_CODE: fixed pairing code for bench testing (never logged).
+  let pairTestCode = '';
+  if (config.pairTestCode) {
+    if (/^\d{6}$/.test(config.pairTestCode)) {
+      pairTestCode = config.pairTestCode;
+      console.warn('[pair] PAIR_TEST_CODE set: fixed pairing code for testing only');
+    } else console.warn('[pair] PAIR_TEST_CODE ignored: must be exactly 6 digits');
+  }
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ?? false);
@@ -176,20 +234,16 @@ export function createApp(deps: AppDeps) {
           [deviceId, b.event_id, b.type, b.value ?? null, source, new Date(), b.lat ?? null, b.lon ?? null, b.fix_age_s ?? null],
         );
         changed.push(a.rows[0].id);
-        if (config.caregiverSmsTo) {
-          let content = `Bindu ${b.type} from ${deviceId} at ${b.ts}`;
-          if (b.type === 'STRAP_OPEN') {
-            const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
-            content = `${d.rows[0]?.name || deviceId}: watch strap opened / watch removed`;
-          } else if (b.lat !== undefined && b.lon !== undefined) {
-            const age = b.fix_age_s !== undefined ? ` (GPS fix ${b.fix_age_s} s old)` : '';
-            content += ` Location: ${mapsLink(b.lat, b.lon)}${age}`;
-          }
-          await tq(
-            'INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)',
-            [a.rows[0].id, config.caregiverSmsTo, content, new Date()],
-          );
+        let content = `Bindu ${b.type} from ${deviceId} at ${b.ts}`;
+        if (b.type === 'STRAP_OPEN') {
+          const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
+          content = `${d.rows[0]?.name || deviceId}: watch strap opened / watch removed`;
+        } else if (b.lat !== undefined && b.lon !== undefined) {
+          const age = b.fix_age_s !== undefined ? ` (GPS fix ${b.fix_age_s} s old)` : '';
+          content += ` Location: ${mapsLink(b.lat, b.lon)}${age}`;
         }
+        // One SMS per emergency contact, else CAREGIVER_SMS_TO (fallback).
+        await repo.queueAlertSms(tq, a.rows[0].id, deviceId, content, config.caregiverSmsTo);
       } else if (CANCELS[b.type]) {
         const u = await tq(
           `UPDATE alerts SET state = 'cancelled' WHERE device_id = $1 AND type = $2 AND state = 'open' RETURNING id`,
@@ -295,24 +349,88 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---- caregiver auth ----
-  api.post('/auth/login', async (req, res) => {
-    const p = loginBody.safeParse(req.body);
-    if (!p.success) throw new HttpError(400, 'email and password required');
-    const { rows } = await q('SELECT id, email, name, password_hash FROM caregivers WHERE email = $1', [p.data.email.trim().toLowerCase()]);
-    const c = rows[0];
-    const ok = await bcrypt.compare(p.data.password, c ? c.password_hash : DUMMY_HASH);
-    if (!c || !ok) throw new HttpError(401, 'Invalid email or password');
-    const caregiver = { id: c.id, email: c.email, name: c.name };
-    if (p.data.client === 'native') {
+  /** Sign the caregiver in: native -> {caregiver, token} (bearer, stored hashed), web -> session cookie + {caregiver}. */
+  const issueLogin = async (req: Request, res: Response, c: any, client: 'web' | 'native' | undefined, status = 200) => {
+    const caregiver = { id: c.id, email: c.email, name: c.name, phone: c.phone ?? null };
+    if (client === 'native') {
       // Native app: bearer token (shown once, stored hashed); no session cookie.
       const token = crypto.randomBytes(32).toString('base64url');
       await q('INSERT INTO caregiver_tokens (caregiver_id, token_hash, expires_at) VALUES ($1,$2,$3)',
         [c.id, hashToken(token), new Date(Date.now() + NATIVE_TOKEN_DAYS * 86400_000)]);
-      return res.json({ caregiver, token });
+      return res.status(status).json({ caregiver, token });
     }
     await new Promise<void>((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
     req.session.caregiverId = c.id;
-    res.json({ caregiver });
+    req.session.pwAt = pwStamp(c.password_changed_at);
+    res.status(status).json({ caregiver });
+  };
+
+  api.post('/auth/login', async (req, res) => {
+    const p = loginBody.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'email and password required');
+    const { rows } = await q('SELECT id, email, name, phone, password_hash, password_changed_at FROM caregivers WHERE email = $1', [p.data.email.trim().toLowerCase()]);
+    const c = rows[0];
+    const ok = await bcrypt.compare(p.data.password, c ? c.password_hash : DUMMY_HASH);
+    if (!c || !ok) throw new HttpError(401, 'Invalid email or password');
+    await issueLogin(req, res, c, p.data.client);
+  });
+
+  api.post('/auth/signup', limiter.limit('signup-ip', (req) => req.ip, 5, 3600_000), async (req, res) => {
+    const p = signupBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const email = p.data.email.toLowerCase();
+    const exists = await q('SELECT 1 FROM caregivers WHERE email = $1', [email]);
+    if (exists.rows[0]) throw new HttpError(409, 'Email already registered');
+    const hash = await bcrypt.hash(p.data.password, 10);
+    const ins = await q('INSERT INTO caregivers (email, name, phone, password_hash) VALUES ($1,$2,$3,$4) RETURNING id, email, name, phone, password_changed_at',
+      [email, p.data.name, p.data.phone, hash])
+      .catch((e) => { if (e?.code === '23505') throw new HttpError(409, 'Email already registered'); throw e; });
+    await issueLogin(req, res, ins.rows[0], p.data.client, 201);
+  });
+
+  api.post('/auth/password/forgot', limiter.limit('forgot-ip', (req) => req.ip, 5, 15 * 60_000), async (req, res) => {
+    const p = forgotBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const email = p.data.email.toLowerCase();
+    // Same answer and timing for known / unknown / rate-limited emails: the work happens after the response.
+    res.status(202).json({ ok: true });
+    if (!limiter.hit(`forgot-email:${email}`, 3, 3600_000).ok) return;
+    setImmediate(() => {
+      void (async () => {
+        const { rows } = await q('SELECT id, name FROM caregivers WHERE email = $1', [email]);
+        if (!rows[0]) return;
+        const token = crypto.randomBytes(32).toString('base64url');
+        await q('INSERT INTO password_resets (caregiver_id, token_hash, expires_at) VALUES ($1,$2,$3)',
+          [rows[0].id, hashToken(token), new Date(nowMs() + RESET_MINUTES * 60_000)]);
+        const link = `${config.dashboardOrigin}/reset-password?token=${token}`;
+        await mailer.send({
+          to: email, subject: 'Reset your Bindu password',
+          text: `Hello ${rows[0].name},\n\nOpen this link within ${RESET_MINUTES} minutes to choose a new Bindu password:\n${link}\n\nIf you did not ask for this, ignore this email; your password stays the same.\n`,
+        });
+      })().catch((e) => console.error('[auth] password reset mail failed:', (e as Error).message));
+    });
+  });
+
+  api.post('/auth/password/reset', limiter.limit('reset-ip', (req) => req.ip, 10, 15 * 60_000), async (req, res) => {
+    const p = resetBody.safeParse(req.body);
+    if (!p.success) {
+      if (p.error.issues.some((i) => i.path[0] === 'password')) throw invalid(p.error);
+      throw new HttpError(400, 'Invalid or expired link');
+    }
+    const hash = await bcrypt.hash(p.data.password, 10);
+    const t = now();
+    const ok = await tx(db, async (tq) => {
+      // Single use: only the first UPDATE that sees used_at NULL wins.
+      const u = await tq('UPDATE password_resets SET used_at = $2 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2 RETURNING caregiver_id',
+        [hashToken(p.data.token), t]);
+      const id = u.rows[0]?.caregiver_id;
+      if (!id) return false;
+      await tq('UPDATE caregivers SET password_hash = $2, password_changed_at = $3 WHERE id = $1', [id, hash, t]);
+      await tq('UPDATE caregiver_tokens SET revoked_at = $2 WHERE caregiver_id = $1 AND revoked_at IS NULL', [id, t]);
+      return true;
+    });
+    if (!ok) throw new HttpError(400, 'Invalid or expired link');
+    res.status(204).end();
   });
 
   api.post('/auth/logout', async (req, res, next) => {
@@ -333,8 +451,13 @@ export function createApp(deps: AppDeps) {
   const caregiverAuthWith = (allowQueryToken: boolean) => async (req: Request, res: Response, next: NextFunction) => {
     const id = req.session.caregiverId;
     if (id) {
-      const { rows } = await q('SELECT id, email, name FROM caregivers WHERE id = $1', [id]);
-      if (rows[0]) { res.locals.caregiver = rows[0]; return next(); }
+      const { rows } = await q('SELECT id, email, name, phone, password_changed_at FROM caregivers WHERE id = $1', [id]);
+      // A password reset after this sign-in invalidates the session.
+      if (rows[0] && pwStamp(rows[0].password_changed_at) === (req.session.pwAt ?? 0)) {
+        const { password_changed_at: _, ...c } = rows[0];
+        res.locals.caregiver = c;
+        return next();
+      }
     }
     const bearer = /^Bearer (.+)$/.exec(req.header('authorization') ?? '')?.[1].trim()
       ?? (allowQueryToken && typeof req.query.access_token === 'string' ? req.query.access_token : undefined);
@@ -343,11 +466,11 @@ export function createApp(deps: AppDeps) {
     throw new HttpError(401, 'Not signed in');
   };
   const caregiverAuth = caregiverAuthWith(false);
-  const cg = (res: Response) => res.locals.caregiver as { id: number; email: string; name: string };
+  const cg = (res: Response) => res.locals.caregiver as { id: number; email: string; name: string; phone: string | null };
 
   api.get('/auth/me', caregiverAuth, (_req, res) => {
     const c = cg(res);
-    res.json({ caregiver: { id: c.id, email: c.email, name: c.name } });
+    res.json({ caregiver: { id: c.id, email: c.email, name: c.name, phone: c.phone ?? null } });
   });
 
   // ---- caregiver data (ownership enforced; unassigned = 404) ----
@@ -392,8 +515,14 @@ export function createApp(deps: AppDeps) {
   api.patch('/devices/:deviceId', caregiverAuth, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = patchDeviceBody.safeParse(req.body);
-    if (!p.success) throw new HttpError(400, 'Invalid body: language must be one of ' + repo.LANGUAGES.join(', '));
-    await q('UPDATE devices SET language = $2 WHERE id = $1', [device.id, p.data.language]);
+    if (!p.success) throw invalid(p.error);
+    const cols: Record<string, unknown> = {};
+    if (p.data.language !== undefined) cols.language = p.data.language;
+    if (p.data.name !== undefined) cols.name = p.data.name;
+    if (p.data.age !== undefined) cols.wearer_age = p.data.age;
+    if (p.data.notes !== undefined) cols.notes = p.data.notes;
+    const keys = Object.keys(cols);
+    await q(`UPDATE devices SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [device.id, ...keys.map((k) => cols[k])]);
     const fresh = await repo.getDevice(q, device.id);
     bus.publish({ kind: 'device', deviceId: device.id, data: fresh });
     res.json({ device: fresh });
@@ -418,7 +547,6 @@ export function createApp(deps: AppDeps) {
 
   // ---- MCP integrations (remote MCP servers the voice assistant may use; secrets never returned) ----
   const mcpOn = (_req: Request, _res: Response, next: NextFunction) => { mcp.assertEnabled(); next(); };
-  const invalid = (e: z.ZodError) => new HttpError(400, 'Invalid body: ' + e.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '));
   const ownedServer = async (req: Request, res: Response) => {
     const row = await mcp.ownedServerRow(cg(res).id, Number(req.params.serverId));
     if (!row) throw new HttpError(404, 'Server not found');
@@ -476,14 +604,266 @@ export function createApp(deps: AppDeps) {
     res.status(204).end();
   });
 
+  // ---- watch pairing (watch side, no auth; contract in API.md) ----
+  const hwKey = (req: Request) => (typeof req.body?.hardware_id === 'string' ? req.body.hardware_id.slice(0, 40) : null);
+  const TEN_MIN = 10 * 60_000;
+
+  api.post('/pair/start', limiter.limit('pair-start-ip', (req) => req.ip, 20, TEN_MIN), limiter.limit('pair-start-hw', hwKey, 5, TEN_MIN), async (req, res) => {
+    const p = pairStartBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const t = now();
+    let code = '';
+    if (pairTestCode) {
+      // Codes are unique among pending requests: expire older pending requests with the fixed code.
+      await q('UPDATE pairing_requests SET expires_at = $2 WHERE code = $1 AND claimed_at IS NULL AND expires_at > $2', [pairTestCode, t]);
+      code = pairTestCode;
+    }
+    for (let i = 0; i < 20 && !code; i++) {
+      const c = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+      const clash = await q('SELECT 1 FROM pairing_requests WHERE code = $1 AND claimed_at IS NULL AND expires_at > $2', [c, t]);
+      if (!clash.rows[0]) code = c;
+    }
+    if (!code) throw new HttpError(503, 'Try again');
+    const secret = crypto.randomBytes(32).toString('base64url');
+    await q('INSERT INTO pairing_requests (hardware_id, code, secret_hash, ip, created_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6)',
+      [p.data.hardware_id, code, hashToken(secret), req.ip ?? null, t, new Date(t.getTime() + PAIR_TTL_S * 1000)]);
+    res.status(201).json({ code, secret, expires_in: PAIR_TTL_S, poll_s: 5 });
+  });
+
+  /** The watch's pairing request for hardware_id + secret (constant-time secret compare), or null. */
+  const pairingRequest = async (hardwareId: string, secret: string) => {
+    const h = hashToken(secret);
+    const { rows } = await q('SELECT * FROM pairing_requests WHERE hardware_id = $1 ORDER BY id DESC LIMIT 50', [hardwareId]);
+    let hit: any = null;
+    for (const r of rows) if (sameHash(r.secret_hash, h) && !hit) hit = r;
+    return hit;
+  };
+  const isPending = (r: any, t: Date) => !r.claimed_at && new Date(r.expires_at).getTime() > t.getTime();
+
+  api.post('/pair/status', limiter.limit('pair-status-ip', (req) => req.ip, 600, TEN_MIN), limiter.limit('pair-status-hw', hwKey, 150, TEN_MIN), async (req, res) => {
+    const p = pairStatusBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await pairingRequest(p.data.hardware_id, p.data.secret);
+      const t = now();
+      if (r && isPending(r, t)) {
+        return res.json({ status: 'pending', expires_in: Math.max(1, Math.ceil((new Date(r.expires_at).getTime() - t.getTime()) / 1000)) });
+      }
+      if (!r || !r.claimed_at || !r.device_id || t.getTime() - new Date(r.claimed_at).getTime() > PAIR_REPOLL_MS) break;
+      // Unpaired since the claim (no caregivers left): no new token.
+      if (!(await q('SELECT 1 FROM caregiver_devices WHERE device_id = $1', [r.device_id])).rows[0]) break;
+      // Claimed: mint a device token; a re-poll (lost response) revokes the previous one and mints a new one.
+      const token = crypto.randomBytes(32).toString('base64url');
+      const minted = await tx(db, async (tq) => {
+        const ins = await tq('INSERT INTO device_tokens (device_id, token_hash) VALUES ($1,$2) RETURNING id', [r.device_id, hashToken(token)]);
+        const newId = ins.rows[0].id;
+        const u = r.token_id == null
+          ? await tq('UPDATE pairing_requests SET token_id = $2 WHERE id = $1 AND token_id IS NULL RETURNING id', [r.id, newId])
+          : await tq('UPDATE pairing_requests SET token_id = $2 WHERE id = $1 AND token_id = $3 RETURNING id', [r.id, newId, r.token_id]);
+        if (!u.rows[0]) throw new Error('pairing raced');
+        if (r.token_id != null) await tq('UPDATE device_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL', [r.token_id, t]);
+        return true;
+      }).catch((e) => { if ((e as Error).message === 'pairing raced') return false; throw e; });
+      if (minted) return res.json({ status: 'paired', device_id: r.device_id, token });
+    }
+    throw new HttpError(410, 'Pairing expired');
+  });
+
+  api.post('/pair/audio', limiter.limit('pair-audio-hw', hwKey, 3, TEN_MIN), async (req, res) => {
+    const p = pairStatusBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const r = await pairingRequest(p.data.hardware_id, p.data.secret);
+    if (!r || !isPending(r, now())) throw new HttpError(410, 'Pairing expired');
+    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+    const digits = String(r.code).split('').join(', ');
+    let audio: Buffer;
+    try {
+      audio = await synthesize(`Your Bindu pairing code is ${digits}. Again: ${digits}.`, config.voice, deps.fetch ?? fetch);
+    } catch (e) {
+      if (!(e instanceof ProviderError)) throw e;
+      console.warn('[pair audio]', e.message);
+      return res.status(502).json({ error: 'Voice provider failed', stage: 'tts' });
+    }
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'Content-Language': 'en' }).status(200).send(audio);
+  });
+
+  api.post('/pair/release', deviceAuth, async (req, res) => {
+    await q('UPDATE device_tokens SET revoked_at = $2 WHERE device_id = $1 AND revoked_at IS NULL', [req.deviceId!, now()]);
+    res.status(204).end();
+  });
+
+  // ---- watch pairing (caregiver), unpair ----
+  const cgKey = (_req: Request, res: Response) => String(cg(res).id);
+  const newDeviceId = async () => {
+    for (;;) {
+      const id = `bindu-${crypto.randomBytes(3).toString('hex')}`;
+      if (!(await q('SELECT 1 FROM devices WHERE id = $1', [id])).rows[0]) return id;
+    }
+  };
+
+  api.post('/devices/pair', caregiverAuth, limiter.limit('pair-claim-cg', cgKey, 10, TEN_MIN), limiter.limit('pair-claim-ip', (req) => req.ip, 30, TEN_MIN), async (req, res) => {
+    const p = pairDeviceBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const t = now();
+    const deviceId = await newDeviceId();
+    const claimed = await tx(db, async (tq) => {
+      const { rows } = await tq('SELECT id, hardware_id FROM pairing_requests WHERE code = $1 AND claimed_at IS NULL AND expires_at > $2 ORDER BY id DESC LIMIT 1', [p.data.code, t]);
+      if (!rows[0]) return false;
+      // Single use: only the first claim sees claimed_at NULL.
+      const u = await tq('UPDATE pairing_requests SET claimed_at = $2, claimed_by = $3 WHERE id = $1 AND claimed_at IS NULL RETURNING id', [rows[0].id, t, cg(res).id]);
+      if (!u.rows[0]) return false;
+      await tq('INSERT INTO devices (id, name, language, hardware_id, wearer_age, notes) VALUES ($1,$2,$3,$4,$5,$6)',
+        [deviceId, p.data.name, p.data.language, rows[0].hardware_id, p.data.age ?? null, p.data.notes ?? null]);
+      await tq("INSERT INTO caregiver_devices (caregiver_id, device_id, role) VALUES ($1,$2,'owner')", [cg(res).id, deviceId]);
+      await tq('UPDATE pairing_requests SET device_id = $2 WHERE id = $1', [rows[0].id, deviceId]);
+      return true;
+    });
+    if (!claimed) throw new HttpError(404, 'Code not found or expired');
+    const device = await repo.getDevice(q, deviceId);
+    bus.publish({ kind: 'access', deviceId, data: null });
+    res.status(201).json({ device });
+  });
+
+  /** Device of the route for its owner; 404 not a caregiver, 403 caregiver but not owner. */
+  const ownerDevice = async (req: Request, res: Response) => {
+    const id = String(req.params.deviceId);
+    const role = await repo.caregiverRole(q, cg(res).id, id);
+    if (!role) throw new HttpError(404, 'Device not found');
+    if (role !== 'owner') throw new HttpError(403, OWNER_ONLY);
+    return (await repo.getDevice(q, id))!;
+  };
+
+  api.delete('/devices/:deviceId', caregiverAuth, async (req, res) => {
+    const device = await ownerDevice(req, res);
+    const t = now();
+    // Unpair: the watch's tokens stop working (it gets 401 and pairs again); history is kept.
+    await tx(db, async (tq) => {
+      await tq('UPDATE device_tokens SET revoked_at = $2 WHERE device_id = $1 AND revoked_at IS NULL', [device.id, t]);
+      await tq('DELETE FROM caregiver_devices WHERE device_id = $1', [device.id]);
+      await tq('DELETE FROM emergency_contacts WHERE device_id = $1', [device.id]);
+      await tq('UPDATE device_invites SET revoked_at = $2 WHERE device_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL', [device.id, t]);
+    });
+    bus.publish({ kind: 'access', deviceId: device.id, data: null });
+    res.status(204).end();
+  });
+
+  // ---- emergency contacts ----
+  api.get('/devices/:deviceId/contacts', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    res.json({ contacts: await repo.listContacts(q, device.id) });
+  });
+  api.put('/devices/:deviceId/contacts', caregiverAuth, async (req, res) => {
+    const device = await ownerDevice(req, res);
+    const p = contactsBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    await tx(db, async (tq) => {
+      await tq('DELETE FROM emergency_contacts WHERE device_id = $1', [device.id]);
+      for (const [i, c] of p.data.contacts.entries()) {
+        await tq('INSERT INTO emergency_contacts (device_id, position, name, phone) VALUES ($1,$2,$3,$4)', [device.id, i, c.name, c.phone]);
+      }
+    });
+    res.json({ contacts: await repo.listContacts(q, device.id) });
+  });
+
+  // ---- sharing ----
+  api.get('/devices/:deviceId/access', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const role = (await repo.caregiverRole(q, cg(res).id, device.id))!;
+    const { rows } = await q('SELECT c.id, c.name, c.email, cd.role FROM caregiver_devices cd JOIN caregivers c ON c.id = cd.caregiver_id WHERE cd.device_id = $1 ORDER BY c.id', [device.id]);
+    const caregivers = rows
+      .map((r) => ({ id: r.id as number, name: r.name as string, email: r.email as string, role: r.role === 'caregiver' ? 'caregiver' : 'owner' }))
+      .sort((a, b) => (a.role === b.role ? a.id - b.id : a.role === 'owner' ? -1 : 1));
+    let invites: { id: number; email: string; expires_at: string }[] = [];
+    if (role === 'owner') {
+      const inv = await q('SELECT id, email, expires_at FROM device_invites WHERE device_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2 ORDER BY id',
+        [device.id, now()]);
+      invites = inv.rows.map((r) => ({ id: r.id, email: r.email, expires_at: new Date(r.expires_at).toISOString() }));
+    }
+    res.json({ role, caregivers, invites });
+  });
+
+  api.post('/devices/:deviceId/invites', caregiverAuth, limiter.limit('invite-cg', cgKey, 20, 3600_000), async (req, res) => {
+    const device = await ownerDevice(req, res);
+    const p = inviteBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const email = p.data.email.toLowerCase();
+    const already = await q('SELECT 1 FROM caregiver_devices cd JOIN caregivers c ON c.id = cd.caregiver_id WHERE cd.device_id = $1 AND c.email = $2', [device.id, email]);
+    if (already.rows[0]) throw new HttpError(409, 'Already a caregiver of this watch');
+    const code = Array.from({ length: 8 }, () => INVITE_ALPHABET[crypto.randomInt(INVITE_ALPHABET.length)]).join('');
+    const expires = new Date(nowMs() + INVITE_DAYS * 86400_000);
+    const ins = await q('INSERT INTO device_invites (device_id, email, code_hash, invited_by, created_at, expires_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+      [device.id, email, hashToken(code), cg(res).id, now(), expires]);
+    const link = `${config.dashboardOrigin}/invite?code=${code}`;
+    let emailed = false;
+    try {
+      await mailer.send({
+        to: email, subject: `${cg(res).name} shared a Bindu watch with you`,
+        text: `Hello,\n\n${cg(res).name} invited you to follow the Bindu watch "${device.name}" as a caregiver.\n\n`
+          + `Sign in or create a Bindu account with this email address, then open:\n${link}\n(or enter the code ${code}). The invite expires in ${INVITE_DAYS} days.\n`,
+      });
+      emailed = mailer.delivers;
+    } catch (e) { console.error('[invite] mail failed:', (e as Error).message); }
+    res.status(201).json({ invite: { id: ins.rows[0].id, email, expires_at: expires.toISOString() }, code, link, emailed });
+  });
+
+  api.delete('/invites/:inviteId', caregiverAuth, async (req, res) => {
+    const id = Number(req.params.inviteId);
+    const { rows } = Number.isInteger(id) ? await q('SELECT device_id FROM device_invites WHERE id = $1', [id]) : { rows: [] as any[] };
+    if (!rows[0] || (await repo.caregiverRole(q, cg(res).id, rows[0].device_id)) !== 'owner') throw new HttpError(404, 'Invite not found');
+    await q('UPDATE device_invites SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL', [id, now()]);
+    res.status(204).end();
+  });
+
+  api.post('/invites/accept', caregiverAuth, limiter.limit('invite-accept-cg', cgKey, 10, TEN_MIN), async (req, res) => {
+    const p = acceptBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const me = cg(res);
+    const t = now();
+    const { rows } = await q('SELECT * FROM device_invites WHERE code_hash = $1', [hashToken(p.data.code.toUpperCase())]);
+    const inv = rows[0];
+    const usable = inv && !inv.revoked_at && new Date(inv.expires_at).getTime() > t.getTime()
+      && String(inv.email).toLowerCase() === me.email.toLowerCase()
+      && (inv.accepted_by == null || inv.accepted_by === me.id);
+    if (!usable) throw new HttpError(404, 'Invite not found or expired');
+    await tx(db, async (tq) => {
+      const has = await tq('SELECT 1 FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2', [me.id, inv.device_id]);
+      if (!has.rows[0]) await tq("INSERT INTO caregiver_devices (caregiver_id, device_id, role) VALUES ($1,$2,'caregiver')", [me.id, inv.device_id]);
+      if (inv.accepted_by == null) await tq('UPDATE device_invites SET accepted_by = $2, accepted_at = $3 WHERE id = $1', [inv.id, me.id, t]);
+    }).catch((e) => { if (e?.code !== '23505') throw e; });
+    bus.publish({ kind: 'access', deviceId: inv.device_id, data: null });
+    res.json({ device: await repo.getDevice(q, inv.device_id) });
+  });
+
+  api.delete('/devices/:deviceId/caregivers/:caregiverId', caregiverAuth, async (req, res) => {
+    const deviceId = String(req.params.deviceId);
+    const me = cg(res).id;
+    const target = Number(req.params.caregiverId);
+    const role = await repo.caregiverRole(q, me, deviceId);
+    if (!role) throw new HttpError(404, 'Device not found');
+    if (role === 'owner' && target === me) throw new HttpError(403, 'The owner cannot leave; remove the watch instead');
+    if (role !== 'owner' && target !== me) throw new HttpError(403, OWNER_ONLY);
+    const d = Number.isInteger(target)
+      ? await q('DELETE FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2 RETURNING caregiver_id', [target, deviceId])
+      : { rows: [] as any[] };
+    if (!d.rows[0]) throw new HttpError(404, 'Caregiver not found');
+    bus.publish({ kind: 'access', deviceId, data: null });
+    res.status(204).end();
+  });
+
   // ---- SSE ----
   api.get('/stream', caregiverAuthWith(true), async (req, res) => {
-    const ids = new Set(await repo.caregiverDeviceIds(q, cg(res).id));
+    const caregiverId = cg(res).id;
+    let ids = new Set(await repo.caregiverDeviceIds(q, caregiverId));
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
     let seq = 0;
     res.write('retry: 3000\n\n');
     const unsub = bus.subscribe((m) => {
+      if (m.kind === 'access') {
+        // Device list changed somewhere (pair / accept / remove / leave / unpair): reload; never forwarded.
+        repo.caregiverDeviceIds(q, caregiverId).then((x) => { ids = new Set(x); }, (e) => console.error('[stream] reload', e));
+        return;
+      }
       if (!ids.has(m.deviceId)) return;
       res.write(`id: ${++seq}\nevent: ${m.kind}\ndata: ${JSON.stringify(m.data)}\n\n`);
     });
