@@ -67,15 +67,11 @@ idf.py -B build-demo -p COMx flash monitor
 
 LTE and wake-word builds, and the full pin map, are in [firmware/README.md](firmware/README.md). Coding-agent rules and commands: [AGENTS.md](AGENTS.md).
 
-## Still needed
-
-- OpenRouter API key, Android httpSMS gateway phone with SIM, Firebase files, `MCP_SECRET_KEY`, Android SDK 37, optional NEO-6M GPS, native review of translations.
-- Hardware bring-up of each part as it arrives; verify back-pad GPIOs, thresholds, mic gain and volume.
+Open items (keys, gateway phone, Firebase files, `MCP_SECRET_KEY`, Android SDK 37, GPS, translation review, hardware bring-up): [docs/current-status.md](docs/current-status.md).
 
 ## Team workflow
 
-- Everyone commits their own work under their own Git name; the ownership viva checks commit history.
-- Branch per feature, open a pull request, the lead reviews.
+- Commit your own work under your own Git name (the ownership viva checks history); branch per feature, PR, lead reviews.
 - Never commit API keys, Wi-Fi passwords or device tokens (`backend/.env` and firmware `sdkconfig` are git-ignored).
 
 ## Event dates (IST; verify with organiser)

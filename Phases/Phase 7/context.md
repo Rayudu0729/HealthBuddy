@@ -15,5 +15,3 @@ Status: deferred. Current plan is a forearm demo from parts on hand ([current-st
 - Compact phase: single small case, custom PCB (not started), measured runtime, RF and fit.
 - Measure idle/sensing/vibration/LTE consumption; echo control for simultaneous calls.
 - Evidence: battery-powered wrist prototype with measured fit/runtime and SOS over LTE. No waterproofing or production-readiness claims.
-
-Next: [Phase 8](../Phase%208/context.md).

@@ -58,7 +58,6 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - Core: physical SOS, experimental fall detection with cancel, gesture obstacle feedback, strap-open notice, caregiver dashboard and SMS. No clinical accuracy, fall prevention, clear-path guarantee, battery runtime or watch size is established. Camera excluded.
 - Stack: C / ESP-IDF / FreeRTOS on XIAO ESP32-S3 Plus; React/Vite app; Node/Express/PostgreSQL/SSE backend.
 - Alert route: watch (Wi-Fi/LTE) → backend → httpSMS → Android gateway → caregiver. Keep credentials server-side.
-- Wi-Fi CSI room motion is the last, optional phase ([Phase 8](../Phases/Phase%208/context.md)).
 
 ## Navigation
 

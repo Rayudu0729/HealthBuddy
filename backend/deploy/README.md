@@ -11,7 +11,7 @@ Files:
 | `docker-compose.prod.yml` | `db` (postgres:16 + volume), `backend`, and the optional `cloudflared` quick tunnel (profile `tunnel`). |
 | `.env.example` | Settings for the compose file; copy to `backend/deploy/.env` (git-ignored). |
 
-Commands below run from the repo root. `C` is short for the compose file:
+Run from the repo root; `C` = the compose file:
 
 ```sh
 C="docker compose -f backend/deploy/docker-compose.prod.yml"
@@ -20,7 +20,7 @@ docker build -f backend/deploy/Dockerfile -t bindu-backend .    # image only (op
 
 ## (a) Laptop + Cloudflare quick tunnel (free, no account)
 
-Good for demos: the watch and caregivers reach the laptop over a public `https://<random>.trycloudflare.com` URL.
+For demos: watch and caregivers reach the laptop via a public `https://<random>.trycloudflare.com` URL.
 
 1. `cp backend/deploy/.env.example backend/deploy/.env` and set `POSTGRES_PASSWORD`, `SESSION_SECRET`, `SEED_CAREGIVER_PASSWORD`, and optionally `OPENROUTER_API_KEY` / httpSMS settings.
 2. Start everything with the tunnel:
