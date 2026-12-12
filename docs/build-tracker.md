@@ -132,7 +132,7 @@ Completion evidence: one button event produces a stored alert, dashboard update 
 - [ ] Queue/retry events across connectivity loss with event deduplication.
 - [ ] Demonstrate SOS-to-caregiver delivery with watch Wi-Fi disabled.
 
-The modem and its accessories are not confirmed ordered. Do not power the modem from the XIAO's 3.3 V pin or assume that all modem boards accept the same supply voltage. The development board is for integration testing; final wrist packaging is a later gate.
+The A7670C-LASS arrived with its FPC antenna. The board is out of service after a reversed battery connection. See [Phase 5](../Phases/Phase%205/context.md) for the bench results and replacement requirements. Do not power the modem from the XIAO's 3.3 V pin or assume that all modem boards accept the same supply voltage. The development board is for integration testing; final wrist packaging is a later gate.
 
 ### Step 7 — Implement watch-removal detection
 
@@ -143,7 +143,7 @@ The modem and its accessories are not confirmed ordered. Do not power the modem 
 - [ ] Send a worn-again update and show worn/removed/unknown states.
 - [ ] Test notification behaviour during network loss and reconnection.
 
-Missing heart-rate readings alone must not be interpreted as confirmed removal. No dedicated removal sensor is confirmed ordered.
+Missing heart-rate readings alone must not be interpreted as confirmed removal. The reed switch and magnets for the strap-open test have arrived.
 
 ### Step 8 — Make the compact wearable
 

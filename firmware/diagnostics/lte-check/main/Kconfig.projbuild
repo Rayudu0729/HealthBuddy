@@ -1,0 +1,15 @@
+menu "LTE bench diagnostic"
+
+config LTE_CHECK_TX_GPIO
+    int "GPIO connected to modem UART_RX"
+    default 43
+
+config LTE_CHECK_RX_GPIO
+    int "GPIO connected to modem UART_TX"
+    default 44
+
+config LTE_CHECK_SOS_GPIO
+    int "SOS input GPIO"
+    default 2
+
+endmenu

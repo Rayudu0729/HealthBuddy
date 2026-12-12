@@ -1,6 +1,6 @@
 # Phase 6 — Watch-removal detection
 
-Status: strap sensor code written; reed switch and magnet not arrived, nothing tested. Overview: [current-status](../../docs/current-status.md).
+Status: strap sensor code written; reed switch and magnets received, bench test pending. Overview: [current-status](../../docs/current-status.md).
 
 ## Done
 

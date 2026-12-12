@@ -1,12 +1,13 @@
 # Bindu — Parts status
 
-Updated 6 December 2026. Overview: [current-status.md](current-status.md). Order details: [order-list-2026-12-04.md](order-list-2026-12-04.md).
+Updated 12 December 2026. Overview: [current-status.md](current-status.md). Order details: [order-list-2026-12-04.md](order-list-2026-12-04.md).
 
 | Part | Status |
 | --- | --- |
 | XIAO ESP32-S3 Plus, MPU6050, VL53L1X, DRV2605L, coin motor, active buzzer, breadboard, jumpers, headers, 6 mm buttons | Received 1 Nov, soldered. XIAO, MPU6050, DRV2605L, buzzer and buttons tested on the bench; VL53L1X ranges but is inaccurate |
-| A7670C LTE board, battery, BMS, INMP441, MAX98357A, speaker, reed switch + magnets, misc. | Ordered 4 Dec, not arrived as of 6 Dec |
-| MAX30102 (Rs 249), mini rocker switch (Rs 25) | Ordered 6 Dec from Robocraze, not arrived |
+| A7670C LTE board, battery, BMS, INMP441, MAX98357A, speaker, reed switch + magnets, misc. | Ordered 4 Dec, reported received by 12 Dec |
+| MAX30102 (Rs 249), mini rocker switch (Rs 25) | Ordered 6 Dec from Robocraze, reported received by 12 Dec |
+| A7670C and LiPo involved in reverse-polarity incident | Out of service. Replacement modem pending |
 | OpenRouter key | Needed from user |
 | Android httpSMS gateway phone + SIM | Needed from user |
 | NEO-6M GPS | Optional |

@@ -1,15 +1,15 @@
 # Bindu — Current project status
 
-Updated 6 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 12 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
-For the hackathon (about a week away) build a **forearm demo from the parts already ordered**. The compact watch and custom PCB are a later phase ([summary](compact-watch-findings-2026-12-06.md)). Parts status: [parts-list.md](parts-list.md).
+For the hackathon (about a week away) build a **forearm demo from the parts on hand**. The compact watch and custom PCB are a later phase ([summary](compact-watch-findings-2026-12-06.md)). All 4 and 6 December orders were reported received by 12 December. Parts status: [parts-list.md](parts-list.md).
 
 ## Code (commit 3d53c4c, 6 Dec) — compile/test only
 
 - **Firmware** (Wi-Fi, LTE and wake-word builds pass):
-  - LTE/Wi-Fi uplink with an NVS-persisted event queue (A7670C transport untested)
+  - LTE/Wi-Fi uplink with an NVS-persisted event queue (LTE bring-up awaits a replacement modem)
   - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, double-tap = call caregiver, press = accept/hang up), optional wake word
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
@@ -25,15 +25,15 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 
 - **2 Dec, demo10** ([log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)): MPU6050, DRV2605L and VL53L1X found on I²C; SOS hold sends an alert; a fall is cancelled with CANCEL; an uncancelled fall sends after the 10 s countdown. Buzzer (D0) and both buttons work. Wiring: [bench-wiring-full.svg](bench-wiring-full.svg).
 - **VL53L1X:** ranges and returns ID 0xEACC, but reads about 32 % short (scale error, not offset) and I²C was intermittent. A gain fit is in the diagnostic only; not valid beyond 10–30 cm. See [Phase 1](../Phases/Phase%201/context.md).
-- Nothing from the 6 Dec code has run on hardware.
+- **LTE bench:** The XIAO and both UART wires passed loopback. The A7670C answered over USB but returned zero bytes over the XIAO UART. Jio registration was denied after setting jionet, with no specific reject cause reported. The A7670C later smoked after a reversed battery connection and is out of service. See [Phase 5](../Phases/Phase%205/context.md).
 
 ## Not verified
 
-- Nothing has run on the watch or a phone. Back-pad GPIO numbers (incl. GPS), fall/obstacle thresholds, mic gain and volume are guesses.
+- The LTE data path and phone apps remain unverified. Back-pad GPIO numbers (incl. GPS), fall/obstacle thresholds, mic gain and volume are guesses.
 - No real OpenRouter, httpSMS, FCM or third-party MCP calls; Docker image not built.
 - No APK built; iOS untouched.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
-- SOS line read LOW at boot (possible stuck button); buzzer loudness and motor feel unconfirmed.
+- SOS GPIO2 read LOW in 20 of 20 idle samples with the internal pull-up enabled; buzzer loudness and motor feel unconfirmed.
 
 ## Still needed from the user
 
@@ -51,7 +51,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts alre
 1. Bench-test the Wi-Fi uplink with the local backend.
 2. Arrange the OpenRouter key, gateway phone, Firebase files and tunnel.
 3. Build the APK and try it on a phone.
-4. Test each part as it arrives.
+4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone and confirm replacement modem specs before resuming LTE integration.
 
 ## Scope and architecture
 

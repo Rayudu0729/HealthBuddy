@@ -2,17 +2,19 @@
 
 Overview: [current-status.md](current-status.md). Parts table: [parts-list.md](parts-list.md). Delivery PIN 400601, Thane. Prices are planning figures, not amounts paid.
 
-## Ordered 4 December — not arrived (as of 6 Dec)
+All orders below were reported received by 12 December 2026.
 
-The user reports these were ordered; the exact items/quantities below come from the 4 Dec proposal and were not re-verified against receipts.
+## Ordered 4 December — received
+
+The item details and quantities below come from the 4 Dec proposal. Receipt verification is pending.
 
 | Source | Items | INR |
 | --- | --- | ---: |
 | Valetron | A7670C-LASS eval board with FPC LTE antenna (use battery input, not the 12–42 V barrel) | 1,199 + 177 shipping |
 | Indian Hobby Center | Bonka 1S 1000 mAh 25C battery (749); 1S 6A protection board (69); INMP441 mic (249); 40 mm 4 Ω speaker (69); reed switch (29); neodymium magnets ×10 (39); silicone wire, capacitors, perfboard, Kapton, heat-shrink, foam tape, button | 1,668 incl. 75 shipping |
-| KSP Electronics | MAX98357A I2S amplifier | 367 incl. shipping (cart quoted; confirm it was placed) |
+| KSP Electronics | MAX98357A I2S amplifier | 367 incl. shipping (cart quote) |
 
-## Ordered 6 December — Robocraze, not arrived
+## Ordered 6 December — Robocraze, received
 
 | Item | INR |
 | --- | ---: |

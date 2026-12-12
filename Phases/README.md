@@ -9,8 +9,8 @@ Latest status: [current-status.md](../docs/current-status.md). Phases 2–7 map 
 | 2: local safety and obstacle | Fall + SOS shown on bench; obstacle/stand-up code compile-only | [context.md](Phase%202/context.md) |
 | 3: backend and dashboard | Implemented, tests pass; not deployed | [context.md](Phase%203/context.md) |
 | 4: deployment and SMS | Deploy files written; nothing deployed | [context.md](Phase%204/context.md) |
-| 5: LTE operation | Firmware written, modem not arrived | [context.md](Phase%205/context.md) |
-| 6: removal detection | Strap sensor code written, parts not arrived | [context.md](Phase%206/context.md) |
+| 5: LTE operation | A7670C damaged, replacement pending | [context.md](Phase%205/context.md) |
+| 6: removal detection | Strap sensor code written, parts received, bench test pending | [context.md](Phase%206/context.md) |
 | 7: compact wearable | Deferred; forearm demo first | [context.md](Phase%207/context.md) |
 | 8: Wi-Fi CSI experiment | Planned, last | [context.md](Phase%208/context.md) |
 
