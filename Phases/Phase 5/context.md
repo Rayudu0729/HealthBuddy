@@ -1,6 +1,6 @@
 # Phase 5 — Standalone LTE operation
 
-Status: A7670C-LASS smoked after a reversed battery connection and is out of service. LTE bring-up awaits a replacement. Overview: [current-status](../../docs/current-status.md).
+Status: A7670C-LASS smoked after a reversed battery connection and is out of service. Replacement ordered 12 Dec: KTRON SIM A7672S LTE + GNSS dev board (not arrived, not tested). Overview: [current-status](../../docs/current-status.md).
 
 ## Done
 

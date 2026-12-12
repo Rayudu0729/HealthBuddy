@@ -28,7 +28,7 @@ The seller does not publish the rocker's current rating; check it (modem peaks e
 | Item | Qty | INR (approx.) | Where |
 | --- | --- | ---: | --- |
 | 1.3" OLED, **SH1106, I2C, 4-pin, white** (clock display; shares I2C GPIO5/6, address 0x3C) | 1 + 1 spare | 250–330 each | [Quartz Components](https://quartzcomponents.com/products/oled-display-1-3-inch-i2c-interface-4-pin-white-sh1106), [Probots](https://probots.co.in/1-3-inch-128x64-oled-blue-display-sh1106-i2c.html) (blue), or a local electronics market (e.g. Lamington Road) |
-| Replacement LTE modem: **SIM A7672S 4G + 2G LTE + GNSS dev board** (KTRON). Voice calls (mic/speaker pins) and GNSS on one board; replaces the damaged A7670C and the optional NEO-6M | 1 | 1,530 incl. GST | [KTRON](https://www.ktron.in/product/sim-a7672s-4g-lte-2g-gnss-development-board/) |
+| **Ordered 12 Dec, not arrived:** Replacement LTE modem: **SIM A7672S 4G + 2G LTE + GNSS dev board** (KTRON). Voice calls (mic/speaker pins) and GNSS on one board; replaces the damaged A7670C and the optional NEO-6M | 1 | 1,530 incl. GST | [KTRON](https://www.ktron.in/product/sim-a7672s-4g-lte-2g-gnss-development-board/) |
 
 Check the board says SH1106 with exactly 4 pins (not the 7-pin SPI version), and check the VCC/GND order before wiring. Prices are from search listings, not checked live. Haptic braille parts, if approved: [haptic-braille-proposal.md](haptic-braille-proposal.md).
 
