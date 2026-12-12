@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 12 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 13 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -25,13 +25,15 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 ## Bench evidence (hardware)
 
+- **13 Dec, [audio-check](../firmware/diagnostics/audio-check/README.md)** — The user heard clear voice playback after two D7 presses on the XIAO ESP32-S3 Plus. The standalone recorder uses the LTE UART pins and leaves SOS inactive. See [Phase 7](../Phases/Phase%207/context.md) before integrating.
+
 - **2 Dec, demo10** ([log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)): MPU6050, DRV2605L and VL53L1X found on I²C; SOS hold sends an alert; a fall is cancelled with CANCEL; an uncancelled fall sends after the 10 s countdown. Buzzer (D0) and both buttons work. Wiring: [bench-wiring-full.svg](bench-wiring-full.svg).
 - **VL53L1X:** ranges and returns ID 0xEACC, but reads about 32 % short (scale error, not offset) and I²C was intermittent. A gain fit is in the diagnostic only; not valid beyond 10–30 cm. See [Phase 1](../Phases/Phase%201/context.md).
 - **LTE bench:** The XIAO and both UART wires passed loopback. The A7670C answered over USB but returned zero bytes over the XIAO UART. Jio registration was denied after setting jionet, with no specific reject cause reported. The A7670C later smoked after a reversed battery connection and is out of service. See [Phase 5](../Phases/Phase%205/context.md).
 
 ## Not verified
 
-- The LTE data path and phone apps remain unverified. Back-pad GPIO numbers (incl. GPS), fall/obstacle thresholds, mic gain and volume are guesses.
+- The LTE data path and phone apps remain unverified. Verify back-pad GPIOs, fall/obstacle thresholds and main firmware audio levels on hardware.
 - No real OpenRouter, httpSMS, FCM or third-party MCP calls; Docker image not built.
 - No APK built; iOS untouched.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.

@@ -1,0 +1,30 @@
+menu "Bindu audio check"
+    config AUDIO_CHECK_BCLK
+        int "BCLK GPIO"
+        range 0 48
+        default 7
+    config AUDIO_CHECK_WS
+        int "WS GPIO"
+        range 0 48
+        default 8
+    config AUDIO_CHECK_MIC_SD
+        int "MIC_SD GPIO"
+        range 0 48
+        default 9
+    config AUDIO_CHECK_AMP_DIN
+        int "AMP_DIN GPIO"
+        range 0 48
+        default 38
+    config AUDIO_CHECK_BUTTON
+        int "BUTTON GPIO"
+        range 0 48
+        default 11
+    config AUDIO_CHECK_VOLUME
+        int "Speaker volume (%)"
+        range 0 100
+        default 30
+endmenu
+
+config AUDIO_CHECK_GUIDED
+    bool "Run guided tone, meter and loopback sequence"
+    default n
