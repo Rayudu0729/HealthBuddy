@@ -25,3 +25,8 @@ patches:
       kind: Ingress
       metadata:
         name: bindu
+  - target: {kind: ConfigMap, name: bindu-config}
+    patch: |-
+      - op: replace
+        path: /data/VOICE_LIVE_PROVIDER
+        value: sarvam
