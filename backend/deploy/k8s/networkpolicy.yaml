@@ -1,0 +1,17 @@
+# Postgres accepts connections only from backend (and seed job) pods. Needs a CNI that enforces NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-backend
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: postgres}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: backend}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/component: seed}
+      ports:
+        - {protocol: TCP, port: 5432}

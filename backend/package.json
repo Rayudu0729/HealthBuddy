@@ -11,7 +11,8 @@
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed.ts",
     "simulate": "tsx src/simulate.ts",
-    "test": "vitest run"
+    "voice:live": "tsx src/voiceLive.ts",
+    "test": "node test/run.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

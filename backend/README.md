@@ -26,6 +26,7 @@ Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER
 
 - `POST /api/v1/voice/ask` (device): 16 kHz mono 16-bit WAV in, spoken reply WAV out. Pipeline via OpenRouter (server-side key only): STT (`POST /audio/transcriptions`, base64 `input_audio`) -> chat completion (short replies for an elderly user; advises SOS on emergencies) -> TTS (`POST /audio/speech`). TTS output is converted/resampled to 16 kHz in TypeScript (`src/wav.ts`), no ffmpeg. Exchanges are stored in `voice_exchanges` and shown on the dashboard.
 - `/api/v1/call/ws` (WebSocket on the same HTTP server, `ws` package): two-way 16 kHz PCM between watch and dashboard. Call state is in memory, so run one API process. Start/end are logged as `CALL_STARTED` / `CALL_ENDED`.
+- `/api/v1/voice/live` (WebSocket, device): real-time hands-free assistant. The backend relays 16 kHz device audio to the OpenRouter realtime API (`VOICE_RT_MODEL`, server VAD) and back, resampling 16k <-> 24k (`src/resample.ts`). Same prompt, context and SOS rules as `/voice/ask` (`raise_sos`/`measure_vitals` function tools plus the keyword check on every user transcript); only read-only MCP tools. **Untested against the live OpenRouter realtime API**: OpenRouter documents no realtime protocol, so events beyond `session.update`/`response.output_audio.delta`/`response.done`/`error` follow the OpenAI Realtime GA schema (`src/live.ts`). PC test: `npm run voice:live -- question.wav [--out reply.wav] [--url ws://localhost:3000] [--token ...]` (prints transcripts, actions and latency).
 - Replies use the per-device language (`en`/`hi`/`te`, set on the dashboard), get the latest vitals and battery as context, and return `X-Action: none|sos|measure_vitals`. SOS is decided by the chat model (structured JSON) plus a keyword fallback ("help", "bachao", "madad karo", "kapadandi", "sahayam", native script); the backend never creates the alert — the watch raises its normal SOS.
 - `GET /api/v1/voice/prompt/:name` (device): fixed prompts (`sit_down`, `sos_sent`, `fall_check`, `low_battery`, `missed_call`) generated once via TTS per name+language+voice, cached in `voice_prompts`, served with an ETag.
 - Multilingual TTS: OpenRouter's speech API has no language parameter; Gemini 2.5 Flash TTS detects it from the text. Hindi is a GA locale; Telugu is listed but quality/accent can be weaker — test on the device. Other TTS models (e.g. OpenAI voices) may pronounce Hindi/Telugu poorly. Whisper STT handles all three; mixed speech (Hinglish) is transcribed as spoken.
@@ -43,11 +44,27 @@ Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER
 | `VOICE_TTS_PCM_RATE` | `24000` | Sample rate of `pcm` TTS output (not documented per provider; check yours) |
 | `VOICE_LANGUAGE` | (empty) | Optional ISO-639-1 STT hint (leave empty when devices use different languages) |
 | `VOICE_TIMEZONE` | `Asia/Kolkata` | Time zone for "current time" and reading times in the assistant prompt |
+| `VOICE_RT_MODEL` | `qwen/qwen-audio-3.1-realtime-flash` | Realtime model for `/voice/live` |
+| `VOICE_RT_URL` | `wss://openrouter.ai/api/alpha/realtime` | Realtime WebSocket URL (`?model=` is added) |
+| `VOICE_RT_VOICE` | (empty) | Realtime voice id (empty = provider default) |
+| `VOICE_RT_TRANSCRIBE_MODEL` | (empty) | Input transcription model for user transcripts and the SOS keyword check (empty = provider default; unverified) |
+| `VOICE_LIVE_PROVIDER` | `openrouter` | `/voice/live` provider: `openrouter` (realtime model above) or `sarvam` (see below) |
+| `SARVAM_API_KEY` | (empty) | Sarvam key (server-side only, sent as `Api-Subscription-Key`); required when the provider is `sarvam` |
+| `SARVAM_STT_MODEL` | `saaras:v4` | Sarvam streaming STT model |
+| `SARVAM_TTS_MODEL` | `bulbul:v4-flash` | Sarvam streaming TTS model |
+| `SARVAM_TTS_SPEAKER` | (empty) | One speaker id for all languages; empty = `simran_en_customer` / `ishita_hi_ads` / `kavitha_te_conversation` (en/hi/te) |
+| `SARVAM_STT_URL`, `SARVAM_TTS_URL` | `wss://api.sarvam.ai/speech-to-text/ws`, `wss://api.sarvam.ai/text-to-speech/ws` | Sarvam WebSocket endpoints (tests point them at fakes) |
 | `TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Express `trust proxy` (`true`/`false`/hop count/list). Needed behind a tunnel or reverse proxy so HTTPS is detected |
 | `COOKIE_SECURE` | `auto` | Session cookie `Secure` flag: `auto` = only when the request is HTTPS (via `X-Forwarded-Proto` from a trusted proxy), `true`, `false` |
 | `APP_DIST` | (empty) | Path to the built dashboard (`app/dist`). Set = serve it at `/` on the same origin (production) |
 
 For a non-Gemini TTS model set `VOICE_TTS_FORMAT=pcm` and the provider's PCM rate. Docs: [STT](https://openrouter.ai/docs/guides/overview/multimodal/stt), [TTS](https://openrouter.ai/docs/guides/overview/multimodal/tts), [Audio](https://openrouter.ai/docs/guides/overview/multimodal/audio).
+
+### Sarvam live provider
+
+`VOICE_LIVE_PROVIDER=sarvam` runs `/voice/live` as a streamed cascade (`src/liveSarvam.ts`), same device protocol: Sarvam streaming STT over WebSocket (16 kHz PCM, no resampling, Sarvam VAD `START_SPEECH`/`END_SPEECH` -> `speech_started`/`speech_stopped`, language `en-IN`/`hi-IN`/`te-IN` from the device) -> on each final transcript the emergency keyword check first (strong hit: action `sos`, pending MCP action dropped, fixed SOS reply, no chat call), else the `/voice/ask` chat step via OpenRouter (`VOICE_CHAT_MODEL`, same prompt, context, structured action and MCP tool loop with spoken confirmation) -> Sarvam Bulbul streaming TTS over WebSocket (`linear16`, 16 kHz) in 640-byte frames, then `turn_done`. Barge-in (speech during the reply) stops the audio and closes the TTS socket. Needs both `SARVAM_API_KEY` and `OPENROUTER_API_KEY`.
+
+**Untested against the live Sarvam API.** Built from docs.sarvam.ai (12 Dec 2026); unverified: the STT audio message for raw PCM (`encoding: "audio/wav"` with `input_audio_codec=pcm_s16le`, `sample_rate` as a string), the exact STT `data`/`events` wire JSON (docs give schemas only) and the default speaker ids. Cost (Sarvam pay-as-you-go pricing page, Dec 2026; check current pricing): STT ₹0.49 per minute of audio streamed (the whole session is streamed, not only speech), Bulbul v4 Flash about ₹2 per 1,000 characters, plus the OpenRouter chat tokens.
 
 ## MCP integrations (assistant tools)
 

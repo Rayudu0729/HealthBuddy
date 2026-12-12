@@ -35,6 +35,27 @@ export const config = {
     /** IANA time zone used for "current time" / "measured at" in the assistant prompt. */
     timeZone: e.VOICE_TIMEZONE || 'Asia/Kolkata',
   },
+  /** Live voice assistant (/api/v1/voice/live): OpenRouter realtime WebSocket (alpha). Uses voice.apiKey. */
+  voiceLive: {
+    model: e.VOICE_RT_MODEL || 'qwen/qwen-audio-3.1-realtime-flash',
+    url: e.VOICE_RT_URL || 'wss://openrouter.ai/api/alpha/realtime',
+    /** Optional voice name for the realtime model; empty = model default. */
+    voice: e.VOICE_RT_VOICE || '',
+    /** Optional input transcription model; empty = provider default. User transcripts drive the SOS keyword fallback. */
+    transcribeModel: e.VOICE_RT_TRANSCRIBE_MODEL || '',
+  },
+  /** /voice/live provider: 'openrouter' (realtime model above) or 'sarvam' (Sarvam STT -> OpenRouter chat -> Sarvam TTS). */
+  voiceLiveProvider: (e.VOICE_LIVE_PROVIDER === 'sarvam' ? 'sarvam' : 'openrouter') as 'openrouter' | 'sarvam',
+  /** Sarvam AI (docs.sarvam.ai). Key is server-side only; empty = sarvam live sessions refused. */
+  sarvam: {
+    apiKey: e.SARVAM_API_KEY || '',
+    sttUrl: e.SARVAM_STT_URL || 'wss://api.sarvam.ai/speech-to-text/ws',
+    ttsUrl: e.SARVAM_TTS_URL || 'wss://api.sarvam.ai/text-to-speech/ws',
+    sttModel: e.SARVAM_STT_MODEL || 'saaras:v4',
+    ttsModel: e.SARVAM_TTS_MODEL || 'bulbul:v4-flash',
+    /** One speaker id for every language; empty = per-language default (see liveSarvam.ts). */
+    ttsSpeaker: e.SARVAM_TTS_SPEAKER || '',
+  },
   mcp: {
     /** 32-byte AES-256-GCM key for MCP server auth headers (64 hex chars or base64). Empty = MCP integrations disabled. */
     secretKey: e.MCP_SECRET_KEY || '',
