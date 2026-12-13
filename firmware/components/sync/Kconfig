@@ -71,6 +71,29 @@ menu "Bindu alert uplink"
         depends on BINDU_UPLINK_WIFI
         default ""
 
+    config BINDU_BLE_SETUP
+        bool "BLE setup: Wi-Fi provisioning + pairing hand-off (untested)"
+        depends on BINDU_UPLINK_WIFI && BT_NIMBLE_ENABLED
+        default y
+        help
+            ESP-IDF wifi_provisioning over BLE (NimBLE, security 1). Starts at boot
+            when no Wi-Fi is configured (NVS or the SSID above) or the watch is not
+            paired, and after the CANCEL-hold re-pair. Device name BINDU_ + last
+            3 MAC bytes; proof-of-possession = 8-character setup code kept in NVS
+            "blesetup" (printed at every boot; the sticker code). Custom endpoint
+            "bindu-pair" reports Wi-Fi / pairing state and the pairing code.
+            Wi-Fi saved by BLE setup (NVS) wins over the SSID/password above.
+
+    config BINDU_BLE_SETUP_TIMEOUT_S
+        int "BLE setup: stop after (s)"
+        depends on BINDU_BLE_SETUP
+        range 60 7200
+        default 900
+        help
+            BLE setup stops (and frees the BT memory) this long after it started,
+            or about 5 s after pairing finished. The spoken / beeped code flow
+            keeps working if Wi-Fi is configured.
+
     config BINDU_LTE_APN
         string "LTE APN"
         depends on BINDU_UPLINK_LTE

@@ -33,6 +33,7 @@ typedef enum {
     FEEDBACK_CALL_RING,             // incoming call: haptic buzz (the speaker plays the ringtone)
     FEEDBACK_MISSED_CALL,           // incoming call stopped ringing unanswered: two short beeps + soft double buzz
     FEEDBACK_NOT_PAIRED,            // error tone: alert raised but the watch is not paired (local only)
+    FEEDBACK_SETUP_MODE,            // BLE setup started: two short beeps + one long (untested)
     FEEDBACK_PATTERN_COUNT
 } feedback_pattern_t;
 

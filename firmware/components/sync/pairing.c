@@ -49,6 +49,8 @@ static char s_hwid[13];
 static bool s_code_valid;
 static char s_code[7];
 static char s_secret[48];
+static bool s_start_err;        // last /pair/start failed (BLE setup reports pair:"error")
+static int64_t s_code_exp_us;   // copy of s_expires_us under s_mux for other tasks
 
 // Pairing state machine (sync task only).
 typedef enum { PS_START, PS_POLL } pstate_t;
@@ -213,11 +215,31 @@ void pairing_forget(const char *why)
     s_token[0] = '\0';
     s_dev_id[0] = '\0';
     s_code_valid = false;
+    s_start_err = false;
     taskEXIT_CRITICAL(&s_mux);
     s_ps = PS_START;
     s_next_us = 0;
     s_backoff_ms = 0;
     ESP_LOGW(TAG, "device token cleared (%s) - watch is NOT paired, alerts stay local", why);
+}
+
+pairing_state_t pairing_state(char code[7], int *expires_in_s)
+{
+    pairing_load();
+    int64_t now = esp_timer_get_time();
+    pairing_state_t st;
+    taskENTER_CRITICAL(&s_mux);
+    if (s_kconfig || s_token[0] != '\0') {
+        st = PAIRING_PAIRED;
+    } else if (s_code_valid && s_code_exp_us > now) {
+        st = PAIRING_CODE;
+        memcpy(code, s_code, 7);
+        *expires_in_s = (int)((s_code_exp_us - now) / 1000000);
+    } else {
+        st = s_start_err ? PAIRING_ERROR : PAIRING_NONE;
+    }
+    taskEXIT_CRITICAL(&s_mux);
+    return st;
 }
 
 // ---------------------------------------------------------------- requests
@@ -295,6 +317,7 @@ static void do_start(void)
     int status = 0;
     esp_err_t err = uplink_transport_request(url, NULL, body, &status, resp, sizeof(resp));
     if (err != ESP_OK || status != 201) {
+        s_start_err = true;
         backoff();
         ESP_LOGW(TAG, "pair/start failed (%s, HTTP %d) - retry in %" PRIu32 " ms",
                  esp_err_to_name(err), status, s_backoff_ms);
@@ -305,6 +328,7 @@ static void do_start(void)
     const char *secret = root ? json_str(root, "secret") : NULL;
     if (!is_code(code) || secret == NULL || secret[0] == '\0' || strlen(secret) >= sizeof(s_secret)) {
         cJSON_Delete(root);
+        s_start_err = true;
         backoff();
         ESP_LOGE(TAG, "pair/start: unexpected reply - retry in %" PRIu32 " ms", s_backoff_ms);
         return;
@@ -323,6 +347,10 @@ static void do_start(void)
         expires_in = 600;
     }
     s_expires_us = now + (int64_t)(expires_in * 1000000);
+    taskENTER_CRITICAL(&s_mux);
+    s_code_exp_us = s_expires_us;
+    s_start_err = false;
+    taskEXIT_CRITICAL(&s_mux);
     s_poll_ms = CONFIG_BINDU_PAIR_POLL_S * 1000U;
     if (poll_s * 1000 > s_poll_ms && poll_s <= 60) {
         s_poll_ms = (uint32_t)(poll_s * 1000);

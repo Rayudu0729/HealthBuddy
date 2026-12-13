@@ -44,6 +44,7 @@ static const pattern_t PATTERNS[FEEDBACK_PATTERN_COUNT] = {
     [FEEDBACK_CALL_RING]           = { "CALL_RING",           { 0 },                                   { 47, 47 } },
     [FEEDBACK_MISSED_CALL]         = { "MISSED_CALL",         { 120, 120, 120 },                       { 10, 10 } },
     [FEEDBACK_NOT_PAIRED]          = { "NOT_PAIRED",          { 700, 200, 700, 200, 700 },             { 47, 47 } },
+    [FEEDBACK_SETUP_MODE]          = { "SETUP_MODE",          { 80, 80, 80, 80, 400 },                 { 1, 1 } },
 };
 
 #define DIGITS_MAX     8

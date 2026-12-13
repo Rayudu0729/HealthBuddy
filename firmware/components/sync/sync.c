@@ -33,6 +33,10 @@
 #include "uplink_transport.h"
 #include "pairing.h"
 #include "feedback.h"
+#if CONFIG_BINDU_BLE_SETUP
+#include "esp_system.h"
+#include "ble_setup.h"
+#endif
 
 static const char *TAG = "sync";
 
@@ -481,6 +485,15 @@ static void handle_repair(void)
     } else {
         pairing_forget("new code requested");
     }
+#if CONFIG_BINDU_BLE_SETUP
+    if (ble_setup_start() == ESP_ERR_NOT_SUPPORTED) {
+        // BT memory was freed after the last setup; BLE only comes back after a reboot,
+        // which starts BLE setup because the watch is now unpaired (queue persists in NVS).
+        ESP_LOGW(TAG, "restarting into BLE setup");
+        vTaskDelay(pdMS_TO_TICKS(1500));   // let the re-pair buzz finish
+        esp_restart();
+    }
+#endif
 }
 
 static void sync_task(void *arg)

@@ -19,5 +19,9 @@ void pairing_forget(const char *why);
 uint32_t pairing_tick(void);
 // Best-effort POST /pair/release with the current token (sync task, link up).
 void pairing_release(void);
+// Pairing state for BLE setup ("bindu-pair" endpoint). Any task.
+typedef enum { PAIRING_NONE, PAIRING_CODE, PAIRING_PAIRED, PAIRING_ERROR } pairing_state_t;
+// code (7 bytes) and *expires_in_s are filled only for PAIRING_CODE.
+pairing_state_t pairing_state(char code[7], int *expires_in_s);
 // Builds CONFIG_BINDU_BACKEND_URL (no trailing slash) + path.
 void pairing_url(char *out, size_t len, const char *path);

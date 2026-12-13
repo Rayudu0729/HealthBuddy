@@ -42,6 +42,8 @@ it('pairs a watch with its 6-digit code and opens the device page', async () => 
   const user = userEvent.setup()
   renderAt('/watches/add')
   expect(screen.getByText(/it says its code aloud and prints it in the serial log/)).toBeInTheDocument()
+  expect(screen.getByText(/Bluetooth setup needs the Android or iOS app/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Set up with Bluetooth' })).not.toBeInTheDocument()
 
   const code = screen.getByLabelText('Pairing code')
   expect(code).toHaveAttribute('inputmode', 'numeric')

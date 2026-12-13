@@ -4,6 +4,8 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Bindu uses the microphone so you can talk to the watch wearer during a call.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bindu uses Bluetooth to set up a nearby watch: it sends your Wi-Fi details to the watch and adds it to your account.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
