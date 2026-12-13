@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Watch } from 'lucide-react'
+import { ChevronRight, Clock, Plus, Watch } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { Battery } from '../components/Battery'
 import { devicePath, openAlertCount } from '../components/Nav'
 import { StatusBadge } from '../components/StatusBadge'
 import { CardsSkeleton } from '../components/brand/Loader'
-import { EmptyState, ErrorNote, PageTitle, Pill, REVEAL } from '../components/ui'
+import { btn, EmptyState, ErrorNote, PageTitle, Pill, REVEAL } from '../components/ui'
 import { useLive } from '../live'
 import { computeStatus, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
@@ -24,6 +24,12 @@ export default function DeviceList() {
   const critical = alerts
     .filter((a) => a.state === 'open' && isCritical(a))
     .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
+  const addWatch = (
+    <Link to="/watches/add" className={btn('primary')}>
+      <Plus className="size-5" aria-hidden />
+      {t('pair.add')}
+    </Link>
+  )
   const nameOf = (id: string) => devices.find((d) => d.id === id)?.name || id
 
   return (
@@ -43,11 +49,11 @@ export default function DeviceList() {
         )}
       </AlertStack>
       <motion.div layout="position" className="flex flex-col gap-4 sm:gap-5">
-        <PageTitle subtitle={t('devices.subtitle')}>{t('devices.title')}</PageTitle>
+        <PageTitle subtitle={t('devices.subtitle')} right={addWatch}>{t('devices.title')}</PageTitle>
         {error && <ErrorNote message={error} onRetry={() => void refresh()} />}
         {!loaded && !error && <CardsSkeleton heading={false} />}
         {loaded && !error && devices.length === 0 && (
-          <EmptyState icon={Watch} title={t('devices.empty')}>
+          <EmptyState icon={Watch} title={t('devices.empty')} action={addWatch}>
             {t('devices.emptyHelp')}
           </EmptyState>
         )}

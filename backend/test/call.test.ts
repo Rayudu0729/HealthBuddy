@@ -221,6 +221,17 @@ describe('call flow', () => {
     expect(sms).toEqual([{ content: 'Bindu (Watch dev-a) tried to call you' }]);
   });
 
+  it('missed outgoing call SMS goes to every emergency contact (not the fallback)', async () => {
+    await c.q("INSERT INTO emergency_contacts (device_id, position, name, phone) VALUES ('dev-a', 0, 'Ravi', '+919800000001'), ('dev-a', 1, 'Sita', '+919800000002')");
+    const d = await device();
+    d.send({ type: 'call' });
+    expect(await d.next()).toEqual({ type: 'hangup' }); // ring timeout
+    await tick(100);
+    const sms = (await c.q('SELECT to_number, content FROM sms_outbox ORDER BY id')).rows;
+    expect(sms.map((s) => s.to_number)).toEqual(['+919800000001', '+919800000002']);
+    expect(new Set(sms.map((s) => s.content)).size).toBe(1);
+  });
+
   it('a dropped connection hangs up the other side', async () => {
     const d = await device();
     const g = await caregiver();

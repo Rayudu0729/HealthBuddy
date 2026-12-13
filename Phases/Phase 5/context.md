@@ -1,10 +1,11 @@
 # Phase 5 — Standalone LTE operation
 
-Status: A7670C-LASS smoked after a reversed battery connection and is out of service. LTE bring-up awaits a replacement. Overview: [current-status](../../docs/current-status.md).
+Status: A7670C-LASS smoked after a reversed battery connection and is out of service. Replacement ordered 12 Dec: KTRON SIM A7672S LTE + GNSS dev board (not arrived, not tested). Overview: [current-status](../../docs/current-status.md).
 
 ## Done
 
 - A7670C AT-command HTTP transport (UART D6/D7 = GPIO43/44, APN jionet, selected in Kconfig) with the NVS event queue.
+- Modem GNSS (A7672S) as optional GPS source: sync task polls AT+CGNSSPWR/CGNSSINFO, `BINDU_GPS_SOURCE_MODEM`; compile-only, untested.
 - 11 Dec COM17 bench test: [LTE diagnostic](../../firmware/diagnostics/lte-check/) saw zero RX bytes across 12 AT attempts on TX43/RX44. The rebuilt main LTE image reported `modem not answering on UART1 (TX 43, RX 44)`. Local captures: `lte-check-tx43-rx44.log` and `main-lte-tx43-rx44.log`.
 
 ## Open

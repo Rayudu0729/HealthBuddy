@@ -7,6 +7,7 @@
 // Owner: Member 1.
 
 #include <stdbool.h>
+#include <stddef.h>
 #include "esp_err.h"
 
 typedef enum {
@@ -33,3 +34,16 @@ esp_err_t sync_report_vitals(int hr_bpm, int spo2_pct);
 
 // Non-blocking: true while the uplink transport is connected (Wi-Fi IP / LTE ready).
 bool sync_link_up(void);
+
+// ---- Pairing (see pairing.c) ----
+// Device token: a non-empty CONFIG_BINDU_DEVICE_TOKEN always wins (pairing disabled);
+// otherwise the token the watch got by pairing (NVS namespace "pair"). Safe from any task,
+// also before sync_init().
+
+// Copies the current device token; false (out = "") when the watch is not paired.
+bool sync_get_token(char *out, size_t len);
+// True when a device token is available (menuconfig or paired).
+bool sync_is_paired(void);
+// While unpaired with a live code: copies the 6-digit code, the pairing secret and the
+// hardware id (12 lowercase hex) and returns true. Buffers: code[7], secret[48], hwid[13].
+bool sync_get_pairing(char code[7], char secret[48], char hwid[13]);

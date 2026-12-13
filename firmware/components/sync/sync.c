@@ -6,6 +6,9 @@
 // event_id is fixed when queued, so retries are idempotent on the backend.
 // Only 400/401 drop an event (it can never succeed); anything else retries
 // with backoff. The transport (Wi-Fi or LTE) is chosen in menuconfig.
+// Device token: menuconfig override or pairing by code (pairing.c). Unpaired, events
+// keep queueing and the task runs the pairing requests instead; a 401 with a paired
+// token (or the re-pair gesture) clears the token and the queue and pairs again.
 
 #include <inttypes.h>
 #include <math.h>
@@ -28,6 +31,12 @@
 #include "power.h"
 #include "gps.h"
 #include "uplink_transport.h"
+#include "pairing.h"
+#include "feedback.h"
+#if CONFIG_BINDU_BLE_SETUP
+#include "esp_system.h"
+#include "ble_setup.h"
+#endif
 
 static const char *TAG = "sync";
 
@@ -95,6 +104,7 @@ static uint32_t s_boot_count;
 static uint32_t s_seq;
 static uint8_t s_mac[6];
 static char s_url[160];
+static volatile bool s_repair_req;   // BINDU_EVT_REPAIR_REQUEST seen, handled in the sync task
 
 static const char *type_name(sync_event_type_t t)
 {
@@ -347,6 +357,12 @@ static esp_err_t queue_event(pending_t *p)
         if (p->type != SYNC_EVT_HEARTBEAT) {
             ESP_LOGW(TAG, "queued %s %s (mode %s)", type_name(p->type), p->event_id, bindu_mode_name(p->mode));
         }
+        if ((p->type == SYNC_EVT_SOS || p->type == SYNC_EVT_FALL) && !sync_is_paired()) {
+            // Safety: nobody can be alerted. Say so locally; delivered only after pairing.
+            ESP_LOGE(TAG, "not paired - %s is local only, the family is NOT alerted (kept queued until paired)",
+                     type_name(p->type));
+            feedback_play(FEEDBACK_NOT_PAIRED);
+        }
         xTaskNotifyGive(s_task);
     }
     return err;
@@ -422,9 +438,62 @@ static void build_body(const pending_t *p, char *buf, size_t len)
         snprintf(value + vl, sizeof(value) - vl, ",\"lat\":%.6f,\"lon\":%.6f,\"fix_age_s\":%" PRIu32,
                  p->lat, p->lon, p->fix_age_s);
     }
+    char dev_id[48];
+    pairing_device_id(dev_id, sizeof(dev_id));
     snprintf(buf, len,
              "{\"device_id\":\"%s\",\"event_id\":\"%s\",\"type\":\"%s\"%s,\"ts\":\"%s\",\"mode\":\"%s\"}",
-             CONFIG_BINDU_DEVICE_ID, p->event_id, type_name(p->type), value, ts, bindu_mode_name(p->mode));
+             dev_id, p->event_id, type_name(p->type), value, ts, bindu_mode_name(p->mode));
+}
+
+// Unpair: queued events belonged to the old pairing and can never be delivered with its token.
+static void drop_queue(const char *why)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    for (int i = 0; i < s_count; i++) {
+        const pending_t *q = &s_queue[(s_head + i) % QUEUE_LEN];
+        if (!is_volatile(q->type)) {
+            ESP_LOGE(TAG, "%s %s dropped (%s)", type_name(q->type), q->event_id, why);
+        }
+    }
+    s_head = 0;
+    s_count = 0;
+    persist_locked();
+    xSemaphoreGive(s_lock);
+}
+
+static void on_repair_request(const bindu_event_t *evt, void *ctx)
+{
+    s_repair_req = true;
+    if (s_task != NULL) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+// Sync task: CANCEL held for BINDU_REPAIR_HOLD_S.
+static void handle_repair(void)
+{
+    if (pairing_kconfig_token()) {
+        ESP_LOGW(TAG, "re-pair ignored: device token is set in menuconfig");
+        return;
+    }
+    if (sync_is_paired()) {
+        if (uplink_transport_connect()) {
+            pairing_release();   // best effort; the backend also revokes on unpair
+        }
+        pairing_forget("re-pair requested");
+        drop_queue("re-pair");
+    } else {
+        pairing_forget("new code requested");
+    }
+#if CONFIG_BINDU_BLE_SETUP
+    if (ble_setup_start() == ESP_ERR_NOT_SUPPORTED) {
+        // BT memory was freed after the last setup; BLE only comes back after a reboot,
+        // which starts BLE setup because the watch is now unpaired (queue persists in NVS).
+        ESP_LOGW(TAG, "restarting into BLE setup");
+        vTaskDelay(pdMS_TO_TICKS(1500));   // let the re-pair buzz finish
+        esp_restart();
+    }
+#endif
 }
 
 static void sync_task(void *arg)
@@ -435,18 +504,40 @@ static void sync_task(void *arg)
     uint32_t backoff_ms = 0;
     char body[384];
 
+    char token[72];
+
     for (;;) {
+        if (s_repair_req) {
+            s_repair_req = false;
+            handle_repair();
+        }
+        bool paired = sync_get_token(token, sizeof(token));
+
         int64_t now = esp_timer_get_time();
         if (hb_period_us > 0 && now >= next_hb_us) {
             next_hb_us = now + hb_period_us;
-            if (bindu_get_mode() != BINDU_MODE_SAFETY) {
+            if (paired && bindu_get_mode() != BINDU_MODE_SAFETY) {   // unpaired: no heartbeats
                 sync_report_event(SYNC_EVT_HEARTBEAT, 0.0f, false);
             }
         }
 
+        uplink_transport_poll();
+
         pending_t p;
         uint32_t wait_ms = 1000;
-        if (peek_head(&p)) {
+        if (!paired) {
+            // Events keep queueing (and persisting); they go out once the watch is paired.
+            if (!uplink_transport_connect()) {
+                link_up_since = -1;
+                wait_ms = 2000;
+            } else {
+                wait_ms = pairing_tick();
+                if (wait_ms > 1000) {
+                    wait_ms = 1000;   // stay responsive to the re-pair gesture and new events
+                }
+            }
+            backoff_ms = 0;
+        } else if (peek_head(&p)) {
             if (!uplink_transport_connect()) {
                 link_up_since = -1;
                 wait_ms = 2000;
@@ -462,7 +553,7 @@ static void sync_task(void *arg)
                     }
                     build_body(&p, body, sizeof(body));
                     int status = 0;
-                    esp_err_t err = uplink_transport_post(s_url, CONFIG_BINDU_DEVICE_TOKEN, body, &status);
+                    esp_err_t err = uplink_transport_post(s_url, token, body, &status);
                     if (err == ESP_OK && status >= 200 && status < 300) {
                         if (p.type == SYNC_EVT_HEARTBEAT || p.type == SYNC_EVT_VITALS) {
                             ESP_LOGD(TAG, "%s ok (%d)", type_name(p.type), status);
@@ -471,6 +562,15 @@ static void sync_task(void *arg)
                                      status, status == 200 ? ", duplicate" : "");
                         }
                         pop_head(p.event_id);
+                        backoff_ms = 0;
+                        wait_ms = 0;
+                    } else if (err == ESP_OK && status == 401 && !pairing_kconfig_token()) {
+                        // Paired token revoked (watch removed in the app, or re-paired elsewhere).
+                        ESP_LOGE(TAG, "%s %s rejected (HTTP 401) - device token revoked, pairing again",
+                                 type_name(p.type), p.event_id);
+                        pairing_forget("backend answered 401");
+                        drop_queue("token revoked");
+                        feedback_play(FEEDBACK_NOT_PAIRED);
                         backoff_ms = 0;
                         wait_ms = 0;
                     } else if (err == ESP_OK && (status == 400 || status == 401)) {
@@ -497,6 +597,11 @@ static void sync_task(void *arg)
             wait_ms = 60000;
         }
 
+#ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
+        if (wait_ms > CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U) {
+            wait_ms = CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U;   // wake for the next GNSS poll
+        }
+#endif
         if (wait_ms > 0) {
             // A new alert wakes us early, except during backoff of a failing head.
             int64_t end = esp_timer_get_time() + (int64_t)wait_ms * 1000;
@@ -515,32 +620,23 @@ bool sync_link_up(void)
 
 esp_err_t sync_init(void)
 {
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_LOGW(TAG, "NVS partition reset (%s)", esp_err_to_name(err));
-        nvs_flash_erase();
-        err = nvs_flash_init();
-    }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "NVS init failed (%s)", esp_err_to_name(err));
-    }
+    pairing_load();   // NVS init (idempotent; voice may already have asked for the token)
     load_boot_count();
 
-    snprintf(s_url, sizeof(s_url), "%s/api/v1/events", CONFIG_BINDU_BACKEND_URL);
-    size_t n = strlen(CONFIG_BINDU_BACKEND_URL);
-    if (n > 0 && CONFIG_BINDU_BACKEND_URL[n - 1] == '/') {
-        snprintf(s_url, sizeof(s_url), "%.*sapi/v1/events", (int)n, CONFIG_BINDU_BACKEND_URL);
+    pairing_url(s_url, sizeof(s_url), "/api/v1/events");
+    if (pairing_kconfig_token()) {
+        ESP_LOGW(TAG, "device token from menuconfig - pairing by code disabled");
+    } else if (!sync_is_paired()) {
+        ESP_LOGW(TAG, "not paired - the watch will ask for a pairing code once the link is up");
     }
-    if (strlen(CONFIG_BINDU_DEVICE_TOKEN) == 0) {
-        ESP_LOGW(TAG, "no device token set (menuconfig > Bindu alert uplink) - backend will answer 401");
-    }
+    bindu_subscribe(BINDU_EVT_REPAIR_REQUEST, on_repair_request, NULL);
 
     s_lock = xSemaphoreCreateMutex();
     if (s_lock == NULL) {
         return ESP_ERR_NO_MEM;
     }
     restore_queue();   // before the uplink task exists, so no locking needed
-    err = uplink_transport_init();
+    esp_err_t err = uplink_transport_init();
     if (err != ESP_OK) {
         // Not fatal: alerts stay queued and local feedback keeps working.
         ESP_LOGE(TAG, "transport init failed (%s) - alerts will only be queued", esp_err_to_name(err));
@@ -552,6 +648,8 @@ esp_err_t sync_init(void)
     if (ok != pdPASS) {
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "uplink -> %s as %s (boot %" PRIu32 ")", s_url, CONFIG_BINDU_DEVICE_ID, s_boot_count);
+    char dev_id[48];
+    pairing_device_id(dev_id, sizeof(dev_id));
+    ESP_LOGI(TAG, "uplink -> %s as %s (boot %" PRIu32 ")", s_url, dev_id, s_boot_count);
     return ESP_OK;
 }

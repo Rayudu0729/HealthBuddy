@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels: {app.kubernetes.io/name: backend, app.kubernetes.io/part-of: bindu}
+spec:
+  # MUST stay 1 replica with Recreate: call relay state, live voice sessions and pending MCP
+  # confirmations live in the memory of ONE process. Do not add an HPA or raise replicas.
+  # The sign-up/login/reset/pairing rate limits are in memory too, so they also need exactly 1 replica.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app.kubernetes.io/name: backend}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: backend, app.kubernetes.io/part-of: bindu}
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the image runs as the "node" user (uid 1000)
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # The image start script runs migrations once without retry, so wait for Postgres first.
+        - name: wait-for-postgres
+          image: postgres:16
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432 -U bindu; do echo waiting for postgres; sleep 2; done"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: backend
+          image: ghcr.io/OWNER/bindu-backend:latest # replaced via kustomization.yaml "images"
+          ports:
+            - {name: http, containerPort: 3000}
+          envFrom:
+            - configMapRef: {name: bindu-config}
+            - secretRef: {name: bindu-secrets}
+          # Optional Firebase push: create Secret bindu-firebase (key service-account.json), uncomment the
+          # volumeMounts here and the volumes below, and set FIREBASE_SERVICE_ACCOUNT_FILE=/etc/bindu/firebase/service-account.json.
+          # volumeMounts:
+          #   - {name: firebase, mountPath: /etc/bindu/firebase, readOnly: true}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+      # volumes:
+      #   - name: firebase
+      #     secret: {secretName: bindu-firebase}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels: {app.kubernetes.io/name: backend, app.kubernetes.io/part-of: bindu}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: backend}
+  ports:
+    - {name: http, port: 80, targetPort: http}

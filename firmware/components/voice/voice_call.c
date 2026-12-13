@@ -171,15 +171,33 @@ esp_err_t call_init(void)
         n--;
     }
     snprintf(s_uri, sizeof(s_uri), "%s%.*s/api/v1/call/ws", scheme, (int)n, rest);
-    snprintf(s_headers, sizeof(s_headers), "Authorization: Bearer %s\r\n", CONFIG_BINDU_DEVICE_TOKEN);
     return ESP_OK;
 }
 
+// The header is built from the runtime token at connect. Unpaired or a different token
+// (re-paired): the old socket is closed so it never reconnects with a stale token.
 void call_poll(void)
 {
-    if (s_client != NULL || !voice_net_ready()) {
+    char auth[160];
+    bool have = voice_auth(auth, sizeof(auth));
+    if (s_client != NULL) {
+        char want[192];
+        snprintf(want, sizeof(want), "Authorization: %s\r\n", auth);
+        if (have && strcmp(want, s_headers) == 0) {
+            return;
+        }
+        ESP_LOGW(TAG, "device token changed - closing the call socket");
+        esp_websocket_client_destroy(s_client);
+        s_client = NULL;
+        if (s_connected) {
+            s_connected = false;
+            voice_post(VMSG_WS_DOWN);
+        }
+    }
+    if (!have || !voice_net_ready()) {
         return;
     }
+    snprintf(s_headers, sizeof(s_headers), "Authorization: %s\r\n", auth);
     esp_websocket_client_config_t cfg = {
         .uri = s_uri,
         .headers = s_headers,

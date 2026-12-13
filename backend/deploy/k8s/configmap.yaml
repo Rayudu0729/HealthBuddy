@@ -1,0 +1,32 @@
+# Non-secret backend settings (names from backend/src/config.ts). Edit, re-apply, then restart the backend.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bindu-config
+  labels: {app.kubernetes.io/part-of: bindu}
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  APP_DIST: /app/public
+  # Public URL of the dashboard; must match the Ingress host. Also used in password-reset and invite links.
+  DASHBOARD_ORIGIN: https://bindu.example.com
+  # Behind ingress-nginx: trust the first proxy hop for X-Forwarded-*.
+  TRUST_PROXY: "1"
+  COOKIE_SECURE: auto
+  VOICE_TIMEZONE: Asia/Kolkata
+  OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+  VOICE_STT_MODEL: openai/whisper-1
+  VOICE_CHAT_MODEL: openai/gpt-4o-mini
+  VOICE_TTS_MODEL: google/gemini-2.5-flash-tts
+  VOICE_TTS_VOICE: Kore
+  VOICE_TTS_FORMAT: wav
+  VOICE_RT_MODEL: qwen/qwen-audio-3.1-realtime-flash
+  VOICE_RT_URL: wss://openrouter.ai/api/alpha/realtime
+  # Other optional names: VOICE_LANGUAGE, VOICE_RT_VOICE, VOICE_RT_TRANSCRIBE_MODEL, NATIVE_ORIGINS
+  HTTPSMS_FROM: ""
+  # Fallback SMS number, used only for watches that have no emergency contacts.
+  CAREGIVER_SMS_TO: ""
+  # Mail for password reset and invites (user/pass in the Secret). SMTP_HOST empty = links only in the server log.
+  SMTP_HOST: ""
+  SMTP_PORT: "587"
+  SMTP_FROM: "Bindu <no-reply@bindu.example.com>"

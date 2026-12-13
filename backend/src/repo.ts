@@ -12,7 +12,7 @@ export function deviceStatus(lastSeen: Date | string | null, now = Date.now()): 
   return age < 2 * 60_000 ? 'online' : age < 10 * 60_000 ? 'stale' : 'offline';
 }
 
-const DEVICE_SQL = 'SELECT d.id, d.name, d.last_seen, d.battery, d.battery_at, d.language FROM devices d';
+const DEVICE_SQL = 'SELECT d.id, d.name, d.last_seen, d.battery, d.battery_at, d.language, d.wearer_age, d.notes FROM devices d';
 export const LANGUAGES = ['en', 'hi', 'te'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const asLanguage = (v: unknown): Language => ((LANGUAGES as readonly unknown[]).includes(v) ? (v as Language) : 'en');
@@ -31,6 +31,7 @@ async function withOpenAlerts(q: Q, rows: any[]) {
       open_alerts: byId.get(r.id) ?? 0,
       battery: r.battery == null ? null : Number(r.battery), battery_at: iso(r.battery_at),
       language: asLanguage(r.language),
+      age: r.wearer_age == null ? null : Number(r.wearer_age), notes: (r.notes as string | null) ?? null,
       vitals: v ? { hr: v.hr, spo2: v.spo2, measured_at: v.measured_at } : null,
     });
   }
@@ -53,6 +54,36 @@ export async function listDevices(q: Q, caregiverId: number) {
 export async function caregiverOwnsDevice(q: Q, caregiverId: number, deviceId: string) {
   const { rows } = await q('SELECT 1 FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2', [caregiverId, deviceId]);
   return rows.length > 0;
+}
+
+export type Role = 'owner' | 'caregiver';
+
+/** Caller's role on the device, or null when not one of its caregivers. */
+export async function caregiverRole(q: Q, caregiverId: number, deviceId: string): Promise<Role | null> {
+  const { rows } = await q('SELECT role FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2', [caregiverId, deviceId]);
+  if (!rows[0]) return null;
+  return rows[0].role === 'caregiver' ? 'caregiver' : 'owner';
+}
+
+/** Emergency contacts in SMS order. */
+export async function listContacts(q: Q, deviceId: string): Promise<{ name: string; phone: string }[]> {
+  const { rows } = await q('SELECT name, phone FROM emergency_contacts WHERE device_id = $1 ORDER BY position, id', [deviceId]);
+  return rows.map((r) => ({ name: r.name as string, phone: r.phone as string }));
+}
+
+/** SMS numbers for an alert of deviceId: its emergency contacts, else the server fallback (CAREGIVER_SMS_TO) if set. */
+export async function smsRecipients(q: Q, deviceId: string, fallback: string): Promise<string[]> {
+  const phones = (await listContacts(q, deviceId)).map((c) => c.phone);
+  if (phones.length) return phones;
+  return fallback ? [fallback] : [];
+}
+
+/** Queue one SMS (same text) per recipient for a new alert. */
+export async function queueAlertSms(q: Q, alertId: number, deviceId: string, content: string, fallback: string) {
+  const now = new Date();
+  for (const to of await smsRecipients(q, deviceId, fallback)) {
+    await q('INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)', [alertId, to, content, now]);
+  }
 }
 
 export async function caregiverDeviceIds(q: Q, caregiverId: number): Promise<string[]> {
@@ -79,38 +110,66 @@ export async function listEvents(q: Q, deviceId: string, limit: number) {
   return rows.map(mapEvent);
 }
 
-const ALERT_SQL = `SELECT a.*, c.email AS acked_by_email,
-  o.status AS sms_status, o.attempts AS sms_attempts, o.last_error AS sms_last_error, o.sent_at AS sms_sent_at
+const ALERT_SQL = `SELECT a.*, c.email AS acked_by_email
   FROM alerts a
-  LEFT JOIN caregivers c ON c.id = a.acknowledged_by
-  LEFT JOIN sms_outbox o ON o.alert_id = a.id`;
+  LEFT JOIN caregivers c ON c.id = a.acknowledged_by`;
 
-export function mapAlert(r: any) {
+type Sms = { status: 'none' | 'pending' | 'sent' | 'failed'; attempts: number; last_error: string | null; sent_at: string | null; sent: number; total: number };
+const NO_SMS: Sms = { status: 'none', attempts: 0, last_error: null, sent_at: null, sent: 0, total: 0 };
+
+/** SMS state of one alert from its outbox rows (one per recipient). */
+function aggregateSms(rows: any[]): Sms {
+  if (!rows.length) return NO_SMS;
+  const status = rows.some((r) => r.status === 'pending') ? 'pending' : rows.some((r) => r.status === 'sent') ? 'sent' : 'failed';
+  const sentAt = rows.filter((r) => r.sent_at != null).map((r) => new Date(r.sent_at).getTime());
+  const errored = rows.filter((r) => r.last_error != null).sort((a, b) => Number(b.id) - Number(a.id));
+  return {
+    status, attempts: Math.max(...rows.map((r) => Number(r.attempts ?? 0))),
+    last_error: errored[0]?.last_error ?? null, sent_at: sentAt.length ? new Date(Math.min(...sentAt)).toISOString() : null,
+    sent: rows.filter((r) => r.status === 'sent').length, total: rows.length,
+  };
+}
+
+/** Alert rows -> alerts with SMS state (second query: a join would repeat an alert per recipient). */
+async function withSms(q: Q, rows: any[]) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => Number(r.id));
+  const { rows: sms } = await q(
+    `SELECT id, alert_id, status, attempts, last_error, sent_at FROM sms_outbox WHERE alert_id IN (${ids.map((_, i) => '$' + (i + 1)).join(',')})`,
+    ids,
+  );
+  const byAlert = new Map<number, any[]>();
+  for (const s of sms) {
+    const k = Number(s.alert_id);
+    if (!byAlert.has(k)) byAlert.set(k, []);
+    byAlert.get(k)!.push(s);
+  }
+  return rows.map((r) => mapAlert(r, aggregateSms(byAlert.get(Number(r.id)) ?? [])));
+}
+
+export function mapAlert(r: any, sms: Sms = NO_SMS) {
   return {
     id: r.id, device_id: r.device_id, event_id: r.event_id, type: r.type,
     value: r.value == null ? null : Number(r.value), source: r.source, state: r.state,
     created_at: iso(r.created_at), acknowledged_at: iso(r.acknowledged_at), acknowledged_by: r.acked_by_email ?? null,
     ...location(r),
-    sms: {
-      status: r.sms_status ?? 'none', attempts: Number(r.sms_attempts ?? 0),
-      last_error: r.sms_last_error ?? null, sent_at: iso(r.sms_sent_at),
-    },
+    sms,
   };
 }
 
 export async function getAlert(q: Q, id: number) {
   const { rows } = await q(`${ALERT_SQL} WHERE a.id = $1`, [id]);
-  return rows[0] ? mapAlert(rows[0]) : null;
+  return (await withSms(q, rows))[0] ?? null;
 }
 
 export async function getAlertByEvent(q: Q, deviceId: string, eventId: string) {
   const { rows } = await q(`${ALERT_SQL} WHERE a.device_id = $1 AND a.event_id = $2`, [deviceId, eventId]);
-  return rows[0] ? mapAlert(rows[0]) : null;
+  return (await withSms(q, rows))[0] ?? null;
 }
 
 export async function listAlerts(q: Q, deviceId: string, limit: number) {
   const { rows } = await q(`${ALERT_SQL} WHERE a.device_id = $1 ORDER BY a.id DESC LIMIT $2`, [deviceId, limit]);
-  return rows.map(mapAlert);
+  return withSms(q, rows);
 }
 
 export function mapVoice(r: any) {

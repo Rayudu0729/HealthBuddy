@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 12 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 13 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -13,9 +13,12 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, double-tap = call caregiver, press = accept/hang up), optional wake word
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
+  - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - missed-call cue and voice prompt on the watch
   - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
 - **Backend** (tests 67/67 pass): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, optional FCM push (firebase-admin), deploy files in [backend/deploy](../backend/deploy/README.md).
+- **Accounts and pairing (12 Dec, in progress):** caregiver sign-up, password reset by email (SMTP optional), Add watch by 6-digit pairing code, up to 5 emergency contacts per watch (SMS to each; `CAREGIVER_SMS_TO` is fallback), sharing a watch by invite. Firmware pairing is code written, untested on hardware.
+- **BLE setup (13 Dec, code only):** app (Android/iOS) finds `BINDU_xxxxxx`, takes the 8-char setup code from serial/sticker, sends Wi-Fi over ESP-IDF BLE provisioning (Security 1), then claims the watch with the pairing code it returns. 6-digit code entry stays as fallback (web, LTE). Untested on hardware and phones; LTE builds have no BLE yet.
 - **MCP integrations:** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant uses the enabled tools. Read-only tools run directly, action tools need a spoken "yes", SOS always wins. Needs `MCP_SECRET_KEY`; SSRF guard. Tested against an in-process server only. See [backend/README](../backend/README.md).
 - **Dashboard** (tests 28/28, lint and build pass): premium Tailwind v4 redesign with motion (reduced-motion safe), light/dark, responsive. UI in en/hi/te/mr/ta/kn with switcher; translations need native review. Screenshots in [docs/ui](ui/). See [app/README](../app/README.md).
 - **Mobile app:** Capacitor 9 Android/iOS projects in `app/`; bearer-token login, local notifications for SOS/FALL/MISSED_CALL, FCM push (Android). `gradlew assembleDebug` needs SDK platform android-37 (only 36 installed here). iOS needs a Mac; iOS push not wired.
@@ -23,13 +26,17 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 ## Bench evidence (hardware)
 
+- **13 Dec, [pad-finder recheck](../firmware/diagnostics/pad-finder/README.md)** — After solder removal, D7/GPIO44 and D19/GPIO11 read open on the meter and triggered independently. D18/GPIO12 also passed. D11/GPIO38 was confirmed before the repair and booted HIGH afterward. LTE UART operation remains to be tested.
+
+- **13 Dec, [audio-check](../firmware/diagnostics/audio-check/README.md)** — The user heard clear voice playback after two D7 presses on the XIAO ESP32-S3 Plus. The standalone recorder uses the LTE UART pins and leaves SOS inactive. See [Phase 7](../Phases/Phase%207/context.md) before integrating.
+
 - **2 Dec, demo10** ([log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)): MPU6050, DRV2605L and VL53L1X found on I²C; SOS hold sends an alert; a fall is cancelled with CANCEL; an uncancelled fall sends after the 10 s countdown. Buzzer (D0) and both buttons work. Wiring: [bench-wiring-full.svg](bench-wiring-full.svg).
 - **VL53L1X:** ranges and returns ID 0xEACC, but reads about 32 % short (scale error, not offset) and I²C was intermittent. A gain fit is in the diagnostic only; not valid beyond 10–30 cm. See [Phase 1](../Phases/Phase%201/context.md).
 - **LTE bench:** The XIAO and both UART wires passed loopback. The A7670C answered over USB but returned zero bytes over the XIAO UART. Jio registration was denied after setting jionet, with no specific reject cause reported. The A7670C later smoked after a reversed battery connection and is out of service. See [Phase 5](../Phases/Phase%205/context.md).
 
 ## Not verified
 
-- The LTE data path and phone apps remain unverified. Back-pad GPIO numbers (incl. GPS), fall/obstacle thresholds, mic gain and volume are guesses.
+- The LTE data path and phone apps remain unverified. Verify back-pad GPIOs, fall/obstacle thresholds and main firmware audio levels on hardware.
 - No real OpenRouter, httpSMS, FCM or third-party MCP calls; Docker image not built.
 - No APK built; iOS untouched.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
@@ -58,7 +65,6 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - Core: physical SOS, experimental fall detection with cancel, gesture obstacle feedback, strap-open notice, caregiver dashboard and SMS. No clinical accuracy, fall prevention, clear-path guarantee, battery runtime or watch size is established. Camera excluded.
 - Stack: C / ESP-IDF / FreeRTOS on XIAO ESP32-S3 Plus; React/Vite app; Node/Express/PostgreSQL/SSE backend.
 - Alert route: watch (Wi-Fi/LTE) → backend → httpSMS → Android gateway → caregiver. Keep credentials server-side.
-- Wi-Fi CSI room motion is the last, optional phase ([Phase 8](../Phases/Phase%208/context.md)).
 
 ## Navigation
 

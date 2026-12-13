@@ -13,6 +13,9 @@ export interface Device {
   language: Language
   /** latest vitals reading, uncalibrated */
   vitals: { hr: number; spo2: number; measured_at: string } | null
+  /** wearer profile (caregiver free text; never used by the assistant) */
+  age?: number | null
+  notes?: string | null
 }
 
 export type Language = 'en' | 'hi' | 'te'
@@ -69,6 +72,9 @@ export interface Alert {
     attempts: number
     last_error: string | null
     sent_at: string | null
+    /** fan-out to emergency contacts: SMS sent out of SMS queued */
+    sent?: number
+    total?: number
   }
 }
 
@@ -93,7 +99,62 @@ export interface Caregiver {
   id: number | string
   email: string
   name: string
+  /** E.164; null for accounts created before sign-up existed */
+  phone?: string | null
 }
+
+/** Emergency contact for SMS alerts, in sending order. */
+export interface Contact {
+  name: string
+  phone: string
+}
+
+export type DeviceRole = 'owner' | 'caregiver'
+
+export interface Invite {
+  id: number
+  email: string
+  expires_at: string
+}
+
+export interface Access {
+  role: DeviceRole
+  caregivers: { id: number; name: string; email: string; role: DeviceRole }[]
+  /** pending invites; always [] for non-owners */
+  invites: Invite[]
+}
+
+export interface CreatedInvite {
+  invite: Invite
+  code: string
+  link: string
+  emailed: boolean
+}
+
+export interface SignupInput {
+  name: string
+  email: string
+  phone: string
+  password: string
+}
+
+export interface PairInput {
+  code: string
+  name: string
+  language: Language
+  age?: number
+  notes?: string
+}
+
+export interface DevicePatch {
+  language?: Language
+  name?: string
+  age?: number | null
+  notes?: string | null
+}
+
+/** E.164 phone number, as the backend validates it. */
+export const E164 = /^\+[1-9]\d{7,14}$/
 
 /** MCP_TOOL_CALL event detail (never contains the tool arguments) */
 export interface ToolCallDetail {

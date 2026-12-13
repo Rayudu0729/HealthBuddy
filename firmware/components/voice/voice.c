@@ -11,8 +11,11 @@
 //   ringing:  press = accept
 //   dialing / in call: press = hang up
 // SOS and CANCEL keep their own meaning (buttons / alerts modules).
+// Pairing: BINDU_EVT_PAIR_CODE (and CANCEL while unpaired) says the pairing code. SAFETY: an
+// SOS while unpaired never plays "sos_sent"; it plays the error tone and logs "local only".
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -119,7 +122,7 @@ bool voice_ww_may_listen(void)
 bool voice_net_ready(void)
 {
 #ifdef CONFIG_BINDU_UPLINK_WIFI
-    return CONFIG_BINDU_DEVICE_TOKEN[0] != '\0' && sync_link_up();
+    return sync_is_paired() && sync_link_up();
 #else
     return false;   // LTE: voice and calls are Wi-Fi-only for now
 #endif
@@ -135,9 +138,12 @@ void voice_url(char *out, size_t len, const char *path)
     snprintf(out, len, "%.*s%s", (int)n, base, path);
 }
 
-void voice_auth(char *out, size_t len)
+bool voice_auth(char *out, size_t len)
 {
-    snprintf(out, len, "Bearer %s", CONFIG_BINDU_DEVICE_TOKEN);
+    char token[72];
+    bool ok = sync_get_token(token, sizeof(token));
+    snprintf(out, len, "Bearer %s", token);
+    return ok;
 }
 
 void voice_post(voice_msg_type_t type)
@@ -212,6 +218,37 @@ static void play_prompt(prompt_id_t id, int64_t evt_us)
     prompts_play(id, &s_abort);   // not cached: silent, the buzzer/haptic cue already played
     s_playing = false;
     set_state(back);
+}
+
+// Unpaired: say the pairing code (backend TTS, English) or, without speaker / Wi-Fi / on
+// error, beep it (feedback_play_digits). Untested on hardware.
+static void say_pair_code(void)
+{
+    char code[7], secret[48], hwid[13];
+    if (!sync_get_pairing(code, secret, hwid)) {
+        return;
+    }
+    if (s_state != ST_IDLE) {
+        ESP_LOGI(TAG, "pairing code not spoken (busy: %s)", STATE_NAMES[s_state]);
+        return;
+    }
+#ifdef CONFIG_BINDU_UPLINK_WIFI
+    if (audio_available() && sync_link_up()) {
+        uint8_t *wav = NULL;
+        size_t len = 0;
+        int status = 0;
+        esp_err_t err = voice_http_pair_audio(hwid, secret, &wav, &len, &status);
+        if (err == ESP_OK && status == 200 && wav != NULL) {
+            play_wav(wav, len, ST_IDLE);
+            free(wav);
+            return;
+        }
+        free(wav);
+        ESP_LOGW(TAG, "spoken pairing code unavailable (%s, HTTP %d) - beeping the digits",
+                 esp_err_to_name(err), status);
+    }
+#endif
+    feedback_play_digits(code);
 }
 
 // ---------------------------------------------------------------- AI assistant
@@ -648,12 +685,29 @@ static void handle_bus(const qitem_t *it)
         }
         break;
     case BINDU_EVT_SOS_SENT:
+        if (!sync_is_paired()) {
+            // SAFETY: nobody can be alerted - never say "help is on the way".
+            ESP_LOGE(TAG, "not paired - SOS is local only, the family is NOT alerted");
+            if (s_state == ST_IDLE || s_state == ST_WAIT_VITALS) {
+                error_cue();
+            }
+            break;
+        }
         // SOS wins over a call: the alert is already queued; free the speaker for the prompt.
         if (s_state == ST_RING_IN || s_state == ST_DIALING || s_state == ST_IN_CALL) {
             call_send_ctrl("hangup");
             end_call("SOS");
         }
         play_prompt(PROMPT_SOS_SENT, it->t_us);
+        break;
+    case BINDU_EVT_PAIR_CODE:
+        say_pair_code();
+        break;
+    case BINDU_EVT_CANCEL:
+        if (!sync_is_paired() && bindu_get_mode() != BINDU_MODE_ALERT &&
+            esp_timer_get_time() - it->t_us < 2000000) {
+            say_pair_code();   // replay on request
+        }
         break;
     case BINDU_EVT_LOW_BATTERY:
         play_prompt(PROMPT_LOW_BATTERY, it->t_us);
@@ -745,9 +799,6 @@ esp_err_t voice_init(void)
 #ifdef CONFIG_BINDU_UPLINK_LTE
     ESP_LOGW(TAG, "LTE transport: AI assistant, prompt download and calls are Wi-Fi-only (disabled)");
 #endif
-    if (CONFIG_BINDU_DEVICE_TOKEN[0] == '\0') {
-        ESP_LOGW(TAG, "no device token - network voice features off");
-    }
 
     ESP_ERROR_CHECK(prompts_init());
     ESP_ERROR_CHECK(call_init());
@@ -759,6 +810,8 @@ esp_err_t voice_init(void)
     bindu_subscribe(BINDU_EVT_MISSED_CALL, on_event, NULL);
     bindu_subscribe(BINDU_EVT_WAKE_WORD, on_event, NULL);
     bindu_subscribe(BINDU_EVT_CALL_BUTTON, on_event, NULL);
+    bindu_subscribe(BINDU_EVT_PAIR_CODE, on_event, NULL);
+    bindu_subscribe(BINDU_EVT_CANCEL, on_event, NULL);   // unpaired: replay the pairing code
 
     BaseType_t ok = xTaskCreatePinnedToCore(voice_task, "voice", 8192, NULL,
                                             BINDU_PRIO_VOICE, NULL, BINDU_CORE_SAFETY);

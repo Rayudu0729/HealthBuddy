@@ -11,7 +11,7 @@ Files:
 | `docker-compose.prod.yml` | `db` (postgres:16 + volume), `backend`, and the optional `cloudflared` quick tunnel (profile `tunnel`). |
 | `.env.example` | Settings for the compose file; copy to `backend/deploy/.env` (git-ignored). |
 
-Commands below run from the repo root. `C` is short for the compose file:
+Run from the repo root; `C` = the compose file:
 
 ```sh
 C="docker compose -f backend/deploy/docker-compose.prod.yml"
@@ -20,7 +20,7 @@ docker build -f backend/deploy/Dockerfile -t bindu-backend .    # image only (op
 
 ## (a) Laptop + Cloudflare quick tunnel (free, no account)
 
-Good for demos: the watch and caregivers reach the laptop over a public `https://<random>.trycloudflare.com` URL.
+For demos: watch and caregivers reach the laptop via a public `https://<random>.trycloudflare.com` URL.
 
 1. `cp backend/deploy/.env.example backend/deploy/.env` and set `POSTGRES_PASSWORD`, `SESSION_SECRET`, `SEED_CAREGIVER_PASSWORD`, and optionally `OPENROUTER_API_KEY` / httpSMS settings.
 2. Start everything with the tunnel:
@@ -77,3 +77,50 @@ Then rebuild and flash. `firmware/sdkconfig` is git-ignored, so the token stays 
 ## Environment variables used here
 
 `POSTGRES_PASSWORD`, `SESSION_SECRET` (both required), `PUBLIC_URL` (→ `DASHBOARD_ORIGIN`), `TRUST_PROXY`, `COOKIE_SECURE`, `BIND_ADDR`, `HOST_PORT`, `OPENROUTER_API_KEY`, `HTTPSMS_API_KEY`, `HTTPSMS_FROM`, `CAREGIVER_SMS_TO`, `VOICE_TIMEZONE`, `SEED_CAREGIVER_EMAIL`, `SEED_CAREGIVER_PASSWORD`, `CLOUDFLARED_IMAGE`. Everything else uses the defaults in [../README.md](../README.md).
+
+## Kubernetes
+
+Manifests in [`k8s/`](k8s) (Kustomize): namespace `bindu`, Postgres StatefulSet (5Gi PVC), backend Deployment (+ dashboard, same image), Service, Ingress (nginx + cert-manager), NetworkPolicy. Nothing here has been applied to a real cluster.
+
+- **One replica only.** `replicas: 1` + `Recreate`: call state, live voice sessions, pending MCP confirmations and the sign-up/login/pairing rate limits are in process memory. No HPA.
+- **Mail (password reset, invites):** set `SMTP_HOST`/`SMTP_PORT`/`SMTP_FROM` in `configmap.yaml` and `SMTP_USER`/`SMTP_PASS` in the Secret. Any SMTP server works, e.g. Gmail (`smtp.gmail.com`, port 587, an app password). `SMTP_HOST` empty = no mail is sent; links appear only in the server log. Links use `DASHBOARD_ORIGIN`, so it must be the public URL.
+- `CAREGIVER_SMS_TO` is only a fallback for watches with no emergency contacts.
+- Probes use `GET /health`. A wait-for-Postgres initContainer is needed because the image runs migrations once without retry.
+
+Prerequisites: a cluster with a default StorageClass, [ingress-nginx](https://kubernetes.github.io/ingress-nginx/) and [cert-manager](https://cert-manager.io/), DNS for your host pointing at the ingress.
+
+```sh
+# 1. build + push the image (repo root)
+docker build -f backend/deploy/Dockerfile -t <registry>/bindu-backend:<tag> .
+docker push <registry>/bindu-backend:<tag>
+
+# 2. edit k8s/kustomization.yaml (images: newName/newTag), k8s/ingress.yaml (host, tls) and
+#    k8s/configmap.yaml (DASHBOARD_ORIGIN=https://<host>); same image in k8s/seed-job.yaml
+
+# 3. Let's Encrypt issuer (once; set your email first)
+kubectl apply -f backend/deploy/k8s/clusterissuer.example.yaml
+
+# 4. secret from an env file (git-ignored: k8s/secret.env). Keys: see k8s/secret.example.yaml
+kubectl apply -f backend/deploy/k8s/namespace.yaml
+kubectl -n bindu create secret generic bindu-secrets --from-env-file=backend/deploy/k8s/secret.env
+
+# 5. deploy
+kubectl apply -k backend/deploy/k8s
+kubectl -n bindu rollout status deploy/backend
+
+# 6. demo caregiver + device token (run once; re-running ROTATES the token)
+kubectl apply -f backend/deploy/k8s/seed-job.yaml
+kubectl -n bindu logs job/bindu-seed
+kubectl -n bindu delete job bindu-seed
+
+# URL
+kubectl -n bindu get ingress bindu
+```
+
+Watch: set `CONFIG_BINDU_BACKEND_URL` to `https://<host>` (see "Point the watch at the server" above); the call WebSocket is `wss://<host>/api/v1/call/ws`.
+
+Logs: `kubectl -n bindu logs deploy/backend -f`. Upgrade: push a new tag, change `newTag`, `kubectl apply -k backend/deploy/k8s` (migrations run on start; brief downtime because of `Recreate`). Backups of the Postgres volume are **not** included (e.g. `kubectl -n bindu exec postgres-0 -- pg_dump -U bindu bindu > backup.sql`).
+
+### NodePort variant (single-node k3s, no ingress/TLS)
+
+`kubectl apply -k backend/deploy/k8s-nodeport` uses image `mrrayudu/bindu-backend:<tag>` (set `newTag`) and exposes the dashboard + API on `http://<node-ip>:30300`. Create the `bindu-secrets` Secret first (see above), then run `seed-job.yaml` with the same image. Plain HTTP: the browser microphone needs HTTPS, so use the ingress variant or a tunnel for in-browser calls.

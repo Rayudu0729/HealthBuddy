@@ -25,12 +25,12 @@ bool voice_ww_may_listen(void);
 void voice_mic_lock(void);
 void voice_mic_unlock(void);
 
-// Network voice features are possible right now (Wi-Fi transport, token set, link up).
+// Network voice features are possible right now (Wi-Fi transport, watch paired, link up).
 bool voice_net_ready(void);
 // CONFIG_BINDU_BACKEND_URL (no trailing slash) + path.
 void voice_url(char *out, size_t len, const char *path);
-// "Bearer <token>"
-void voice_auth(char *out, size_t len);
+// "Bearer <token>" with the runtime device token (sync_get_token); false = not paired.
+bool voice_auth(char *out, size_t len);
 
 // ---- voice_http.c ----
 typedef enum { AI_ACTION_NONE, AI_ACTION_SOS, AI_ACTION_MEASURE_VITALS } ai_action_t;
@@ -39,6 +39,11 @@ typedef enum { AI_ACTION_NONE, AI_ACTION_SOS, AI_ACTION_MEASURE_VITALS } ai_acti
 // *status = HTTP status (0 = no response). *action is parsed from X-Action (200 and 502).
 esp_err_t voice_http_ask(const uint8_t *wav, size_t len, uint8_t **reply, size_t *reply_len,
                          int *status, ai_action_t *action);
+
+// POST /api/v1/pair/audio {hardware_id, secret} (no Authorization). On 200 *wav is a PSRAM
+// buffer (caller frees) with the spoken pairing code. *status = HTTP status (0 = no response).
+esp_err_t voice_http_pair_audio(const char *hwid, const char *secret, uint8_t **wav, size_t *len,
+                                int *status);
 
 // GET /api/v1/voice/prompt/<name> with If-None-Match <etag_in> (may be "").
 // 200: body written to `tmp_path`, *etag_out filled; 304: nothing written.

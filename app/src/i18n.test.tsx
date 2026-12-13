@@ -62,3 +62,26 @@ it('with reduced motion, numbers update instantly and content is visible', () =>
   expect(screen.getAllByText('87').length).toBe(2)
   expect(screen.queryByText('40')).toBeNull()
 })
+
+const LOCALES = import.meta.glob<Record<string, unknown>>('./locales/*.json', { eager: true, import: 'default' })
+const leaves = (o: Record<string, unknown>, p = ''): [string, string][] =>
+  Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? leaves(v as Record<string, unknown>, `${p}${k}.`) : [[`${p}${k}`, String(v)]]))
+
+it('all six locales have exactly the same keys and placeholders', () => {
+  const en = Object.fromEntries(leaves(LOCALES['./locales/en.json']))
+  const vars = (s: string) => (s.match(/{{\s*\w+\s*}}/g) ?? []).map((v) => v.replace(/\s/g, '')).sort()
+  for (const lng of ['hi', 'te', 'mr', 'ta', 'kn']) {
+    const other = Object.fromEntries(leaves(LOCALES[`./locales/${lng}.json`]))
+    expect(Object.keys(other).sort(), lng).toEqual(Object.keys(en).sort())
+    for (const [k, v] of Object.entries(en)) expect(vars(other[k]), `${lng}:${k}`).toEqual(vars(v))
+  }
+})
+
+it('account, pairing and sharing strings are translated, not English copies', () => {
+  const en = Object.fromEntries(leaves(LOCALES['./locales/en.json']))
+  const fresh = /^(signup|forgot|reset|pair|wearer|contacts|share|invite)\./
+  for (const lng of ['hi', 'te', 'mr', 'ta', 'kn']) {
+    const copies = leaves(LOCALES[`./locales/${lng}.json`]).filter(([k, v]) => fresh.test(k) && v === en[k])
+    expect(copies, lng).toEqual([])
+  }
+})

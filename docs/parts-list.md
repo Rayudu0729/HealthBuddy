@@ -8,12 +8,14 @@ Updated 12 December 2026. Overview: [current-status.md](current-status.md). Orde
 | A7670C LTE board, battery, BMS, INMP441, MAX98357A, speaker, reed switch + magnets, misc. | Ordered 4 Dec, reported received by 12 Dec |
 | MAX30102 (Rs 249), mini rocker switch (Rs 25) | Ordered 6 Dec from Robocraze, reported received by 12 Dec |
 | A7670C and LiPo involved in reverse-polarity incident | Out of service. Replacement modem pending |
+| 1.3" SH1106 I2C OLED, white, ×2 (clock display) | To order later ([order list](order-list-2026-12-04.md)) |
+| SIM A7672S LTE + GNSS dev board (KTRON, ₹1,530), replacement modem with calling + GPS | Ordered 12 Dec, not arrived ([order list](order-list-2026-12-04.md)) |
 | OpenRouter key | Needed from user |
 | Android httpSMS gateway phone + SIM | Needed from user |
 | NEO-6M GPS | Optional |
 
 Existing equipment: multimeter, 5 V / 3 A USB-C charger and cable.
 
-Not buying: the large Robu case, strap-pod parts and replacement modem/battery. Compact-watch parts are a later phase ([findings](compact-watch-findings-2026-12-06.md)).
+Not buying: the large Robu case, strap-pod parts and a replacement battery. Compact-watch parts are a later phase ([findings](compact-watch-findings-2026-12-06.md)).
 
 Build milestones: [build-tracker.md](build-tracker.md).

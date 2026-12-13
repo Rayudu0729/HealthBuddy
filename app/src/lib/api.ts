@@ -1,6 +1,22 @@
 import i18n from '../i18n'
 import { apiUrl, getToken, isNative, setToken } from './platform'
-import type { Alert, Caregiver, Device, DeviceEvent, Language, McpServer, McpServerInput, McpTool, Vitals, VoiceExchange } from '../types'
+import type {
+  Access,
+  Alert,
+  Caregiver,
+  Contact,
+  CreatedInvite,
+  Device,
+  DeviceEvent,
+  DevicePatch,
+  McpServer,
+  McpServerInput,
+  McpTool,
+  PairInput,
+  SignupInput,
+  Vitals,
+  VoiceExchange,
+} from '../types'
 
 export class ApiError extends Error {
   status: number
@@ -47,6 +63,15 @@ export const api = {
     if (r.token) setToken(r.token)
     return { caregiver: r.caregiver }
   },
+  signup: async (input: SignupInput) => {
+    const body = isNative ? { ...input, client: 'native' } : input
+    const r = await req<{ caregiver: Caregiver; token?: string }>('/auth/signup', { method: 'POST', body: JSON.stringify(body) })
+    if (r.token) setToken(r.token)
+    return { caregiver: r.caregiver }
+  },
+  forgotPassword: (email: string) => req<{ ok: boolean }>('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token: string, password: string) =>
+    req<void>('/auth/password/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
   logout: async () => {
     try {
       await req<void>('/auth/logout', { method: 'POST' })
@@ -65,8 +90,20 @@ export const api = {
     req<{ exchanges: VoiceExchange[] }>(`/devices/${encodeURIComponent(id)}/voice?limit=${limit}`),
   vitals: (id: string, limit = 50) =>
     req<{ vitals: Vitals[] }>(`/devices/${encodeURIComponent(id)}/vitals?limit=${limit}`),
-  patchDevice: (id: string, patch: { language: Language }) =>
+  patchDevice: (id: string, patch: DevicePatch) =>
     req<{ device: Device }>(`/devices/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  pairDevice: (input: PairInput) => req<{ device: Device }>('/devices/pair', { method: 'POST', body: JSON.stringify(input) }),
+  deleteDevice: (id: string) => req<void>(`/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  contacts: (id: string) => req<{ contacts: Contact[] }>(`/devices/${encodeURIComponent(id)}/contacts`),
+  putContacts: (id: string, contacts: Contact[]) =>
+    req<{ contacts: Contact[] }>(`/devices/${encodeURIComponent(id)}/contacts`, { method: 'PUT', body: JSON.stringify({ contacts }) }),
+  access: (id: string) => req<Access>(`/devices/${encodeURIComponent(id)}/access`),
+  createInvite: (id: string, email: string) =>
+    req<CreatedInvite>(`/devices/${encodeURIComponent(id)}/invites`, { method: 'POST', body: JSON.stringify({ email }) }),
+  revokeInvite: (inviteId: number) => req<void>(`/invites/${inviteId}`, { method: 'DELETE' }),
+  acceptInvite: (code: string) => req<{ device: Device }>('/invites/accept', { method: 'POST', body: JSON.stringify({ code }) }),
+  removeCaregiver: (id: string, caregiverId: number | string) =>
+    req<void>(`/devices/${encodeURIComponent(id)}/caregivers/${encodeURIComponent(String(caregiverId))}`, { method: 'DELETE' }),
   acknowledge: (alertId: number) =>
     req<{ alert: Alert }>(`/alerts/${alertId}/acknowledge`, { method: 'POST' }),
   mcpServers: (deviceId: string) =>

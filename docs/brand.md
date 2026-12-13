@@ -79,32 +79,19 @@ Contrast notes:
 The rules below come from `components/brand/Loader.tsx` and `Logo.tsx`:
 
 - **Logo draw-in, ~1.45 s, once:** the ring strokes round from the gap (0.9 s, ease-in-out), the dot settles (scale 0.4→1, from 0.38 s), the pulse sweeps out (from 0.78 s), and the wordmark rises 3 px and fades in (from 0.92 s). There is no overshoot.
-- **App-start splash:** stacked logo draw-in, then a soft halo ripples from the ring until auth and the UI language are ready. It then fades out in 0.32 s.
-  - There is no minimum display time.
-  - It never takes pointer events.
-  - Nothing that raises alerts is mounted until it starts to leave.
+- **App-start splash:** stacked logo draw-in, then a soft halo ripples from the ring until auth and the UI language are ready, then fades out in 0.32 s. No minimum display time; never takes pointer events; nothing that raises alerts is mounted until it starts to leave.
 - **Page loader:** a still ring with a ripple and a breathing dot. **Spinner:** a ring segment rotating once every 0.85 s over a faint track, inheriting text colour (Login submit, call connecting). **Skeletons:** brand-tinted blocks with a sheen, shaped like the panels they stand in for (device list, alerts, device page, vitals, battery).
 - **Animated properties:** only transform, opacity and stroke-dashoffset (`pathLength`).
-- **Reduced motion** (`prefers-reduced-motion`, through `MotionConfig reducedMotion="user"`):
-  - The logo and splash are static.
-  - The spinner and page loader become a slow opacity fade.
-  - The skeleton sheen stops.
+- **Reduced motion** (`prefers-reduced-motion`, via `MotionConfig reducedMotion="user"`): logo and splash static; spinner and page loader become a slow opacity fade; skeleton sheen stops.
 - **Loader text:** no visible text. The accessible name is `app.loading`.
 
 ![App start, mid-animation](ui/splash-mid-light.png)
 
 ## App icons and splash
 
-- **Web:**
-  - `favicon.svg` (switches with dark mode), `favicon.ico` (16/32/48), `apple-touch-icon.png` (180)
-  - PWA icons 192 and 512 plus maskable 512, all in `manifest.webmanifest`
-- **Android:**
-  - Adaptive icon layers at 108 dp for every density: foreground, teal background `#0B6E66`, and a monochrome layer for Android 13 themed icons
-  - Legacy `ic_launcher` and round icons
-  - Light and dark splash
-- **iOS:**
-  - AppIcon in 1024 any, dark and tinted
-  - Light and dark Splash image set
+- **Web:** `favicon.svg` (switches with dark mode), `favicon.ico` (16/32/48), `apple-touch-icon.png` (180), PWA icons 192 and 512 plus maskable 512, all in `manifest.webmanifest`.
+- **Android:** adaptive icon layers at 108 dp for every density (foreground, teal background `#0B6E66`, monochrome layer for Android 13 themed icons); legacy `ic_launcher` and round icons; light and dark splash.
+- **iOS:** AppIcon in 1024 any, dark and tinted; light and dark Splash image set.
 - **Sources:** `app/resources/` (icon-only, foreground, background, monochrome, splash, splash-dark).
 
 Regenerate:

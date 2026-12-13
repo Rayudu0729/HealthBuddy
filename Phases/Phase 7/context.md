@@ -9,11 +9,17 @@ Status: deferred. Current plan is a forearm demo from parts on hand ([current-st
 - Night mode (SNTP, 22-06 IST) and optional light sleep (`tools/sdkconfig.sleep`) are coded and build; measure real current and check the MPU motion wake on hardware before relying on them.
 - MAX30102 and mini rocker switch ordered 6 Dec and received ([orders](../../docs/order-list-2026-12-04.md)).
 
+## Audio bench, 13 December 2026
+
+- [Standalone recorder](../../firmware/diagnostics/audio-check/README.md) built and flashed with ESP-IDF 5.5.6. The user heard the tone and sweep, then confirmed clear voice playback with 30% volume and automatic clip gain. The [serial excerpt](../../data/samples/audio-check-2026-12-13.txt) shows D7 start, stop about 12 seconds later and return to ready. Clips stay in RAM and play automatically at 30 seconds.
+- Keep INMP441 VDD on 3V3 and both GND and L/R permanently grounded. MAX98357A VIN on VUSB drove the 4 Ω, 3 W speaker. The 3V3 amp trial was silent. See the [wiring diagram](../../firmware/diagnostics/audio-check/wiring.svg).
+- D6/GPIO43 (amp DIN) and D7/GPIO44 (extra button) conflict with LTE. Verify the intended GPIO38 and GPIO11 routing before integration. Seeed maps these to [Plus D11 and D19](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/#xiao-esp32-s3-plus-back), respectively. The board photo did not show those labels. Main firmware gain, calls, wake word and SOS still need integrated tests.
+
+- [Pad Finder recheck](../../firmware/diagnostics/pad-finder/README.md) verified D7 and D19 independently after solder removal and confirmed D18/GPIO12. The earlier GPIO38 touch confirmed the amp DIN pad. The modem and audio peripherals still need integrated tests on the intended wiring.
+
 ## Open
 
 - Case, strap, battery and charging for the forearm demo: check fit, antenna clearance, charging isolation and battery lead. The Robu box is not bought.
 - Compact phase: single small case, custom PCB (not started), measured runtime, RF and fit.
 - Measure idle/sensing/vibration/LTE consumption; echo control for simultaneous calls.
 - Evidence: battery-powered wrist prototype with measured fit/runtime and SOS over LTE. No waterproofing or production-readiness claims.
-
-Next: [Phase 8](../Phase%208/context.md).

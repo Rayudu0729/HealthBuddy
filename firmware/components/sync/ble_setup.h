@@ -1,0 +1,14 @@
+#pragma once
+
+// Private to the sync component: BLE setup (ble_setup.c, CONFIG_BINDU_BLE_SETUP only).
+// Wi-Fi provisioning over BLE + "bindu-pair" endpoint. UNTESTED on hardware.
+
+#include <stdbool.h>
+#include "esp_err.h"
+
+// Loads (or creates) the setup code and logs it with the BLE name. Needs NVS. Every boot.
+void ble_setup_log_code(void);
+
+// Starts BLE setup (Wi-Fi must be initialised and started). Already running: restarts the
+// timeout. Returns ESP_ERR_NOT_SUPPORTED once the BT memory was freed (needs a reboot).
+esp_err_t ble_setup_start(void);

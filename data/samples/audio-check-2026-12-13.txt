@@ -1,0 +1,5 @@
+I (2830) audio: GPIO BCLK=7 WS=8 mic SD=9 amp DIN=43 button=44 volume=30%
+I (3060) audio: READY: press D7 to record
+I (62400) audio: D7 pressed: RECORDING, press again to play
+I (74570) audio: D7 pressed: stop
+I (86880) audio: READY: press D7 to record

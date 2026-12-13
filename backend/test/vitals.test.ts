@@ -95,7 +95,7 @@ describe('PATCH /devices/:id', () => {
     expect(r.body.device.language).toBe('te');
     expect(busLog.some((m) => m.kind === 'device' && (m.data as { language: string }).language === 'te')).toBe(true);
     expect((await a.patch('/api/v1/devices/dev-a').send({ language: 'fr' })).status).toBe(400);
-    expect((await a.patch('/api/v1/devices/dev-a').send({ language: 'hi', name: 'x' })).status).toBe(400);
+    expect((await a.patch('/api/v1/devices/dev-a').send({ language: 'hi', foo: 'x' })).status).toBe(400);
     expect((await a.patch('/api/v1/devices/dev-b').send({ language: 'hi' })).status).toBe(404);
     expect((await request(c.app).patch('/api/v1/devices/dev-a').send({ language: 'hi' })).status).toBe(401);
   });

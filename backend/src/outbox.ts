@@ -38,7 +38,7 @@ export async function processOutboxOnce(o: OutboxOptions): Promise<number> {
   for (const row of claimed) {
     const attempts = row.attempts + 1;
     try {
-      await sms.send({ to: row.to_number, content: row.content, requestId: `bindu-alert-${row.alert_id}` });
+      await sms.send({ to: row.to_number, content: row.content, requestId: `bindu-alert-${row.alert_id}-${row.id}`});
       await db.query(
         `UPDATE sms_outbox SET status = 'sent', attempts = $2, sent_at = $3, last_error = NULL WHERE id = $1`,
         [row.id, attempts, new Date()],

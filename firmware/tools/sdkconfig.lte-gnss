@@ -1,0 +1,5 @@
+# Overlay for the LTE + modem GNSS compile check: idf.py -B build-ltegnss -DSDKCONFIG=build-ltegnss/sdkconfig
+#   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.lte-gnss" build
+CONFIG_BINDU_UPLINK_LTE=y
+CONFIG_BINDU_GPS_ENABLE=y
+CONFIG_BINDU_GPS_SOURCE_MODEM=y

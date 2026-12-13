@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './lib/api'
 import { unregisterPush } from './lib/notifications'
-import type { Caregiver } from './types'
+import type { Caregiver, SignupInput } from './types'
 
 interface AuthCtx {
   caregiver: Caregiver | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
+  signup: (input: SignupInput) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -33,6 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCaregiver(r.caregiver)
   }, [])
 
+  const signup = useCallback(async (input: SignupInput) => {
+    const r = await api.signup(input)
+    setCaregiver(r.caregiver)
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await unregisterPush()
@@ -42,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  return <Ctx.Provider value={{ caregiver, loading, login, logout }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ caregiver, loading, login, signup, logout }}>{children}</Ctx.Provider>
 }
 
 export function useAuth(): AuthCtx {

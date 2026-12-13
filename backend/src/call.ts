@@ -35,7 +35,7 @@ export interface CallOptions {
   dashboardOrigin: string;
   /** Capacitor app origins: caregiver auth by ?access_token= (native bearer token) instead of the cookie. */
   nativeOrigins?: string[];
-  /** Caregiver number for the "tried to call you" SMS after an unanswered watch call ('' = none). */
+  /** Fallback number for the "tried to call you" SMS when the watch has no emergency contacts ('' = none). */
   caregiverSmsTo?: string;
   ringTimeoutMs?: number;
   pingIntervalMs?: number;
@@ -97,16 +97,12 @@ export function attachCallServer(server: Server, o: CallOptions) {
            VALUES ($1,$2,'MISSED_CALL',NULL,'device','open',$3) RETURNING id`,
           [deviceId, eventId, new Date()],
         );
-        if (o.caregiverSmsTo) {
-          const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
-          const loc = await repo.lastLocation(tq, deviceId);
-          let content = `Bindu (${d.rows[0]?.name || deviceId}) tried to call you`;
-          if (loc) content += `. Last known location: ${mapsLink(loc.lat, loc.lon)} (${loc.at})`;
-          await tq(
-            'INSERT INTO sms_outbox (alert_id, to_number, content, next_attempt_at) VALUES ($1,$2,$3,$4)',
-            [a.rows[0].id, o.caregiverSmsTo, content, new Date()],
-          );
-        }
+        const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
+        const loc = await repo.lastLocation(tq, deviceId);
+        let content = `Bindu (${d.rows[0]?.name || deviceId}) tried to call you`;
+        if (loc) content += `. Last known location: ${mapsLink(loc.lat, loc.lon)} (${loc.at})`;
+        // Emergency contacts, else the CAREGIVER_SMS_TO fallback.
+        await repo.queueAlertSms(tq, a.rows[0].id, deviceId, content, o.caregiverSmsTo ?? '');
         return { ev, alertId: a.rows[0].id as number };
       });
       bus.publish({ kind: 'event', deviceId, data: r.ev });

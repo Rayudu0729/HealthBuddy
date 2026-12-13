@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { newDb } from 'pg-mem';
 import { createApp, hashToken } from '../src/app';
 import { Bus } from '../src/bus';
+import type { Mailer, MailMessage } from '../src/mail';
 import { runMigrations } from '../src/migrate';
 import { FakeSmsAdapter } from '../src/sms';
 import type { Config } from '../src/config';
@@ -16,15 +17,23 @@ export const testVoice: VoiceConfig = {
 
 export const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost'];
 
-export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp'>>; pushEnabled?: boolean } = {}) {
+/** Captures mail instead of sending it. */
+export class FakeMailer implements Mailer {
+  readonly delivers = true;
+  sent: MailMessage[] = [];
+  async send(m: MailMessage) { this.sent.push(m); }
+}
+
+export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp' | 'pairTestCode'>>; pushEnabled?: boolean; now?: () => number } = {}) {
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;
   await runMigrations(db);
   const bus = new Bus();
   const sms = new FakeSmsAdapter();
+  const mailer = new FakeMailer();
   const smsTo = opts.smsTo ?? '+15550001111';
-  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo, voice: opts.voice, nativeOrigins: NATIVE_ORIGINS, ...opts.config }, fetch: opts.fetch, pushEnabled: () => !!opts.pushEnabled });
+  const app = createApp({ db, bus, config: { sessionSecret: 't', dashboardOrigin: 'http://localhost:5173', caregiverSmsTo: smsTo, voice: opts.voice, nativeOrigins: NATIVE_ORIGINS, ...opts.config }, fetch: opts.fetch, pushEnabled: () => !!opts.pushEnabled, mailer, now: opts.now });
   const q = db.query.bind(db) as Db['query'];
 
   async function addDevice(id: string) {
@@ -33,12 +42,12 @@ export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?:
     await q('INSERT INTO device_tokens (device_id, token_hash) VALUES ($1, $2)', [id, hashToken(token)]);
     return token;
   }
-  async function addCaregiver(email: string, devices: string[]) {
+  async function addCaregiver(email: string, devices: string[], role: 'owner' | 'caregiver' = 'owner') {
     const r = await q('INSERT INTO caregivers (email, name, password_hash) VALUES ($1, $2, $3) RETURNING id', [email, email, await bcrypt.hash('pw12345', 4)]);
-    for (const d of devices) await q('INSERT INTO caregiver_devices (caregiver_id, device_id) VALUES ($1, $2)', [r.rows[0].id, d]);
+    for (const d of devices) await q('INSERT INTO caregiver_devices (caregiver_id, device_id, role) VALUES ($1, $2, $3)', [r.rows[0].id, d, role]);
     return { id: r.rows[0].id as number, email, password: 'pw12345' };
   }
-  return { app, db, q, bus, sms, addDevice, addCaregiver, outboxOpts: { db, sms, bus, backoffMs: 0, skipLocked: false } };
+  return { app, db, q, bus, sms, mailer, addDevice, addCaregiver, outboxOpts: { db, sms, bus, backoffMs: 0, skipLocked: false } };
 }
 
 export const ev = (type: string, extra: object = {}) => ({ event_id: crypto.randomUUID(), type, ts: new Date().toISOString(), ...extra });

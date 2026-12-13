@@ -2,16 +2,14 @@ import { BellRing, ChevronDown, Globe, HeartPulse, Phone } from 'lucide-react'
 import { motion, useReducedMotionConfig } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { apiErrorText, ForgotForm, FormError, FormNotice, INPUT, LinkButton, ResetForm, SignupForm } from '../components/AuthForms'
 import { MARK } from '../components/brand/geometry'
 import { Spinner } from '../components/brand/Loader'
 import { Logo } from '../components/brand/Logo'
 import { btn, EASE_OUT } from '../components/ui'
 import i18n, { currentLanguage, NATIVE_NAME, UI_LANGUAGES, type UiLanguage } from '../i18n'
-
-const INPUT =
-  'mt-1.5 block min-h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink shadow-xs placeholder:text-muted ' +
-  'transition-shadow focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 focus-visible:border-primary'
 
 const rise = (delay: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -60,7 +58,7 @@ function LoginLanguage() {
   )
 }
 
-export default function Login() {
+function SignInForm({ notice, onSignup, onForgot }: { notice: string | null; onSignup: () => void; onForgot: () => void }) {
   const { t } = useTranslation()
   const { login } = useAuth()
   const [email, setEmail] = useState('')
@@ -75,10 +73,60 @@ export default function Login() {
     try {
       await login(email, password)
     } catch (x) {
-      setErr(x instanceof Error ? x.message : t('login.failed'))
-    } finally {
+      setErr(apiErrorText(x, t, {}, t('login.failed')))
       setBusy(false)
     }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <h1 className="text-display">{t('login.title')}</h1>
+      <p className="mt-1 text-lg text-muted">{t('login.subtitle')}</p>
+      {notice && <FormNotice>{notice}</FormNotice>}
+      <label className="mt-8 block font-semibold">
+        {t('login.email')}
+        <input className={INPUT} type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="mt-5 block font-semibold">
+        {t('login.password')}
+        <input
+          className={INPUT}
+          type="password"
+          required
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      <div className="mt-1 flex justify-end">
+        <LinkButton onClick={onForgot}>{t('forgot.link')}</LinkButton>
+      </div>
+      <FormError message={err} />
+      <button type="submit" disabled={busy} className={btn('primary', 'mt-6 min-h-13 w-full text-lg')}>
+        {busy && <Spinner />}
+        {busy ? t('login.busy') : t('login.submit')}
+      </button>
+      <div className="mt-4 text-center text-muted">
+        {t('signup.prompt')} <LinkButton onClick={onSignup}>{t('signup.link')}</LinkButton>
+      </div>
+    </form>
+  )
+}
+
+type Mode = 'signin' | 'signup' | 'forgot' | 'reset'
+
+export default function Login() {
+  const { t } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const resetToken = location.pathname === '/reset-password' ? new URLSearchParams(location.search).get('token') : null
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : 'signin')
+  const [notice, setNotice] = useState<string | null>(null)
+  const go = (m: Mode) => {
+    setNotice(null)
+    // leaving the reset form drops the token from the address bar
+    if (mode === 'reset') navigate('/', { replace: true })
+    setMode(m)
   }
 
   const features = [
@@ -120,38 +168,28 @@ export default function Login() {
         <div className="flex w-full max-w-md justify-end lg:absolute lg:top-8 lg:right-12 lg:w-auto">
           <LoginLanguage />
         </div>
-        <motion.form
+        <motion.div
           className="mt-6 w-full max-w-md rounded-card border border-line/80 bg-surface/85 p-6 shadow-card backdrop-blur-sm sm:p-8 lg:mt-0"
-          onSubmit={submit}
           {...rise(0.05)}
         >
-          <h1 className="text-display">{t('login.title')}</h1>
-          <p className="mt-1 text-lg text-muted">{t('login.subtitle')}</p>
-          <label className="mt-8 block font-semibold">
-            {t('login.email')}
-            <input className={INPUT} type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label className="mt-5 block font-semibold">
-            {t('login.password')}
-            <input
-              className={INPUT}
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {err && (
-            <p role="alert" className="mt-5 rounded-xl bg-alert-soft px-4 py-3 font-semibold text-alert-ink">
-              {err}
-            </p>
-          )}
-          <button type="submit" disabled={busy} className={btn('primary', 'mt-8 min-h-13 w-full text-lg')}>
-            {busy && <Spinner />}
-            {busy ? t('login.busy') : t('login.submit')}
-          </button>
-        </motion.form>
+          {/* Form swap: instant, then a short fade-in (no movement, so it suits reduced motion too). */}
+          <motion.div key={mode} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
+            {mode === 'signin' && <SignInForm notice={notice} onSignup={() => go('signup')} onForgot={() => go('forgot')} />}
+            {mode === 'signup' && <SignupForm onSignIn={() => go('signin')} />}
+            {mode === 'forgot' && <ForgotForm onSignIn={() => go('signin')} />}
+            {mode === 'reset' && resetToken && (
+              <ResetForm
+                token={resetToken}
+                onSignIn={() => go('signin')}
+                onDone={() => {
+                  navigate('/', { replace: true })
+                  setMode('signin')
+                  setNotice(t('reset.done'))
+                }}
+              />
+            )}
+          </motion.div>
+        </motion.div>
         <p className="mt-6 text-center text-sm text-muted lg:hidden">{t('app.disclaimer')}</p>
       </main>
     </div>
