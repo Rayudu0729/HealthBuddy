@@ -15,6 +15,8 @@ Status: deferred. Current plan is a forearm demo from parts on hand ([current-st
 - Keep INMP441 VDD on 3V3 and both GND and L/R permanently grounded. MAX98357A VIN on VUSB drove the 4 Ω, 3 W speaker. The 3V3 amp trial was silent. See the [wiring diagram](../../firmware/diagnostics/audio-check/wiring.svg).
 - D6/GPIO43 (amp DIN) and D7/GPIO44 (extra button) conflict with LTE. Verify the intended GPIO38 and GPIO11 routing before integration. Seeed maps these to [Plus D11 and D19](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/#xiao-esp32-s3-plus-back), respectively. The board photo did not show those labels. Main firmware gain, calls, wake word and SOS still need integrated tests.
 
+- [Pad Finder recheck](../../firmware/diagnostics/pad-finder/README.md) verified D7 and D19 independently after solder removal and confirmed D18/GPIO12. The earlier GPIO38 touch confirmed the amp DIN pad. The modem and audio peripherals still need integrated tests on the intended wiring.
+
 ## Open
 
 - Case, strap, battery and charging for the forearm demo: check fit, antenna clearance, charging isolation and battery lead. The Robu box is not bought.

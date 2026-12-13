@@ -26,6 +26,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 ## Bench evidence (hardware)
 
+- **13 Dec, [pad-finder recheck](../firmware/diagnostics/pad-finder/README.md)** — After solder removal, D7/GPIO44 and D19/GPIO11 read open on the meter and triggered independently. D18/GPIO12 also passed. D11/GPIO38 was confirmed before the repair and booted HIGH afterward. LTE UART operation remains to be tested.
+
 - **13 Dec, [audio-check](../firmware/diagnostics/audio-check/README.md)** — The user heard clear voice playback after two D7 presses on the XIAO ESP32-S3 Plus. The standalone recorder uses the LTE UART pins and leaves SOS inactive. See [Phase 7](../Phases/Phase%207/context.md) before integrating.
 
 - **2 Dec, demo10** ([log](../data/samples/fallsos-2026-12-02-demo10-full-demo.txt)): MPU6050, DRV2605L and VL53L1X found on I²C; SOS hold sends an alert; a fall is cancelled with CANCEL; an uncancelled fall sends after the 10 s countdown. Buzzer (D0) and both buttons work. Wiring: [bench-wiring-full.svg](bench-wiring-full.svg).
