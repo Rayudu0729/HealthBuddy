@@ -648,6 +648,11 @@ static void handle_bus(const qitem_t *it)
         }
         break;
     case BINDU_EVT_SOS_SENT:
+        // SOS wins over a call: the alert is already queued; free the speaker for the prompt.
+        if (s_state == ST_RING_IN || s_state == ST_DIALING || s_state == ST_IN_CALL) {
+            call_send_ctrl("hangup");
+            end_call("SOS");
+        }
         play_prompt(PROMPT_SOS_SENT, it->t_us);
         break;
     case BINDU_EVT_LOW_BATTERY:
