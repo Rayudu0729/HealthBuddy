@@ -123,6 +123,34 @@ menu "Bindu alert uplink"
         help
             Default GPIO44 = XIAO D7/RX.
 
+    config BINDU_LTE_EN_GPIO
+        int "Modem supply enable GPIO (buck-boost EN), -1 = not wired"
+        depends on BINDU_UPLINK_LTE
+        range -1 48
+        default 41 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_LTE_PWRKEY_GPIO
+        int "Modem PWRKEY GPIO (via 2N7002, high = key pressed), -1 = not wired"
+        depends on BINDU_UPLINK_LTE
+        range -1 48
+        default 42 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_LTE_DTR_GPIO
+        int "Modem DTR GPIO (sleep control), -1 = not wired"
+        depends on BINDU_UPLINK_LTE
+        range -1 48
+        default 47 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_LTE_RI_GPIO
+        int "Modem RI GPIO (wake on call/SMS), -1 = not wired"
+        depends on BINDU_UPLINK_LTE
+        range -1 48
+        default 48 if BINDU_BOARD_WATCH_V1
+        default -1
+
     config BINDU_LTE_BAUD
         int "Modem UART baud rate"
         depends on BINDU_UPLINK_LTE

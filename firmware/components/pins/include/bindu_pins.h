@@ -1,8 +1,9 @@
 #pragma once
 
-// Central GPIO allocation for the XIAO ESP32-S3 Plus. Values come from menuconfig
-// (Kconfig menu "Bindu pin allocation"); the strap reed (CONFIG_BINDU_STRAP_GPIO)
-// and modem UART (CONFIG_BINDU_LTE_TX_GPIO / _RX_GPIO) are configured in their own menus.
+// Central GPIO allocation. Values come from menuconfig (Kconfig menu "Bindu pin
+// allocation"; board choice BINDU_BOARD_XIAO_CARRIER (default) or BINDU_BOARD_WATCH_V1
+// picks the defaults). The strap reed (CONFIG_BINDU_STRAP_GPIO) and modem pins
+// (CONFIG_BINDU_LTE_*_GPIO) are configured in their own menus. -1 = not wired.
 
 #include "sdkconfig.h"
 
@@ -18,10 +19,27 @@
 #define BINDU_PIN_CALL_BUTTON    CONFIG_BINDU_PIN_CALL_BUTTON
 #define BINDU_PIN_MPU_INT        CONFIG_BINDU_PIN_MPU_INT
 #define BINDU_PIN_BATTERY_ADC    CONFIG_BINDU_PIN_BATTERY_ADC
-#ifdef CONFIG_BINDU_GPS_ENABLE
+#define BINDU_PIN_OLED_SCLK      CONFIG_BINDU_PIN_OLED_SCLK
+#define BINDU_PIN_OLED_MOSI      CONFIG_BINDU_PIN_OLED_MOSI
+#define BINDU_PIN_OLED_DC        CONFIG_BINDU_PIN_OLED_DC
+#define BINDU_PIN_OLED_RES       CONFIG_BINDU_PIN_OLED_RES
+#define BINDU_PIN_OLED_VCC_EN    CONFIG_BINDU_PIN_OLED_VCC_EN
+#define BINDU_PIN_AMP_SD         CONFIG_BINDU_PIN_AMP_SD
+#define BINDU_PIN_PWR_HOLD       CONFIG_BINDU_PIN_PWR_HOLD
+#define BINDU_PIN_PWR_BTN        CONFIG_BINDU_PIN_PWR_BTN
+#ifdef CONFIG_BINDU_GPS_SOURCE_NEO6M
 #define BINDU_PIN_GPS_RX         CONFIG_BINDU_PIN_GPS_RX
 #define BINDU_PIN_GPS_TX         CONFIG_BINDU_PIN_GPS_TX   // -1 = not wired
 #endif
+#ifdef CONFIG_BINDU_UPLINK_LTE
+#define BINDU_PIN_LTE_TX         CONFIG_BINDU_LTE_TX_GPIO
+#define BINDU_PIN_LTE_RX         CONFIG_BINDU_LTE_RX_GPIO
+#define BINDU_PIN_LTE_EN         CONFIG_BINDU_LTE_EN_GPIO
+#define BINDU_PIN_LTE_PWRKEY     CONFIG_BINDU_LTE_PWRKEY_GPIO
+#define BINDU_PIN_LTE_DTR        CONFIG_BINDU_LTE_DTR_GPIO
+#define BINDU_PIN_LTE_RI         CONFIG_BINDU_LTE_RI_GPIO
+#endif
 
-// Logs an error for every GPIO that is assigned twice. Call once at boot.
+// Logs an error for every GPIO that is assigned twice (pins set to -1 are skipped).
+// Call once at boot.
 void pins_check(void);

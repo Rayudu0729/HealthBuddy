@@ -21,18 +21,30 @@ static const pin_t PINS[] = {
     { "call button", BINDU_PIN_CALL_BUTTON },
     { "MPU INT", BINDU_PIN_MPU_INT },
     { "battery ADC", BINDU_PIN_BATTERY_ADC },
+    { "OLED SCLK", BINDU_PIN_OLED_SCLK },
+    { "OLED MOSI", BINDU_PIN_OLED_MOSI },
+    { "OLED DC", BINDU_PIN_OLED_DC },
+    { "OLED RES", BINDU_PIN_OLED_RES },
+    { "OLED VCC EN", BINDU_PIN_OLED_VCC_EN },
+    { "amp SD", BINDU_PIN_AMP_SD },
+    { "power hold", BINDU_PIN_PWR_HOLD },
+    { "power button", BINDU_PIN_PWR_BTN },
 #ifdef CONFIG_BINDU_STRAP_ENABLE
     { "strap reed", CONFIG_BINDU_STRAP_GPIO },
 #endif
-#ifdef CONFIG_BINDU_GPS_ENABLE
+#ifdef CONFIG_BINDU_GPS_SOURCE_NEO6M
     { "GPS RX", BINDU_PIN_GPS_RX },
 #if CONFIG_BINDU_PIN_GPS_TX >= 0
     { "GPS TX", BINDU_PIN_GPS_TX },
 #endif
 #endif
 #ifdef CONFIG_BINDU_UPLINK_LTE
-    { "modem TX", CONFIG_BINDU_LTE_TX_GPIO },
-    { "modem RX", CONFIG_BINDU_LTE_RX_GPIO },
+    { "modem TX", BINDU_PIN_LTE_TX },
+    { "modem RX", BINDU_PIN_LTE_RX },
+    { "modem EN", BINDU_PIN_LTE_EN },
+    { "modem PWRKEY", BINDU_PIN_LTE_PWRKEY },
+    { "modem DTR", BINDU_PIN_LTE_DTR },
+    { "modem RI", BINDU_PIN_LTE_RI },
 #endif
 };
 
@@ -40,7 +52,12 @@ void pins_check(void)
 {
     const int n = sizeof(PINS) / sizeof(PINS[0]);
     int clashes = 0;
+    int used = 0;
     for (int i = 0; i < n; i++) {
+        if (PINS[i].gpio < 0) {
+            continue;  // not wired on this board
+        }
+        used++;
         for (int j = i + 1; j < n; j++) {
             if (PINS[i].gpio == PINS[j].gpio) {
                 ESP_LOGE(TAG, "GPIO%d assigned twice: %s and %s", PINS[i].gpio, PINS[i].name, PINS[j].name);
@@ -49,6 +66,6 @@ void pins_check(void)
         }
     }
     if (clashes == 0) {
-        ESP_LOGI(TAG, "pin allocation ok (%d pins)", n);
+        ESP_LOGI(TAG, "pin allocation ok (%d pins)", used);
     }
 }

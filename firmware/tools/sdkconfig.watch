@@ -1,0 +1,9 @@
+# Overlay for the Bindu watch PCB v1 (hardware/bindu-watch): idf.py -B build-watch -DSDKCONFIG=build-watch/sdkconfig
+#   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.watch" build
+CONFIG_BINDU_BOARD_WATCH_V1=y
+CONFIG_BINDU_UPLINK_LTE=y
+CONFIG_BINDU_GPS_ENABLE=y
+CONFIG_BINDU_GPS_SOURCE_MODEM=y
+CONFIG_BT_ENABLED=n
+CONFIG_BINDU_HEARTBEAT_S=300
+CONFIG_BINDU_LIGHT_SLEEP_ENABLE=y

@@ -1,6 +1,18 @@
-menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
+menu "Bindu pin allocation"
 
-    comment "See README 'Pin allocation'. Strap reed and modem UART pins live in their own menus."
+    comment "See README 'Pin allocation'. Strap reed and modem pins live in their own menus."
+
+    choice BINDU_BOARD
+        prompt "Board"
+        default BINDU_BOARD_XIAO_CARRIER
+        help
+            Selects the pin defaults. Every pin below can still be overridden.
+
+        config BINDU_BOARD_XIAO_CARRIER
+            bool "XIAO ESP32-S3 Plus on the forearm carrier"
+        config BINDU_BOARD_WATCH_V1
+            bool "Bindu watch PCB v1 (ESP32-S3-WROOM-1-N16R8, hardware/bindu-watch)"
+    endchoice
 
     config BINDU_PIN_I2C_SDA
         int "I2C SDA (MPU-6050, DRV2605L, MAX30102, VL53L1X)"
@@ -33,10 +45,11 @@ menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
     config BINDU_PIN_CANCEL
         int "CANCEL button (to GND, internal pull-up)"
         range 0 48
+        default 13 if BINDU_BOARD_WATCH_V1
         default 3
         help
-            D2 = GPIO3 (also the JTAG-source strapping pin; only sampled at reset,
-            an idle-high button is fine).
+            XIAO: D2 = GPIO3 (also the JTAG-source strapping pin; only sampled at
+            reset, an idle-high button is fine). Watch: GPIO13 (off the strapping pin).
 
     config BINDU_PIN_I2S_BCLK
         int "I2S BCLK (shared by INMP441 mic and MAX98357A amp)"
@@ -90,7 +103,7 @@ menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
 
     config BINDU_PIN_GPS_RX
         int "GPS UART RX (ESP32 <- NEO-6M TX)"
-        depends on BINDU_GPS_ENABLE
+        depends on BINDU_GPS_SOURCE_NEO6M
         range 0 48
         default 40
         help
@@ -99,11 +112,59 @@ menu "Bindu pin allocation (XIAO ESP32-S3 Plus)"
 
     config BINDU_PIN_GPS_TX
         int "GPS UART TX (ESP32 -> NEO-6M RX), -1 = not wired"
-        depends on BINDU_GPS_ENABLE
+        depends on BINDU_GPS_SOURCE_NEO6M
         range -1 48
         default 39
         help
             Back pad GPIO39. The driver only listens (NMEA defaults of the NEO-6M);
             wire it to send UBX configuration later, or set -1 to leave it free.
+
+    config BINDU_PIN_OLED_SCLK
+        int "OLED SPI SCLK (panel D0), -1 = no display"
+        range -1 48
+        default 14 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_OLED_MOSI
+        int "OLED SPI MOSI (panel D1), -1 = no display"
+        range -1 48
+        default 15 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_OLED_DC
+        int "OLED D/C#, -1 = no display"
+        range -1 48
+        default 16 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_OLED_RES
+        int "OLED RES# (pulled down: in reset until firmware), -1 = no display"
+        range -1 48
+        default 17 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_OLED_VCC_EN
+        int "OLED 15 V boost enable (TPS61040 EN), -1 = not wired"
+        range -1 48
+        default 18 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_AMP_SD
+        int "MAX98357A SD_MODE (low = shutdown), -1 = not wired"
+        range -1 48
+        default 21 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_PWR_HOLD
+        int "Power latch hold (drive high first at boot), -1 = not wired"
+        range -1 48
+        default 39 if BINDU_BOARD_WATCH_V1
+        default -1
+
+    config BINDU_PIN_PWR_BTN
+        int "Power button sense (pressed = LOW, internal pull-up), -1 = not wired"
+        range -1 48
+        default 40 if BINDU_BOARD_WATCH_V1
+        default -1
 
 endmenu
