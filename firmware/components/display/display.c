@@ -15,20 +15,19 @@ static const char *TAG = "display";
 #include "freertos/task.h"
 #include "esp_timer.h"
 #include "binduos.h"
-#include "bindu_pins.h"
 #include "power.h"
 #include "sync.h"
 #include "vitals.h"
 #include "gfx.h"
-#include "ssd1327.h"
+#include "i2c_bus.h"
+#include "oled1bit.h"
 
 #define DISPLAY_PRIO        5      // between GPS and vitals; not safety-critical
 #define CANCELLED_SHOW_US   (3 * 1000000LL)
 #define VALID_EPOCH_S       1735689600   // 2025-01-01: earlier = clock not synced yet
 
-#define C_FULL  15
-#define C_MID   8
-#define C_DIM   4
+#define C_ON    1
+#define C_OFF   0
 
 typedef enum { SCR_CLOCK, SCR_ALERT, SCR_VITALS, SCR_CALL } screen_t;
 
@@ -62,6 +61,7 @@ static void kick(void)
 }
 
 // ---------------------------------------------------------------- screens
+// 128x64 monochrome: emphasis is size, inversion and outline instead of gray levels.
 
 static void draw_status_bar(void)
 {
@@ -71,18 +71,18 @@ static void draw_status_bar(void)
     const char *link = "WiFi";
 #endif
     bool up = sync_link_up();
-    int x = 2 + gfx_text(2, 2, link, 1, up ? C_FULL : C_DIM);
-    // Four signal bars: solid when the uplink is connected, dim outline when not.
+    int x = 2 + gfx_text(0, 1, link, 1, C_ON);
+    // Four signal bars: solid when the uplink is connected, outline + "off" when not.
     for (int i = 0; i < 4; i++) {
         int h = 2 + 2 * i;
         if (up) {
-            gfx_fill_rect(x + i * 3, 9 - h, 2, h, C_FULL);
+            gfx_fill_rect(x + i * 3, 8 - h, 2, h, C_ON);
         } else {
-            gfx_rect(x + i * 3, 9 - h, 2, h, C_DIM);
+            gfx_rect(x + i * 3, 8 - h, 2, h, C_ON);
         }
     }
     if (!up) {
-        gfx_text(x + 14, 2, "off", 1, C_DIM);
+        gfx_text(x + 14, 1, "off", 1, C_ON);
     }
 
     int pct = power_get_battery_pct();
@@ -93,12 +93,12 @@ static void draw_status_bar(void)
         snprintf(buf, sizeof(buf), "--%%");   // unknown, never a made-up level
     }
     int bx = 106;
-    gfx_rect(bx, 1, 18, 9, C_MID);
-    gfx_fill_rect(bx + 18, 3, 2, 5, C_MID);
+    gfx_rect(bx, 0, 18, 9, C_ON);
+    gfx_fill_rect(bx + 18, 2, 2, 5, C_ON);
     if (pct > 0) {
-        gfx_fill_rect(bx + 2, 3, (14 * pct + 99) / 100, 5, pct <= 15 ? C_MID : C_FULL);
+        gfx_fill_rect(bx + 2, 2, (14 * pct + 99) / 100, 5, C_ON);
     }
-    gfx_text(bx - 3 - gfx_text_width(buf, 1), 2, buf, 1, C_FULL);
+    gfx_text(bx - 3 - gfx_text_width(buf, 1), 1, buf, 1, C_ON);
 }
 
 // Returns ms until the next minute boundary (or 1 s when the clock is not set).
@@ -110,26 +110,27 @@ static uint32_t draw_clock(void)
     draw_status_bar();
     time_t now = time(NULL);
     char buf[16];
-    const int dw = 22, dh = 40, t = 5;
+    const int dw = 20, dh = 32, t = 4, y = 13;   // "88:88" = 100 px wide
     if (now < VALID_EPOCH_S) {
         const char *s = "--:--";
-        gfx_big_text((GFX_W - gfx_big_text_width(s, dw, t)) / 2, 32, s, dw, dh, t, C_DIM);
-        gfx_text_center(90, "Time not set", 1, C_MID);
+        gfx_big_text((GFX_W - gfx_big_text_width(s, dw, t)) / 2, y, s, dw, dh, t, C_ON);
+        gfx_text_center(53, "Time not set", 1, C_ON);
         return 1000;
     }
     struct tm tm;
     localtime_r(&now, &tm);
     snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
-    gfx_big_text((GFX_W - gfx_big_text_width(buf, dw, t)) / 2, 32, buf, dw, dh, t, C_FULL);
+    gfx_big_text((GFX_W - gfx_big_text_width(buf, dw, t)) / 2, y, buf, dw, dh, t, C_ON);
     snprintf(buf, sizeof(buf), "%s %d %s", WD[tm.tm_wday % 7], tm.tm_mday, MO[tm.tm_mon % 12]);
-    gfx_text_center(90, buf, 2, C_MID);
+    gfx_text_center(50, buf, 2, C_ON);   // <= 10 chars = 118 px
     return (uint32_t)(60 - tm.tm_sec) * 1000;
 }
 
+// Inverted bar across the top (rows 0..10).
 static void title_bar(const char *title)
 {
-    gfx_fill_rect(0, 0, GFX_W, 20, C_FULL);
-    gfx_text_center(3, title, 2, 0);
+    gfx_fill_rect(0, 0, GFX_W, 11, C_ON);
+    gfx_text_center(2, title, 1, C_OFF);
 }
 
 static uint32_t draw_alert(display_alert_t kind, int value)
@@ -137,13 +138,14 @@ static uint32_t draw_alert(display_alert_t kind, int value)
     char buf[16];
     switch (kind) {
     case DISPLAY_ALERT_FALL_COUNTDOWN: {
-        title_bar("FALL?");
-        gfx_text_center(26, "Sending alert in", 1, C_FULL);
+        title_bar("FALL? Alert in");
         snprintf(buf, sizeof(buf), "%d", value < 0 ? 0 : value);
-        const int dw = 28, dh = 50, t = 7;
-        gfx_big_text((GFX_W - gfx_big_text_width(buf, dw, t)) / 2, 38, buf, dw, dh, t, C_FULL);
-        gfx_text_center(96, "seconds", 1, C_MID);
-        gfx_text_center(112, "Press CANCEL to stop", 1, C_FULL);
+        const int dw = 20, dh = 34, t = 5;
+        int w = gfx_big_text_width(buf, dw, t);
+        int x = (GFX_W - w) / 2;
+        gfx_big_text(x, 14, buf, dw, dh, t, C_ON);
+        gfx_text(x + w + 4, 40, "sec", 1, C_ON);
+        gfx_text_center(55, "Press CANCEL to stop", 1, C_ON);
         return 1000;
     }
     case DISPLAY_ALERT_FALL_QUEUED:
@@ -151,23 +153,26 @@ static uint32_t draw_alert(display_alert_t kind, int value)
         title_bar(kind == DISPLAY_ALERT_SOS_QUEUED ? "SOS" : "FALL ALERT");
         if (!sync_is_paired()) {
             // Same rule as voice: an unpaired watch must not look like it alerted anyone.
-            gfx_text_center(36, "NOT PAIRED", 2, C_FULL);
-            gfx_text_center(60, "Alert NOT sent", 1, C_FULL);
-            gfx_text_center(72, "to a caregiver", 1, C_FULL);
+            gfx_text_center(14, "NOT PAIRED", 2, C_ON);
+            gfx_text_center(31, "Alert NOT sent", 1, C_ON);
+            gfx_text_center(41, "to a caregiver", 1, C_ON);
         } else {
-            gfx_text_center(32, "Alert queued", 1, C_FULL);
-            gfx_text_center(48, sync_link_up() ? "Sending..." : "No network,", 2, C_FULL);
-            if (!sync_link_up()) {
-                gfx_text_center(68, "retrying", 1, C_MID);
+            gfx_text_center(15, "Alert queued", 1, C_ON);
+            if (sync_link_up()) {
+                gfx_text_center(28, "Sending...", 2, C_ON);
+            } else {
+                gfx_text_center(28, "No network,", 1, C_ON);
+                gfx_text_center(38, "retrying", 1, C_ON);
             }
         }
-        gfx_text_center(112, kind == DISPLAY_ALERT_SOS_QUEUED ? "CANCEL to dismiss"
-                                                              : "CANCEL if you are OK", 1, C_MID);
+        gfx_line(0, 52, GFX_W - 1, 52, C_ON);
+        gfx_text_center(55, kind == DISPLAY_ALERT_SOS_QUEUED ? "CANCEL to dismiss"
+                                                             : "CANCEL if you are OK", 1, C_ON);
         return 1000;
     case DISPLAY_ALERT_CANCELLED:
     default:
         title_bar("CANCELLED");
-        gfx_text_center(56, "Alert cancelled", 1, C_FULL);
+        gfx_text_center(30, "Alert cancelled", 1, C_ON);
         return 1000;
     }
 }
@@ -179,16 +184,16 @@ static uint32_t draw_vitals(void)
     int64_t age_s = 0;
     bool have = vitals_get_latest(&hr, &spo2, &age_s);
 
-    gfx_text_center(4, "Vitals", 2, C_FULL);
-    gfx_text(6, 30, "HR", 1, C_MID);
-    gfx_text(6, 72, "SpO2", 1, C_MID);
+    title_bar("Vitals");
+    gfx_text(2, 17, "HR", 1, C_ON);
+    gfx_text(2, 33, "SpO2", 1, C_ON);
     if (have) {
         snprintf(buf, sizeof(buf), "%d", hr);
-        int w = gfx_text(6, 40, buf, 3, C_FULL);
-        gfx_text(10 + w, 54, "bpm", 1, C_MID);
+        int w = gfx_text(34, 13, buf, 2, C_ON);
+        gfx_text(36 + w, 20, "bpm", 1, C_ON);
         snprintf(buf, sizeof(buf), "%d", spo2);
-        w = gfx_text(6, 82, buf, 3, C_FULL);
-        gfx_text(10 + w, 96, "%", 1, C_MID);
+        w = gfx_text(34, 29, buf, 2, C_ON);
+        gfx_text(36 + w, 36, "%", 1, C_ON);
         if (age_s < 60) {
             snprintf(buf, sizeof(buf), "just now");
         } else if (age_s < 3600) {
@@ -196,14 +201,15 @@ static uint32_t draw_vitals(void)
         } else {
             snprintf(buf, sizeof(buf), "%d h ago", (int)(age_s / 3600));
         }
-        gfx_text(76, 54, buf, 1, C_MID);
+        gfx_text(GFX_W - gfx_text_width(buf, 1), 17, buf, 1, C_ON);
     } else {
         // Never a placeholder number: an absent reading is shown as absent.
-        gfx_text(6, 40, "--", 3, C_DIM);
-        gfx_text(6, 82, "--", 3, C_DIM);
-        gfx_text(70, 54, "No reading", 1, C_FULL);
+        gfx_text(34, 13, "--", 2, C_ON);
+        gfx_text(34, 29, "--", 2, C_ON);
+        gfx_text(GFX_W - gfx_text_width("No reading", 1), 17, "No reading", 1, C_ON);
     }
-    gfx_text_center(118, "Not a medical device", 1, C_DIM);
+    gfx_line(0, 52, GFX_W - 1, 52, C_ON);
+    gfx_text_center(55, "Not a medical device", 1, C_ON);
     return 30000;
 }
 
@@ -212,26 +218,25 @@ static uint32_t draw_call(display_call_t call, int64_t start_us)
     char buf[16];
     switch (call) {
     case DISPLAY_CALL_INCOMING:
-        gfx_text_center(16, "Incoming call", 1, C_MID);
-        gfx_text_center(40, "Caregiver", 2, C_FULL);
-        gfx_text_center(100, "Press call button", 1, C_FULL);
-        gfx_text_center(112, "to answer", 1, C_FULL);
+        title_bar("Incoming call");
+        gfx_text_center(18, "Caregiver", 2, C_ON);
+        gfx_text_center(42, "Press call button", 1, C_ON);
+        gfx_text_center(53, "to answer", 1, C_ON);
         return 1000;
     case DISPLAY_CALL_DIALING:
-        gfx_text_center(16, "Calling", 1, C_MID);
-        gfx_text_center(40, "Caregiver", 2, C_FULL);
-        gfx_text_center(100, "Press call button", 1, C_MID);
-        gfx_text_center(112, "to hang up", 1, C_MID);
+        title_bar("Calling");
+        gfx_text_center(18, "Caregiver", 2, C_ON);
+        gfx_text_center(42, "Press call button", 1, C_ON);
+        gfx_text_center(53, "to hang up", 1, C_ON);
         return 1000;
     case DISPLAY_CALL_ACTIVE:
     default: {
         int s = (int)((esp_timer_get_time() - start_us) / 1000000);
         snprintf(buf, sizeof(buf), "%02d:%02d", (s / 60) % 100, s % 60);
-        gfx_text_center(16, "In call", 1, C_MID);
-        gfx_text_center(36, "Caregiver", 2, C_FULL);
-        const int dw = 14, dh = 24, t = 3;
-        gfx_big_text((GFX_W - gfx_big_text_width(buf, dw, t)) / 2, 64, buf, dw, dh, t, C_FULL);
-        gfx_text_center(112, "Press to hang up", 1, C_MID);
+        title_bar("In call: Caregiver");
+        const int dw = 14, dh = 26, t = 3;
+        gfx_big_text((GFX_W - gfx_big_text_width(buf, dw, t)) / 2, 16, buf, dw, dh, t, C_ON);
+        gfx_text_center(55, "Press to hang up", 1, C_ON);
         return 1000;
     }
     }
@@ -257,11 +262,11 @@ static void display_task(void *arg)
         taskEXIT_CRITICAL(&s_lock);
 
         if (st.contrast_req >= 0) {
-            ssd1327_contrast((uint8_t)st.contrast_req);
+            oled_contrast((uint8_t)st.contrast_req);
         }
         if (st.sleep_req >= 0 && (st.sleep_req == 1) != asleep) {
             asleep = st.sleep_req == 1;
-            ssd1327_sleep(asleep);
+            oled_sleep(asleep);
         }
         if (asleep) {
             wait_ms = UINT32_MAX;
@@ -276,7 +281,7 @@ static void display_task(void *arg)
         case SCR_CLOCK:
         default:         wait_ms = draw_clock(); break;
         }
-        esp_err_t err = ssd1327_flush(gfx_fb(), false);
+        esp_err_t err = oled_flush(gfx_fb(), false);
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "flush failed (%s)", esp_err_to_name(err));
         }
@@ -285,19 +290,18 @@ static void display_task(void *arg)
 
 esp_err_t display_init(void)
 {
-    if (BINDU_PIN_OLED_SCLK < 0 || BINDU_PIN_OLED_MOSI < 0 || BINDU_PIN_OLED_DC < 0 ||
-        BINDU_PIN_OLED_RES < 0) {
-        ESP_LOGI(TAG, "OLED pins not set - display off");
+    // Runs once at boot from app_main; afterwards only the display task touches the panel.
+    if (i2c_bus_init() != ESP_OK) {
+        ESP_LOGW(TAG, "I2C bus not available - display off");
         return ESP_OK;
     }
-    esp_err_t err = ssd1327_init(CONFIG_BINDU_DISPLAY_SPI_HOST - 1, CONFIG_BINDU_DISPLAY_SPI_MHZ,
-                                 BINDU_PIN_OLED_SCLK, BINDU_PIN_OLED_MOSI, BINDU_PIN_OLED_DC,
-                                 BINDU_PIN_OLED_RES, BINDU_PIN_OLED_VCC_EN,
-                                 CONFIG_BINDU_DISPLAY_CONTRAST);
+    esp_err_t err = oled_init(CONFIG_BINDU_DISPLAY_I2C_ADDR, CONFIG_BINDU_DISPLAY_I2C_HZ,
+                              CONFIG_BINDU_DISPLAY_CONTRAST);
     if (err != ESP_OK) {
         // Not fatal: the watch keeps working without a screen.
-        ESP_LOGE(TAG, "SSD1327 init failed (%s) - display off", esp_err_to_name(err));
-        ssd1327_power_off();
+        ESP_LOGW(TAG, "OLED at 0x%02X not ready (%s) - display off",
+                 CONFIG_BINDU_DISPLAY_I2C_ADDR, esp_err_to_name(err));
+        oled_power_off();
         return ESP_OK;
     }
     BaseType_t ok = xTaskCreatePinnedToCore(display_task, "display", 4096, NULL, DISPLAY_PRIO,
@@ -305,12 +309,11 @@ esp_err_t display_init(void)
     if (ok != pdPASS) {
         // Not fatal either: SOS and fall alerts must not depend on the screen.
         ESP_LOGE(TAG, "display task not created - display off");
-        ssd1327_power_off();
+        oled_power_off();
         return ESP_OK;
     }
     s_ok = true;
-    ESP_LOGI(TAG, "SSD1327 ready (SPI%d %d MHz, untested on hardware)",
-             CONFIG_BINDU_DISPLAY_SPI_HOST, CONFIG_BINDU_DISPLAY_SPI_MHZ);
+    ESP_LOGI(TAG, "display ready (I2C 0x%02X, untested on hardware)", CONFIG_BINDU_DISPLAY_I2C_ADDR);
     return ESP_OK;
 }
 

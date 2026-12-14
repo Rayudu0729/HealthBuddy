@@ -1,13 +1,13 @@
 #pragma once
 
-// Tiny 4-bit grayscale graphics on one 128x128 framebuffer (color 0 = off .. 15 = full).
+// Tiny 1-bit graphics on one 128x64 framebuffer (color 0 = off, non-zero = on).
 
 #include <stdint.h>
 
 #define GFX_W 128
-#define GFX_H 128
+#define GFX_H 64
 
-uint8_t *gfx_fb(void);   // 8 KB, layout as in ssd1327.h
+uint8_t *gfx_fb(void);   // 1 KB, layout as in oled1bit.h (page order)
 void gfx_clear(void);
 void gfx_pixel(int x, int y, uint8_t c);
 void gfx_fill_rect(int x, int y, int w, int h, uint8_t c);

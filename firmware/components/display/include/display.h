@@ -1,9 +1,9 @@
 #pragma once
 
-// 1.5" 128x128 SSD1327 OLED (watch board). One display task owns the panel; the
-// display_show_*() calls only store the request and wake that task, so they never block
-// and are safe from any task (not from ISR). Everything is a no-op when
-// CONFIG_BINDU_DISPLAY_ENABLE is off or the OLED pins are -1 (forearm board).
+// 0.96"/1.3" 128x64 mono OLED module (SSD1306 or SH1106) on the shared I2C bus. One display
+// task owns the panel; the display_show_*() calls only store the request and wake that task,
+// so they never block and are safe from any task (not from ISR). Everything is a no-op when
+// CONFIG_BINDU_DISPLAY_ENABLE is off or nothing ACKs at the configured address.
 // Priority: a running fall countdown is never covered by another screen.
 // Untested on hardware.
 
@@ -35,5 +35,5 @@ void display_show_alert(display_alert_t kind, int value);
 void display_show_vitals(void);
 void display_show_call(display_call_t state);
 
-void display_sleep(bool sleep);        // panel off + 15 V off / back on
+void display_sleep(bool sleep);        // panel off (controller sleep, charge pump off) / back on
 void display_set_contrast(uint8_t contrast);

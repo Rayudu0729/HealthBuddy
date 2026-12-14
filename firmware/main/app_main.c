@@ -39,7 +39,7 @@ void app_main(void)
     ESP_ERROR_CHECK(power_init());
     ESP_ERROR_CHECK(voice_init());
     ESP_ERROR_CHECK(sync_init());
-    ESP_ERROR_CHECK(display_init()); // after sync/power: the clock reads link + battery; no-op without OLED pins
+    ESP_ERROR_CHECK(display_init()); // after sync/power: the clock reads link + battery; non-fatal; display stays off if no OLED ACKs
     ESP_ERROR_CHECK(strap_init());   // after sync: it reports through the uplink
     ESP_ERROR_CHECK(vitals_init());  // probes the MAX30102 in its own task; absent sensor is not an error
     ESP_ERROR_CHECK(obstacle_init()); // probes the VL53L1X in its own task; absent sensor is not an error

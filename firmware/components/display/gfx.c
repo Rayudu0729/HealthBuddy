@@ -4,7 +4,7 @@
 #include <string.h>
 #include "gfx.h"
 
-static uint8_t s_fb[GFX_W * GFX_H / 2];
+static uint8_t s_fb[GFX_W * GFX_H / 8];   // OLED page order: byte (y/8)*W + x, bit y&7
 
 // Classic 5x7 font, ASCII 0x20..0x7E, 5 columns per glyph, bit 0 = top row.
 static const uint8_t FONT5X7[95][5] = {
@@ -61,9 +61,9 @@ void gfx_pixel(int x, int y, uint8_t c)
     if ((unsigned)x >= GFX_W || (unsigned)y >= GFX_H) {
         return;
     }
-    uint8_t *p = &s_fb[y * (GFX_W / 2) + x / 2];
-    c &= 0x0F;
-    *p = (x & 1) ? (uint8_t)((*p & 0xF0) | c) : (uint8_t)((*p & 0x0F) | (c << 4));
+    uint8_t *p = &s_fb[(y >> 3) * GFX_W + x];
+    uint8_t bit = (uint8_t)(1u << (y & 7));
+    *p = c ? (uint8_t)(*p | bit) : (uint8_t)(*p & ~bit);
 }
 
 void gfx_fill_rect(int x, int y, int w, int h, uint8_t c)

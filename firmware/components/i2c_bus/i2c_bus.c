@@ -56,13 +56,18 @@ esp_err_t i2c_bus_probe(uint8_t addr)
 
 esp_err_t i2c_bus_add_device(uint8_t addr, i2c_master_dev_handle_t *out)
 {
+    return i2c_bus_add_device_hz(addr, I2C_BUS_FREQ_HZ, out);
+}
+
+esp_err_t i2c_bus_add_device_hz(uint8_t addr, uint32_t scl_hz, i2c_master_dev_handle_t *out)
+{
     if (s_bus == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
     i2c_device_config_t dev = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = addr,
-        .scl_speed_hz = I2C_BUS_FREQ_HZ,
+        .scl_speed_hz = scl_hz,
     };
     return i2c_master_bus_add_device(s_bus, &dev, out);
 }

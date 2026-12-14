@@ -119,35 +119,8 @@ menu "Bindu pin allocation"
             Back pad GPIO39. The driver only listens (NMEA defaults of the NEO-6M);
             wire it to send UBX configuration later, or set -1 to leave it free.
 
-    config BINDU_PIN_OLED_SCLK
-        int "OLED SPI SCLK (panel D0), -1 = no display"
-        range -1 48
-        default 14 if BINDU_BOARD_WATCH_V1
-        default -1
-
-    config BINDU_PIN_OLED_MOSI
-        int "OLED SPI MOSI (panel D1), -1 = no display"
-        range -1 48
-        default 15 if BINDU_BOARD_WATCH_V1
-        default -1
-
-    config BINDU_PIN_OLED_DC
-        int "OLED D/C#, -1 = no display"
-        range -1 48
-        default 16 if BINDU_BOARD_WATCH_V1
-        default -1
-
-    config BINDU_PIN_OLED_RES
-        int "OLED RES# (pulled down: in reset until firmware), -1 = no display"
-        range -1 48
-        default 17 if BINDU_BOARD_WATCH_V1
-        default -1
-
-    config BINDU_PIN_OLED_VCC_EN
-        int "OLED 15 V boost enable (TPS61040 EN), -1 = not wired"
-        range -1 48
-        default 18 if BINDU_BOARD_WATCH_V1
-        default -1
+    # OLED: I2C on the shared bus (display menu), no own pins. Watch v1: GPIO14..18 (the old
+    # SPI OLED SCLK/MOSI/DC/RES/CS) are free now.
 
     config BINDU_PIN_AMP_SD
         int "MAX98357A SD_MODE (low = shutdown), -1 = not wired"

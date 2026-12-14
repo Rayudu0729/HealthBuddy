@@ -1,28 +1,48 @@
-menu "Bindu display (SSD1327 OLED)"
+menu "Bindu display (I2C OLED)"
 
     config BINDU_DISPLAY_ENABLE
-        bool "Enable the 1.5in 128x128 SSD1327 OLED"
-        default y if BINDU_BOARD_WATCH_V1
-        default n
+        bool "Enable the 128x64 I2C OLED module"
+        default y
         help
-            4-wire SPI, 4-bit grayscale, 15 V panel supply from the TPS61040 boost
-            (BINDU_PIN_OLED_VCC_EN). Pins come from the "Bindu pin allocation" menu;
-            if any of SCLK / MOSI / DC / RES is -1 the display stays off (no-op).
-            Untested on hardware.
+            0.96in / 1.3in 128x64 monochrome OLED, 4-pin I2C header (VCC 3.3 V, GND,
+            SCL, SDA) on the shared I2C bus (BINDU_PIN_I2C_SDA / SCL, with the MPU-6050,
+            DRV2605L, MAX30102 and VL53L1X). The module has its own charge pump.
+            At boot the address is probed; if nothing ACKs the display stays off and
+            boot continues. Untested on hardware.
 
-    config BINDU_DISPLAY_SPI_HOST
-        int "SPI host (2 = SPI2, 3 = SPI3)"
+    choice BINDU_DISPLAY_CTRL
+        prompt "OLED controller"
         depends on BINDU_DISPLAY_ENABLE
-        range 2 3
-        default 2
-
-    config BINDU_DISPLAY_SPI_MHZ
-        int "SPI clock (MHz)"
-        depends on BINDU_DISPLAY_ENABLE
-        range 1 20
-        default 10
+        default BINDU_DISPLAY_CTRL_SSD1306
         help
-            SSD1327 serial clock limit is 10 MHz (100 ns cycle) per the datasheet.
+            Most 0.96in modules are SSD1306; many 1.3in modules are SH1106. With the
+            wrong choice the image is shifted by 2 columns (garbage at one edge) or
+            stays dark: switch here.
+
+        config BINDU_DISPLAY_CTRL_SSD1306
+            bool "SSD1306 (charge pump 8Dh 14h, column offset 0)"
+        config BINDU_DISPLAY_CTRL_SH1106
+            bool "SH1106 (DC-DC ADh 8Bh, 132-column RAM, column offset 2)"
+    endchoice
+
+    config BINDU_DISPLAY_I2C_ADDR
+        hex "I2C address (7-bit)"
+        depends on BINDU_DISPLAY_ENABLE
+        range 0x3C 0x3D
+        default 0x3C
+        help
+            0x3C on most modules; 0x3D if the address jumper/resistor (SA0) is moved.
+            Some boards print the 8-bit form (0x78 / 0x7A).
+
+    config BINDU_DISPLAY_I2C_HZ
+        int "OLED SCL clock (Hz)"
+        depends on BINDU_DISPLAY_ENABLE
+        range 100000 400000
+        default 400000
+        help
+            Per-device clock on the shared bus (the sensors keep 100 kHz). Frames go
+            out in 32-byte chunks, so a sensor read waits at most ~1 ms at 400 kHz.
+            Drop to 100000 if the bench shows errors (weak pull-ups, long wires).
 
     config BINDU_DISPLAY_CONTRAST
         int "Default contrast (0..255)"
