@@ -1,0 +1,32 @@
+ERC report (2026-12-14T12:06:31, Encoding UTF8)
+Report includes: Errors, Warnings, Exclusions
+
+***** Sheet /
+
+***** Sheet /power/
+
+***** Sheet /mcu/
+
+***** Sheet /modem/
+
+***** Sheet /display/
+
+***** Sheet /audio/
+[pin_to_pin]: Pins of type Unspecified and Power input are connected
+    ; warning
+    @(121.92 mm, 60.96 mm): Symbol U9 Pin 17 [PAD, Unspecified, Line]
+    @(121.92 mm, 60.96 mm): Symbol #PWR103 Pin 1 [Power input, Line]
+
+***** Sheet /sensors/
+
+***** Sheet /haptics/
+
+***** Sheet /ui_usb/
+
+ ** ERC messages: 1  Errors 0  Warnings 1
+
+ ** Ignored checks:
+    - Global label only appears once in the schematic
+    - Four connection points are joined together
+    - SPICE model issue
+    - Assigned footprint doesn't match footprint filters
