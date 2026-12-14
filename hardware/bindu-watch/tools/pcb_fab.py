@@ -32,9 +32,9 @@ JLC_ROT = [
 ]
 
 # Component heights (mm) for mech.json / stack checks (datasheet nominal max)
-HEIGHT = {"U1": 3.1, "U2": 2.4, "J1": 3.26, "J2": 1.35, "J3": 1.25, "J4": 1.25, "J5": 2.95, "J6": 2.0,
+HEIGHT = {"U1": 3.1, "U2": 2.4, "J1": 3.26, "J2": 1.35, "J3": 1.25, "J4": 1.25, "J5": 2.95, "J6": 2.95,
           "U13": 1.56, "U17": 1.55, "U10": 1.0, "SW1": 2.0, "SW2": 2.0, "SW3": 2.0, "SW4": 2.0,
-          "LED1": 0.8, "BZ1": 2.0, "C4": 2.1, "C17": 2.1, "C18": 2.1, "L3": 1.5}
+          "LED1": 0.8, "BZ1": 2.0, "C4": 2.1, "C17": 2.1, "C18": 2.1}
 
 def gerbers(b):
     gdir = os.path.join(OUT, "gerbers"); os.makedirs(gdir, exist_ok=True)
@@ -132,7 +132,7 @@ def mech(b):
     m["frame"] = ("x from the board's left (9 o'clock) edge towards 3 o'clock, y from the top (12 o'clock) edge "
                   "towards 6 o'clock, viewed from the display side; z = 0 at the PCB top surface (battery side), "
                   "+z towards the OLED, PCB bottom (skin side) at z = -%.1f" % THICK)
-    m["stack_top_to_skin"] = ["lens/bezel", "OLED 1.5in panel (FPC to J6)", "502535 LiPo 5.0 mm",
+    m["stack_top_to_skin"] = ["lens/bezel", "SSD1306 0.96in I2C OLED module 27 x 27.5 mm (4-wire cable to J6)", "502535 LiPo 5.0 mm",
                               "foam spacer %.1f mm (parts <= 1.0 mm under the cell)" % BAT_SPACER,
                               "PCB %.1f mm" % THICK, "bottom parts <= 2.4 mm (A7672S), MAX30102 1.55 mm at the window", "case back"]
     m["board"] = OrderedDict(outline="rectangle with rounded corners", size_mm=[BW, BH], corner_radius_mm=CORNER_R,
@@ -172,8 +172,12 @@ def mech(b):
              note="gasket + 1.0 mm hole in the case chin (top frame) above this point"),
         feat("J3", "u.FL LTE (main)", "-z (mates from the skin side)", note="cable to LTE FPC antenna on the 9 o'clock inner wall (opposite the Wi-Fi antenna), >= 3 mm from the PCB GND edge"),
         feat("J4", "u.FL GNSS", "-z (mates from the skin side)", note="cable to passive GNSS FPC antenna on the 12 o'clock inner wall"),
-        feat("J6", "OLED FPC ZIF 25P 0.5 mm", "FPC enters from -y (battery side); OLED tail folds down past the 6 o'clock end of the cell",
-             note="verify insertion side/contact side on the HDGC 0.5K-DX-25PWB drawing and the bought panel"),
+        feat("J6", "OLED module cable, JST-SH 4P 1.0 mm right-angle (SM04B-SRSS-TB)",
+             "-y: plug opening faces the battery (12 o'clock); cable plugs in along +y",
+             note="4-wire cable from the module header (6 o'clock edge of the module) passes the 6 o'clock end "
+                  "of the cell; leave >= 4 mm in front of the opening for the plug + cable bend",
+             extra={"pin1_xy_mm": padxy("J6", 1), "pin4_xy_mm": padxy("J6", 4),
+                    "pinout": ["3V3", "GND", "I2C_SCL", "I2C_SDA"]}),
         feat("J5", "battery JST-SH 2P", "+x (plug from the cell side)", note="lead length about 25 mm from the cell's PCM end"),
         feat("LED1", "charge LED (red)", "+z", note="light pipe / translucent spot in the top frame chin"),
         feat("U2", "A7672S LTE module (hand soldered)", "-z (bottom side)", note="hottest part when transmitting; keep a 0.5 mm air gap or thermal pad to the case back, not to the skin window"),
@@ -182,6 +186,21 @@ def mech(b):
         feat("M1", "ERM wire pads", "+z", note="0827 coin ERM on the WROOM can"),
     ]
     m["features"] = feats
+    MOD_W, MOD_H = 27.0, 27.5
+    bat_end = BATTERY_ZONE[3] - Y0
+    m["display_module"] = OrderedDict(
+        part="0.96in 128x64 SSD1306 I2C OLED module (own charge pump, 3.3 V, address 0x3C)",
+        pcb_size_mm=[MOD_W, MOD_H], mounting_holes=4,
+        header="4-pin 2.54 mm V1, V2, SCL, SDA -> J6 3V3, GND, I2C_SCL, I2C_SDA. V1/V2 = VCC/GND order differs "
+               "between vendors: check with a multimeter before wiring (PLAN 13)",
+        j6_xy_mm=[round(P(b.FindFootprintByReference("J6").GetPosition().x) - X0, 3),
+                  round(P(b.FindFootprintByReference("J6").GetPosition().y) - Y0, 3)],
+        suggested_xy_bbox_mm=[round(BW / 2 - MOD_W / 2, 2), round(bat_end - MOD_H, 2), round(BW / 2 + MOD_W / 2, 2), round(bat_end, 2)],
+        header_edge="6 o'clock (+y), nearest J6; rotate the image 180 deg in firmware if needed (SSD1306 0xA1/0xC8)",
+        z_bottom_mm=round(BAT_SPACER + 5.0 + 0.3, 2),
+        note="stacked above the battery, header edge over the 6 o'clock end of the cell; keeps the chin (WROOM "
+             "antenna, y > %.1f) uncovered. Measure the bought module (header offset, glass outline, hole "
+             "positions, thickness incl. header pins) before freezing the case" % (WROOM_ANT_KEEPOUT[1] - Y0))
     m["antennas"] = OrderedDict(
         wifi_ble="WROOM-1 PCB antenna at the 6 o'clock chin, x %.1f-%.1f" % (WROOM_ANT_KEEPOUT[0] - X0, WROOM_ANT_KEEPOUT[2] - X0),
         lte="FPC antenna 698-2700 MHz on the 9 o'clock inner wall, IPEX-1 to J3",

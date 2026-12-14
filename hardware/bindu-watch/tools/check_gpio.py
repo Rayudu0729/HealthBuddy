@@ -10,22 +10,21 @@ from sexp import parse, find, findall
 # PLAN.md section 3: GPIO -> net (None = must stay unconnected)
 EXPECTED = {
     1: "BUZZER", 2: "BTN_SOS", 4: "STRAP_HALL", 5: "I2C_SDA", 6: "I2C_SCL", 7: "I2S_BCLK", 8: "I2S_WS",
-    9: "I2S_MIC_SD", 10: "VBAT_ADC", 11: "BTN_CALL", 12: "IMU_INT", 13: "BTN_CANCEL", 14: "OLED_SCLK",
-    15: "OLED_MOSI", 16: "OLED_DC", 17: "OLED_RES", 18: "OLED_VCC_EN", 21: "AMP_SD", 38: "I2S_AMP_DIN",
+    9: "I2S_MIC_SD", 10: "VBAT_ADC", 11: "BTN_CALL", 12: "IMU_INT", 13: "BTN_CANCEL",
+    21: "AMP_SD", 38: "I2S_AMP_DIN",
     39: "PWR_HOLD", 40: "PWR_BTN_N", 41: "MODEM_EN", 42: "MODEM_PWRKEY", 43: "LTE_TX", 44: "LTE_RX",
     47: "MODEM_DTR", 48: "MODEM_RI", 0: "BOOT", 19: "USB_DN", 20: "USB_DP",
-    3: None, 45: None, 46: None, 35: None, 36: None, 37: None,
+    3: None, 14: None, 15: None, 16: None, 17: None, 18: None, 45: None, 46: None, 35: None, 36: None, 37: None,
 }
 EXPECTED_EN = "ESP_EN"
 # Where each GPIO net must also land (PLAN.md section 3 "function / circuit" column)
 EXPECTED_LOADS = {
     "BUZZER": [("R", None)], "BTN_SOS": [("C", None), ("R", None)], "STRAP_HALL": [("U15", "2"), ("SW5", "1")],
-    "I2C_SDA": [("U12", "24"), ("U11", "3"), ("U13", "9"), ("U17", "3")],
-    "I2C_SCL": [("U12", "23"), ("U11", "2"), ("U13", "10"), ("U17", "2")],
+    "I2C_SDA": [("U12", "24"), ("U11", "3"), ("U13", "9"), ("U17", "3"), ("J6", "4")],
+    "I2C_SCL": [("U12", "23"), ("U11", "2"), ("U13", "10"), ("U17", "2"), ("J6", "3")],
     "I2S_BCLK": [("U10", "4"), ("U9", "16")], "I2S_WS": [("U10", "1"), ("U9", "14")],
     "I2S_MIC_SD": [("U10", "6")], "I2S_AMP_DIN": [("U9", "1")], "IMU_INT": [("U12", "12")],
-    "OLED_SCLK": [("J6", "16")], "OLED_MOSI": [("J6", "17")], "OLED_DC": [("J6", "13")], "OLED_RES": [("J6", "12")],
-    "OLED_VCC_EN": [("U7", "4")], "MODEM_EN": [("U4", "1")], "MODEM_PWRKEY": [("Q4", "1")],
+    "MODEM_EN": [("U4", "1")], "MODEM_PWRKEY": [("Q4", "1")],
     "LTE_TX": [("U14", "13")], "LTE_RX": [("U14", "12")], "MODEM_DTR": [("U14", "11")], "MODEM_RI": [("U14", "10")],
     "PWR_BTN_N": [("Q5", "3")], "PWR_HOLD": [("D2", "2")], "USB_DP": [("J1", "A6"), ("U16", "1")],
     "USB_DN": [("J1", "A7"), ("U16", "3")],

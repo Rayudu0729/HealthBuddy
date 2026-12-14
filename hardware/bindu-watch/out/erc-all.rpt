@@ -1,4 +1,4 @@
-ERC report (2026-12-14T12:06:31, Encoding UTF8)
+ERC report (2026-12-14T23:01:16, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -15,7 +15,7 @@ Report includes: Errors, Warnings, Exclusions
 [pin_to_pin]: Pins of type Unspecified and Power input are connected
     ; warning
     @(121.92 mm, 60.96 mm): Symbol U9 Pin 17 [PAD, Unspecified, Line]
-    @(121.92 mm, 60.96 mm): Symbol #PWR103 Pin 1 [Power input, Line]
+    @(121.92 mm, 60.96 mm): Symbol #PWR081 Pin 1 [Power input, Line]
 
 ***** Sheet /sensors/
 

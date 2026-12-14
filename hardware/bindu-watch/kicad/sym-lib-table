@@ -12,7 +12,6 @@
 	(lib (name "Power_Protection") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Power_Protection.kicad_sym") (options "") (descr ""))
 	(lib (name "RF_Module") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/RF_Module.kicad_sym") (options "") (descr ""))
 	(lib (name "Regulator_Linear") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym") (options "") (descr ""))
-	(lib (name "Regulator_Switching") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Regulator_Switching.kicad_sym") (options "") (descr ""))
 	(lib (name "Sensor") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Sensor.kicad_sym") (options "") (descr ""))
 	(lib (name "Sensor_Audio") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Sensor_Audio.kicad_sym") (options "") (descr ""))
 	(lib (name "Sensor_Distance") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Sensor_Distance.kicad_sym") (options "") (descr ""))

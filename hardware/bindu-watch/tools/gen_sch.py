@@ -76,6 +76,10 @@ class Sheet:
             v = "DNP"
         return self.add(ref, "Device:C_Small", v, fp, {"1": n1, "2": n2}, lcsc=lc, dnp=dnp, mpn=mpn)
 
+    def reserve(self, *refs):
+        """Retired references: never re-used by the auto-numbering (keeps the PCB refs stable)."""
+        self.reserved = getattr(self, "reserved", []) + list(refs)
+
     def TP(self, net):
         return self.add("TP?", "Connector:TestPoint", net, TP_FP, {"1": net}, in_bom=False,
                         note="Test pad, bare copper (not assembled)")
@@ -161,13 +165,13 @@ def build():
     m = S["mcu"] = Sheet("mcu", "MCU: ESP32-S3-WROOM-1-N16R8")
     m.add("U1", "RF_Module:ESP32-S3-WROOM-1", "ESP32-S3-WROOM-1-N16R8", "RF_Module:ESP32-S3-WROOM-1", {
         "1": "GND", "2": "3V3", "3": "ESP_EN", "4": "STRAP_HALL", "5": "I2C_SDA", "6": "I2C_SCL", "7": "I2S_BCLK",
-        "8": "OLED_MOSI", "9": "OLED_DC", "10": "OLED_RES", "11": "OLED_VCC_EN", "12": "I2S_WS", "13": "USB_DN",
+        "8": None, "9": None, "10": None, "11": None, "12": "I2S_WS", "13": "USB_DN",
         "14": "USB_DP", "15": None, "16": None, "17": "I2S_MIC_SD", "18": "VBAT_ADC", "19": "BTN_CALL",
-        "20": "IMU_INT", "21": "BTN_CANCEL", "22": "OLED_SCLK", "23": "AMP_SD", "24": "MODEM_DTR", "25": "MODEM_RI",
+        "20": "IMU_INT", "21": "BTN_CANCEL", "22": None, "23": "AMP_SD", "24": "MODEM_DTR", "25": "MODEM_RI",
         "26": None, "27": "BOOT", "28": None, "29": None, "30": None, "31": "I2S_AMP_DIN", "32": "PWR_HOLD",
         "33": "PWR_BTN_N", "34": "MODEM_EN", "35": "MODEM_PWRKEY", "36": "LTE_RX", "37": "LTE_TX", "38": "BTN_SOS",
         "39": "BUZZER", "40": "GND", "41": "GND"}, lcsc="C2913202",
-        note="GPIO3/45/46 strapping NC; GPIO35-37 octal PSRAM NC")
+        note="GPIO3/45/46 strapping NC; GPIO35-37 octal PSRAM NC; GPIO14-18 spare (old OLED SPI, PLAN 13)")
     m.R("10k", "3V3", "ESP_EN")
     m.C("1u", "ESP_EN", "GND")
     m.R("10k", "3V3", "BOOT")
@@ -258,32 +262,21 @@ def build():
         d.TP(n)
 
     # ---------------- display ----------------
-    o = S["display"] = Sheet("display", "Display: SSD1327 FPC (SPI), 15 V boost")
-    panel = {"1": "GND", "2": "OLED_VCC", "3": "OLED_VCOMH", "4": None, "5": "3V3", "6": "OLED_VDD", "7": "GND",
-             "8": "GND", "9": "GND", "10": "OLED_IREF", "11": "OLED_CS", "12": "OLED_RES", "13": "OLED_DC", "14": "GND",
-             "15": "GND", "16": "OLED_SCLK", "17": "OLED_MOSI", "18": None, "19": "GND", "20": "GND", "21": "GND",
-             "22": "GND", "23": "GND", "24": "OLED_VCC", "25": "GND", "26": "GND", "27": "GND"}
-    o.add("J6", "bindu:SSD1327_FPC25", "OLED FPC 25P 0.5mm", "bindu:FPC-SMD_HDGC_0.5K-DX-25PWB", panel,
-          lcsc="C2911850", mpn="0.5K-DX-25PWB",
-          note="Panel/extension FPC pitch + pin order must be verified on the bought panel (PLAN R6)")
-    o.C("4.7u/25V", "OLED_VCOMH", "GND", fp=C0805)
-    o.C("2.2u", "OLED_VDD", "GND")
-    o.C("1u", "3V3", "GND")
-    o.R("910k", "OLED_IREF", "GND")
-    o.R("0", "OLED_CS", "GND")
-    o.R("10k", "OLED_RES", "GND")
-    o.add("U7", "Regulator_Switching:TPS61040DBV", "TPS61040DBVR", "Package_TO_SOT_SMD:SOT-23-5",
-          {"1": "OLED_SW", "2": "GND", "3": "OLED_FB", "4": "OLED_VCC_EN", "5": "VSYS"}, lcsc="C7722")
-    o.add("L3", "Device:L_Small", "6.8µH", "Inductor_SMD:L_Sunlord_SWPA3015S", {"1": "VSYS", "2": "OLED_SW"},
-          lcsc="C36403", mpn="SWPA3015S6R8MT")
-    o.add("D11", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123", {"1": "OLED_VCC", "2": "OLED_SW"}, lcsc="C8598")
-    o.R("2.2M", "OLED_VCC", "OLED_FB")       # 1.233 V * (1 + 2.2M/200k) = 14.8 V
-    o.R("200k", "OLED_FB", "GND")
-    o.C("22p", "OLED_VCC", "OLED_FB")
-    o.R("100k", "OLED_VCC_EN", "GND")
-    o.C("10u", "VSYS", "GND", fp=C0603)
-    o.C("4.7u/25V", "OLED_VCC", "GND", fp=C0805)
-    o.C("4.7u/25V", "OLED_VCC", "GND", fp=C0805)
+    # 14 Dec 2026 (PLAN 13): 0.96in 128x64 SSD1306 I2C OLED *module* (own charge pump, 3.3 V, 4-pin
+    # 2.54 mm header V1/V2/SCL/SDA) on a short 4-wire cable, on the shared I2C bus (0x3C, next to the
+    # MPU-6050/MAX30102/DRV2605L/VL53L1X; 4.7 k pull-ups R on the sensors sheet).  Replaces the bare
+    # SSD1327 panel + 25P FPC + TPS61040 15 V boost.  GPIO14-18 are spare.  Refs C36-C40, R28-R33, U7,
+    # L3, D11 stay retired so the references of the other sheets (and the PCB) do not shift.
+    o = S["display"] = Sheet("display", "Display: 0.96in SSD1306 I2C OLED module, 4-pin JST-SH")
+    o.reserve("C36", "C37", "C38", "C39", "C40", "R28", "R29", "R30", "R31", "R32", "R33", "U7", "L3", "D11")
+    o.add("J6", "Connector_Generic:Conn_01x04", "OLED module 4P JST-SH",
+          "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
+          {"1": "3V3", "2": "GND", "3": "I2C_SCL", "4": "I2C_SDA"},
+          lcsc="C160404", mpn="SM04B-SRSS-TB(LF)(SN)",
+          note="Cable to the 0.96in SSD1306 module header V1,V2,SCL,SDA: J6.1=3V3, J6.2=GND. "
+               "VERIFY which of V1/V2 is VCC on the bought module with a multimeter before wiring")
+    o.C("10u", "3V3", "GND", fp=C0603, ref="C34")
+    o.C("100n", "3V3", "GND", ref="C35")
 
     # ---------------- audio ----------------
     a = S["audio"] = Sheet("audio", "Audio: I2S mic, MAX98357A amp, buzzer")
@@ -389,6 +382,7 @@ def build():
 def assign_refs(S):
     used = set()
     for sh in S.values():
+        used.update(getattr(sh, "reserved", []))
         for p in sh.parts:
             if not p.ref.endswith("?"):
                 assert p.ref not in used, p.ref
@@ -668,6 +662,7 @@ class Writer:
 ROOT_NOTES = [
     "BINDU WATCH v0.1 - schematic (PLAN.md task 1)",
     "Stack (PLAN 12.1): OLED -> 502535 battery -> PCB; MAX30102 on PCB bottom (skin side).",
+    "Display (PLAN 13, 14 Dec): 0.96in SSD1306 128x64 I2C module on J6 (4P JST-SH, shared I2C bus); no 15 V boost.",
     "U2 A7672S-MANS: DNP for JLC (user hand-reflows); footprint from DS Fig.6/8.",
     "Haptics: ERM (DRV2605L lib 1). ToF faces out of top edge. Strap: Hall U15 + reed SW5 (DNP alt).",
     "Modem voice pins (EAR/MIC) and modem USB/debug go to test pads only.",

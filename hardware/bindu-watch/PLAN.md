@@ -72,7 +72,7 @@ TPS63802 #1        TPS63802 #2          TPS61040            MAX98357A           
    │               │  └── VDD_EXT 1.8 V ─► 1V8_GNSS, TXS0104E A-side/OE
    │               └── UART/DTR/RI ⇄ TXS0104E ⇄ GPIO43/44/47/48 ; PWRKEY ◄ 2N7002 ◄ GPIO42
    ▼
-ESP32-S3-WROOM-1-N16R8 ── SPI ─► SSD1327 1.5" OLED (FPC)  [SCLK14 MOSI15 DC16 RES17]
+ESP32-S3-WROOM-1-N16R8 ── I2C ─► SSD1306 0.96" OLED module (J6, 0x3C, §13)
    ├── I2C (5/6, 4.7 k) ─► MPU-6050, DRV2605L, VL53L1X, ─FFC─► MAX30102 pod (1V8 LDO on main)
    ├── I2S (7/8/9/38) ─► ICS-43434 mic, MAX98357A
    ├── buttons SOS 2, CALL 11, CANCEL 13, PWR 40 (via 2N7002) ; PWR_HOLD 39
@@ -94,15 +94,15 @@ Strapping pins **left alone**:
 - GPIO45: VDD_SPI select. It must be low at boot; keep it NC.
 - GPIO46: boot mode / ROM log. Keep it NC.
 
-Of the remaining 25 usable GPIOs, 21 are assigned, 1 is a test pad and 3 are spare. **15 of the existing firmware defaults are kept unchanged.**
+Of the remaining 25 usable GPIOs, 16 are assigned, 1 is a test pad and 8 are spare (GPIO14–18 freed by §13). **15 of the existing firmware defaults are kept unchanged.**
 
 | GPIO | Net | Function / circuit | Firmware symbol | Change? |
 |---:|---|---|---|---|
 | 1 | BUZZER | 100 Ω to 2N7002 gate (100 k pull-down), buzzer to VSYS, 1N4148W flyback | `BINDU_PIN_BUZZER` | keep 1 |
 | 2 | BTN_SOS | Side tact switch to GND, 10 k to 3V3, 100 nF + 1 k RC | `BINDU_PIN_SOS` | keep 2 |
 | 4 | STRAP_HALL | Hall switch output (active low), internal pull-up. Reed pads DNP | `BINDU_STRAP_GPIO` | keep 4 |
-| 5 | I2C_SDA | 4.7 k to 3V3 (fitted). MPU 0x68, DRV 0x5A, ToF 0x29, MAX30102 0x57 | `BINDU_PIN_I2C_SDA` | keep 5 |
-| 6 | I2C_SCL | same | `BINDU_PIN_I2C_SCL` | keep 6 |
+| 5 | I2C_SDA | 4.7 k to 3V3 (fitted). MPU 0x68, DRV 0x5A, ToF 0x29, MAX30102 0x57, **OLED module 0x3C via J6.4** (§13) | `BINDU_PIN_I2C_SDA` | keep 5 |
+| 6 | I2C_SCL | same; OLED module via J6.3 | `BINDU_PIN_I2C_SCL` | keep 6 |
 | 7 | I2S_BCLK | Mic SCK and amp BCLK | `BINDU_PIN_I2S_BCLK` | keep 7 |
 | 8 | I2S_WS | Mic WS and amp LRCLK | `BINDU_PIN_I2S_WS` | keep 8 |
 | 9 | I2S_MIC_SD | ICS-43434 SD (L/R = GND) | `BINDU_PIN_I2S_MIC_DIN` | keep 9 |
@@ -110,11 +110,7 @@ Of the remaining 25 usable GPIOs, 21 are assigned, 1 is a test pad and 3 are spa
 | 11 | BTN_CALL | Side tact switch to GND, 10 k pull-up (hold-to-talk, double-tap call, press to accept) | `BINDU_PIN_CALL_BUTTON` | keep 11 |
 | 12 | IMU_INT | MPU-6050 INT (motion wake) | `BINDU_PIN_MPU_INT` | keep 12 |
 | 13 | BTN_CANCEL | Side tact switch to GND, 10 k pull-up | `BINDU_PIN_CANCEL` | **3 → 13** (moved off the strapping pin) |
-| 14 | OLED_SCLK | Panel D0 (SPI2 via GPIO matrix) | new `BINDU_PIN_OLED_SCLK` | **new** |
-| 15 | OLED_MOSI | Panel D1 | new `BINDU_PIN_OLED_MOSI` | **new** |
-| 16 | OLED_DC | Panel D/C# | new `BINDU_PIN_OLED_DC` | **new** |
-| 17 | OLED_RES | Panel RES# (10 k pull-down: stays in reset until firmware) | new `BINDU_PIN_OLED_RES` | **new** |
-| 18 | OLED_VCC_EN | TPS61040 EN (100 k pull-down). The 15 V boost is off with the display | new `BINDU_PIN_OLED_VCC_EN` | **new** |
+| 14–18 | – | **Spare, unconnected** (§13: were OLED SPI SCLK/MOSI/DC/RES + boost EN; the display moved to the I2C bus) | remove `BINDU_PIN_OLED_*` | **freed** |
 | 21 | AMP_SD | 1 M to MAX98357A SD_MODE (low = shutdown, about 0.3 V = (L+R)/2) | new `BINDU_PIN_AMP_SD` | **new** |
 | 38 | I2S_AMP_DIN | MAX98357A DIN | `BINDU_PIN_I2S_AMP_DOUT` | keep 38 |
 | 39 | PWR_HOLD | Through a Schottky into the 3V3 regulator EN. Firmware drives it high first thing at boot | new `BINDU_PIN_PWR_HOLD` | **new** |
@@ -129,13 +125,13 @@ Of the remaining 25 usable GPIOs, 21 are assigned, 1 is a test pad and 3 are spa
 | 3, 45, 46 | – | NC (strapping) | – | – |
 | 19 / 20 | USB_DN / USB_DP | USB-C via USBLC6, 90 Ω differential | – | – |
 | EN | ESP_EN | 10 k pull-up + 1 µF (RC reset), test pad | – | – |
-| spare | – | None left. GPIO3 can be used after Kconfig review if needed; GPIO39–42 lose external JTAG (USB-JTAG remains) | – | – |
+| spare | – | GPIO14–18 (§13). GPIO3 can be used after Kconfig review if needed; GPIO39–42 lose external JTAG (USB-JTAG remains) | – | – |
 
 Tied off, with no GPIO:
 - DRV2605L: EN to 3V3, IN/TRIG to GND.
 - VL53L1X: XSHUT to 3V3 through 10 k; GPIO1 goes to a test pad.
 - MAX30102: INT goes to a test pad on the pod (the firmware polls the FIFO).
-- OLED: CS# to GND through 0 Ω (the only device on SPI2).
+- OLED: 0.96" SSD1306 I2C module on J6 (§13): J6.1 3V3, J6.2 GND, J6.3 I2C_SCL, J6.4 I2C_SDA; 10 µF (C34) + 100 nF (C35) at J6.
 - Charger STAT drives the red LED only.
 
 Modem pins used **[DS pin numbers, -MANS table]**:
@@ -330,7 +326,6 @@ Every LCSC number must be verified in the JLC parts search before ordering. "Con
 | Q2 | AO3401A (load share) | SOT-23 | C15127 | Confident | 1 |
 | D1 | B5819W Schottky (VBUS to VSYS) | SOD-123 | C8598 | Fairly confident | 1 |
 | D2, D3 | BAT54C dual Schottky (EN OR) | SOT-23 | search | Unverified | 2 |
-| U7 | TPS61040DBVR (OLED 15 V) + 6.8 µH (Isat ≥ 0.5 A) + Schottky (BAT54/MBR0530) | SOT-23-5 | search | Unverified | 1 |
 | U8 | XC6206P182MR 1.8 V LDO (MAX30102) | SOT-23 | search | Unverified | 1 |
 | U9 | MAX98357AETE+T | TQFN-16 3 × 3 | C910544 | Unverified (carrier) | 1 |
 | U10 | ICS-43434 (alt MSM261S4030H0) I2S mic | LGA 3.5 × 2.65 | search | Unverified | 1 |
@@ -346,7 +341,7 @@ Every LCSC number must be verified in the JLC parts search before ordering. "Con
 | J2 | Nano-SIM push-pull 6P holder (KiCad has GCT SIM8060 / CUI NSIM-2-C footprints) | SMD | search "nano SIM" | Unverified | 1 |
 | J3, J4 | u.FL / IPEX-1 receptacle | SMD | search "U.FL-R-SMT" / "IPEX" | Unverified | 2 |
 | J5 | Battery JST-SH 2P 1.0 mm right-angle | SMD | search "SM02B-SRSS-TB" | Unverified | 1 |
-| J6 | OLED FPC: 25-pad solder land at the panel pitch, **or** 25P ZIF if the panel has an insertion tail | – / SMD | – / search | Depends on panel | 1 |
+| J6 | OLED module cable: JST-SH 4P 1.0 mm right-angle SM04B-SRSS-TB(LF)(SN) (§13); C34 10 µF 0603 + C35 100 nF 0402 on 3V3 | SMD | C160404 | Unverified (check JLC parts search) | 1 |
 | J7, J8 | 6P 0.5 mm FPC ZIF (main + pod) | SMD | search | Unverified | 2 |
 | SW1–SW4 | Side-push SMD tact (SOS, CALL, PWR, CANCEL) | ~3.5 × 2.9 | search | Unverified | 4 |
 | BZ1 | Magnetic buzzer ~2.7 kHz, ≤ 5 × 5 mm (DNP option) | SMD | search | Unverified | 1 |
@@ -360,7 +355,7 @@ Every LCSC number must be verified in the JLC parts search before ordering. "Con
 | C | 10 µF 0603 / 4.7 µF 25 V 0805 (15 V out) / 1 µF 0402 / 100 nF 0402 / 33 pF / 10 pF / 220 nF | – | C19702 / search / C52923 / C1525 / search | Mostly confident | ~45 |
 | R | 0402: 10 k C25744, 100 k C25741, 1 M C26083, 5.1 k C25905, 4.7 k C25900, 0 Ω C17168, 22 Ω, 1 k, 2.2 M/200 k (FB), IREF (panel datasheet) | 0402 | as listed | Mostly confident | ~50 |
 | HAND | LiPo 1S high-rate (402535 / 502535) with JST-SH lead | – | – | – | 1 |
-| HAND | 1511 8 Ω 0.7–1 W speaker; 0827 coin ERM; 1.5" SSD1327 panel; LTE FPC antenna (698–2700 MHz, ≤ 40 × 10 mm, IPEX-1, 50–80 mm 1.13 cable); GNSS FPC antenna (1575 MHz passive, ≤ 25 × 10 mm, IPEX-1); 6P 0.5 mm FFC (≈ 30 mm, contacts per connector orientation); nano-SIM; magnet 3 × 1 mm N52; acrylic windows | – | – | – | – |
+| HAND | 1511 8 Ω 0.7–1 W speaker; 0827 coin ERM; 0.96" 128 × 64 SSD1306 I2C OLED module (≈ 27 × 27.5 mm, 4 holes, 4-pin 2.54 mm header V1/V2/SCL/SDA) + 4-wire JST-SH 1.0 mm pigtail (≈ 60 mm) soldered to its header; LTE FPC antenna (698–2700 MHz, ≤ 40 × 10 mm, IPEX-1, 50–80 mm 1.13 cable); GNSS FPC antenna (1575 MHz passive, ≤ 25 × 10 mm, IPEX-1); 6P 0.5 mm FFC (≈ 30 mm, contacts per connector orientation); nano-SIM; magnet 3 × 1 mm N52; acrylic windows | – | – | – | – |
 
 **Sourcing notes:**
 - If LCSC does not stock the A7672S, JLC can still assemble everything else. The modem is then placed by the user with a hot-air/hot-plate reflow, because the LGA inner pads cannot be soldered with an iron. That is a real risk: see R2.
@@ -449,7 +444,7 @@ Every LCSC number must be verified in the JLC parts search before ordering. "Con
 1. Add `choice BINDU_BOARD` to `components/pins/Kconfig`: `BINDU_BOARD_XIAO_CARRIER` (default) / `BINDU_BOARD_WATCH_V1`. Make the defaults conditional, e.g. `default 13 if BINDU_BOARD_WATCH_V1` / `default 3`.
 2. `pins/Kconfig`:
    - `BINDU_PIN_CANCEL` 3 → **13** (watch).
-   - New: `BINDU_PIN_OLED_SCLK` 14, `_OLED_MOSI` 15, `_OLED_DC` 16, `_OLED_RES` 17, `_OLED_VCC_EN` 18, `BINDU_PIN_AMP_SD` 21, `BINDU_PIN_PWR_HOLD` 39, `BINDU_PIN_PWR_BTN` 40.
+   - New: `BINDU_PIN_AMP_SD` 21 (§13: no OLED pins; the display shares the I2C bus), `BINDU_PIN_PWR_HOLD` 39, `BINDU_PIN_PWR_BTN` 40.
    - Make `BINDU_PIN_GPS_RX/TX` `depends on BINDU_GPS_SOURCE_NEO6M` (today they depend only on `BINDU_GPS_ENABLE`, so the LTE-GNSS build would list GPIO40/39 and clash with PWR_BTN/PWR_HOLD in `pins_check`).
    - Menu title: drop "(XIAO ESP32-S3 Plus)".
 3. `sync/Kconfig` (LTE): new `BINDU_LTE_EN_GPIO` 41, `BINDU_LTE_PWRKEY_GPIO` 42, `BINDU_LTE_DTR_GPIO` 47, `BINDU_LTE_RI_GPIO` 48 (−1 = not wired, for the carrier). TX 43 / RX 44 and UART1 / 115200 are **unchanged**.
@@ -522,3 +517,12 @@ Every LCSC number must be verified in the JLC parts search before ordering. "Con
    - Keep the strap reed input.
    - Calls go over data as now. The modem's voice pins are routed to test pads only.
    - 22 mm strap lugs.
+
+## 13. Display change (14 Dec 2026: user bought a 0.96" I2C OLED; display moved to the shared I2C bus)
+
+- **14 Dec: the user bought a 0.96" 128 × 64 OLED module (SSD1306 class, I2C, address 0x3C; module PCB ≈ 27 × 27.5 mm, 4 mounting holes, 4-pin 2.54 mm header labelled V1, V2, SCL, SDA).** It replaces the bare 1.5" SSD1327 panel (25-pin FPC, TPS61040 15 V boost, IREF/BS straps) and the short-lived 1.3" SH1106 SPI plan. This overrides W15, the TPS61040 rows of §2/§4 and the old J6/U7 BOM lines.
+- Stack stays OLED module → battery → PCB, module header at the 6 o'clock edge. A short 4-wire cable goes to **J6, JST-SH SM04B-SRSS-TB (LCSC C160404, verify)** on the PCB top in the 6 o'clock chin, plug opening facing the battery. JST-SH rather than solder pads: JLC places it, it is keyed, and the module stays removable for bench work and for the V1/V2 check below. Silkscreen: "1=3V3 2=GND / 3=SCL 4=SDA" beside J6 and "3V3" at pin 1.
+- **Before connecting, check the module's power pins with a multimeter.** "V1/V2" does not say which is VCC: vendors ship both VCC-GND-SCL-SDA and GND-VCC-SCL-SDA. Find GND by continuity to the module's ground plane / mounting-hole ring (or the SSD1306 VSS / large cap negative), then wire the cable so the module's VCC lands on J6.1 (3V3) and its GND on J6.2. A reversed supply can kill the module.
+- Nets: J6.1 3V3, J6.2 GND, J6.3 **I2C_SCL**, J6.4 **I2C_SDA**, the same nets as the MPU-6050 (0x68), MAX30102 (0x57), DRV2605L (0x5A) and VL53L1X (0x29); no address clash. The existing 4.7 k pull-ups (sensors sheet) stay. Most modules also carry 4.7–10 k pull-ups to their VCC: in parallel that is ≥ 2.4 k, about 1.4 mA sink at 3.3 V, within the 3 mA I2C limit. Bus capacitance: 5 devices × ≤ 10 pF + about 60 mm of board trace (≈ 10 pF) + module and 60 mm cable (≈ 20 pF) ≈ 80 pF, well under 400 pF, so 400 kHz is fine. Decoupling at J6: C34 10 µF 0603 + C35 100 nF 0402.
+- GPIO14–18 (old OLED SPI + boost EN) are now spare and unconnected. Removed: U7, L3, D11, R28–R33, C36–C40 (references retired so others do not shift).
+- Firmware (not changed here): SSD1306 128 × 64 over the existing I2C bus at 0x3C; drop the `BINDU_PIN_OLED_*` symbols. With the header at 6 o'clock, set segment/COM remap (0xA0/0xC0 vs 0xA1/0xC8) to suit. Module and connector positions for the case are in `out/mech.json` (`display_module`, feature `J6`).

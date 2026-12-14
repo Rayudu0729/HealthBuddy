@@ -767,15 +767,15 @@
 			(embedded_fonts no)
 		)
 	)
-	(label "ERM_P"
-		(at 132.08 35.56 90)
+	(label "ERM_N"
+		(at 132.08 48.26 270)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify right bottom)
 		)
-		(uuid "1d349b83-71c3-48ed-aa94-513fc51995b2")
+		(uuid "21f2f381-8682-4557-88a0-b4d5c286c97b")
 	)
 	(label "ERM_N"
 		(at 55.88 43.18 0)
@@ -785,37 +785,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "34bb2323-b7ea-47fd-b736-97256a7d8ffa")
-	)
-	(label "DRV_REG"
-		(at 78.74 38.1 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "3759a23c-93be-427c-9758-c50bad3e45c0")
-	)
-	(label "ERM_P"
-		(at 55.88 40.64 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "e033040a-3652-445e-9049-030564c4e31d")
-	)
-	(label "ERM_N"
-		(at 132.08 48.26 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "e3583fdd-b644-43da-8c77-dcefdb1b5d96")
+		(uuid "26dd099a-bce5-4019-a3d2-569babfc53d1")
 	)
 	(label "DRV_REG"
 		(at 55.88 50.8 0)
@@ -825,76 +795,37 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e527374e-c693-4d38-bbcf-b3b60663102f")
+		(uuid "42fbe3b6-0dee-43d3-9f93-b827e725042f")
 	)
-	(global_label "VSYS"
-		(shape passive)
-		(at 40.64 35.56 90)
-		(fields_autoplaced yes)
+	(label "DRV_REG"
+		(at 78.74 38.1 90)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify left bottom)
 		)
-		(uuid "0367f63b-852c-4d85-982f-c6ab103a3bdb")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 40.64 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+		(uuid "9ff7a816-8b6f-4a58-bf8b-1254f29f1e8f")
 	)
-	(global_label "I2C_SDA"
-		(shape passive)
-		(at 30.48 40.64 180)
-		(fields_autoplaced yes)
+	(label "ERM_P"
+		(at 55.88 40.64 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right)
+			(justify left bottom)
 		)
-		(uuid "3a296636-3afd-4461-83b0-3964ee903925")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 30.48 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+		(uuid "a529f646-0e03-4113-8d38-619200161323")
 	)
-	(global_label "3V3"
-		(shape passive)
-		(at 30.48 50.8 180)
-		(fields_autoplaced yes)
+	(label "ERM_P"
+		(at 132.08 35.56 90)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify right)
+			(justify left bottom)
 		)
-		(uuid "484c34b3-a32d-43c8-b742-3dffe5d11061")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 30.48 50.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
+		(uuid "b72126c0-09ce-45ab-bd9f-224969261228")
 	)
 	(global_label "VSYS"
 		(shape passive)
@@ -906,9 +837,32 @@
 			)
 			(justify left)
 		)
-		(uuid "5db756e9-c6af-4201-ae64-abfb8a758231")
+		(uuid "11f05e4a-fcb5-432b-b543-5e1ae4e768c8")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 93.98 35.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "VSYS"
+		(shape passive)
+		(at 111.76 35.56 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "3ba49d07-606b-43a5-997c-e02756e94767")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 111.76 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -929,7 +883,7 @@
 			)
 			(justify left)
 		)
-		(uuid "617be0c6-71cb-4266-bf37-a58832f74a0b")
+		(uuid "48a28397-a1df-4a20-be9a-714a6da5e7c4")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 43.18 35.56 0)
 			(hide yes)
@@ -952,7 +906,7 @@
 			)
 			(justify right)
 		)
-		(uuid "9d402a1d-c200-4662-bffc-aa05d9ca1b15")
+		(uuid "4c2e87cf-d700-4518-acf7-1854a21191ef")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 30.48 43.18 0)
 			(hide yes)
@@ -965,9 +919,32 @@
 			)
 		)
 	)
+	(global_label "I2C_SDA"
+		(shape passive)
+		(at 30.48 40.64 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "c62b6b98-bc25-4d3d-bf09-a0e0d06cc32f")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 30.48 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
 	(global_label "VSYS"
 		(shape passive)
-		(at 111.76 35.56 90)
+		(at 40.64 35.56 90)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -975,15 +952,472 @@
 			)
 			(justify left)
 		)
-		(uuid "a6eaa90f-d04a-4df0-b313-3ae5496bbd8b")
+		(uuid "ec5f8a89-6fa0-45d5-96a5-410e9163442d")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 111.76 35.56 0)
+			(at 40.64 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(global_label "3V3"
+		(shape passive)
+		(at 30.48 50.8 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "fe6f1d05-f9f4-4920-9057-79899cf87d93")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 30.48 50.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_Small")
+		(at 78.74 40.64 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0a53a2c3-0bec-4597-b6ea-31673176988c")
+		(property "Reference" "C54"
+			(at 80.01 39.37 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "1µF"
+			(at 80.01 41.91 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 78.74 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 78.74 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor, small symbol"
+			(at 78.74 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C52923"
+			(at 78.74 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" ""
+			(at 78.74 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3ee1f199-5f83-4d72-98bc-5ea61d2b2b5b")
+		)
+		(pin "2"
+			(uuid "2b48e636-45fd-42b1-8c6e-28bb94ec65a7")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "C54")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 43.18 55.88 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "13d5bdd7-2de3-4679-91a0-155eb80840e9")
+		(property "Reference" "#PWR108"
+			(at 43.18 61.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 43.18 59.68 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 43.18 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 43.18 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 43.18 55.88 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f2d04ec6-6683-4218-8f91-db49a1030992")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "#PWR108")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_Small")
+		(at 93.98 38.1 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "21e96bd5-4215-4a33-b5b3-46a507cbb24c")
+		(property "Reference" "C55"
+			(at 95.25 36.83 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "1µF"
+			(at 95.25 39.37 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 93.98 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 93.98 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor, small symbol"
+			(at 93.98 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C52923"
+			(at 93.98 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" ""
+			(at 93.98 38.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "88daef7d-d88c-4387-956a-2f0e72bb8084")
+		)
+		(pin "2"
+			(uuid "79240b70-91b7-40d7-b4cc-30688a6296dd")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "C55")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 111.76 40.64 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2905cb5d-4020-429a-b1fd-a29e9fdba8b7")
+		(property "Reference" "#PWR111"
+			(at 111.76 46.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 111.76 44.44 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 111.76 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 111.76 40.64 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5df695a6-044e-4f7a-964b-17cf2ed4ef43")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "#PWR111")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 78.74 43.18 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "3a961079-9779-4fe5-a398-38e9ddf332e6")
+		(property "Reference" "#PWR109"
+			(at 78.74 49.18 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 78.74 46.98 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 78.74 43.18 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 78.74 43.18 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 78.74 43.18 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bbe8f0c1-c29c-41c2-ba6a-3a8a00f5181c")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "#PWR109")
+					(unit 1)
 				)
 			)
 		)
@@ -998,7 +1432,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp yes)
-		(uuid "2261bd95-7cd0-452d-823e-c3124fb81f11")
+		(uuid "496dfd26-6283-458f-b74f-ce2519089607")
 		(property "Reference" "M1"
 			(at 133.35 39.37 0)
 			(show_name no)
@@ -1099,91 +1533,15 @@
 			)
 		)
 		(pin "1"
-			(uuid "11a9502c-1006-4b90-b9e3-bdb31971255f")
+			(uuid "9939ff80-2600-4a5c-9861-33fed10656d1")
 		)
 		(pin "2"
-			(uuid "43aac887-7645-4572-a124-b972319a1cf8")
+			(uuid "3b6095b1-f139-4267-8c29-c72f5c829727")
 		)
 		(instances
 			(project "bindu-watch"
 				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
 					(reference "M1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 43.18 55.88 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "23ed2814-48cd-4de4-8102-934529a34c0e")
-		(property "Reference" "#PWR130"
-			(at 43.18 61.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 43.18 59.68 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 43.18 55.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 43.18 55.88 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 43.18 55.88 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "5895933d-27d8-4ed1-9e98-df9cd8337677")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "#PWR130")
 					(unit 1)
 				)
 			)
@@ -1199,7 +1557,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "2ba5f1c9-a233-472c-9e5e-fa12d64681ab")
+		(uuid "6f65b4e8-3435-4891-bfb4-acb5f0707e0b")
 		(property "Reference" "C56"
 			(at 113.03 36.83 0)
 			(show_name no)
@@ -1278,15 +1636,91 @@
 			)
 		)
 		(pin "1"
-			(uuid "d2dbffa9-2146-4c33-b055-2da0735250d4")
+			(uuid "2fc89947-c979-4963-99d1-ccc81145d41c")
 		)
 		(pin "2"
-			(uuid "b98fb2ad-1503-4397-9f8c-5e4786451058")
+			(uuid "fb5158e2-784f-45b5-9fed-20fb0c1453cf")
 		)
 		(instances
 			(project "bindu-watch"
 				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
 					(reference "C56")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 30.48 48.26 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "757f0d75-d023-4352-9019-c69d6c3adcc3")
+		(property "Reference" "#PWR107"
+			(at 30.48 54.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 30.48 44.46 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 30.48 48.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 30.48 48.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 30.48 48.26 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3c408c46-39b9-4a0b-9f8e-01c94722ccb0")
+		)
+		(instances
+			(project "bindu-watch"
+				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
+					(reference "#PWR107")
 					(unit 1)
 				)
 			)
@@ -1302,7 +1736,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "3dbc6c5e-84a1-4361-8042-e56d15346570")
+		(uuid "991cf640-4aed-4c24-8525-401dbe5b7e94")
 		(property "Reference" "U11"
 			(at 45.72 31.75 0)
 			(show_name no)
@@ -1392,294 +1826,39 @@
 			)
 		)
 		(pin "1"
-			(uuid "94202f0e-fecd-4ac9-ac22-ca7068159325")
+			(uuid "e19f4af1-5045-4fa2-b5ee-569f2218038d")
 		)
 		(pin "2"
-			(uuid "626f8943-5185-44f7-8971-5a0fbfa44258")
+			(uuid "8ce5ad94-be2d-42e7-915c-2501a9abf72f")
 		)
 		(pin "3"
-			(uuid "657fb73c-b679-46ca-87e4-a0275b7bf8c6")
+			(uuid "000482f8-0420-4add-9c07-ef0f7c2d70e5")
 		)
 		(pin "4"
-			(uuid "851f93ba-cb09-4d2e-8ed9-2c7f203a1744")
+			(uuid "35183f83-e55c-46ce-8675-0ba304a44c03")
 		)
 		(pin "5"
-			(uuid "5907a8f5-1afc-430b-86d3-9ad886cfa97a")
+			(uuid "6529a734-576b-4883-a71b-6a9870080a0a")
 		)
 		(pin "6"
-			(uuid "82917ff8-9909-4173-aa77-bef9ead9519d")
+			(uuid "27375df4-2e95-4f21-bee8-8f9c1c03e5ae")
 		)
 		(pin "7"
-			(uuid "a1d8577f-ad02-4a5e-b6f8-06acbb7445aa")
+			(uuid "05472964-a1a3-4756-aa12-abaae3224f06")
 		)
 		(pin "8"
-			(uuid "1c9a728a-b91e-45a7-9d91-3d5508776936")
+			(uuid "92299725-c749-42ae-830c-da8f3f20e807")
 		)
 		(pin "9"
-			(uuid "46a56a24-264d-42f6-be8e-1e1d9db2d288")
+			(uuid "8b3003a2-37df-412c-badd-f8f3597c2aed")
 		)
 		(pin "10"
-			(uuid "3e1c49b0-5d2f-423e-911b-7256b62a58d6")
+			(uuid "01d2a3be-1a3d-4883-9b7a-7b671a8da597")
 		)
 		(instances
 			(project "bindu-watch"
 				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
 					(reference "U11")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C_Small")
-		(at 78.74 40.64 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "57bb711e-140b-444f-a8e0-18fb2b9cad10")
-		(property "Reference" "C54"
-			(at 80.01 39.37 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "1µF"
-			(at 80.01 41.91 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 78.74 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 78.74 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor, small symbol"
-			(at 78.74 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C52923"
-			(at 78.74 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MPN" ""
-			(at 78.74 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a397aa6f-4253-49ca-b37b-36f69b3111fe")
-		)
-		(pin "2"
-			(uuid "239c095a-be69-45db-9d3a-c1298726ee5e")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "C54")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 30.48 48.26 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "5d495668-8de3-4a06-8fea-090163cee8c0")
-		(property "Reference" "#PWR129"
-			(at 30.48 54.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 30.48 44.46 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 30.48 48.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 30.48 48.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 30.48 48.26 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "346db902-49e4-413c-9cd0-13284067495a")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "#PWR129")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 78.74 43.18 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "76aa2355-544a-4703-864d-bc27bfe3fb98")
-		(property "Reference" "#PWR131"
-			(at 78.74 49.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 78.74 46.98 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 78.74 43.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 78.74 43.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 78.74 43.18 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "74d33ef8-18bb-4c22-9a07-665cfa42aa5d")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "#PWR131")
 					(unit 1)
 				)
 			)
@@ -1695,8 +1874,8 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "7f3d3e1f-37ad-4603-a46a-fea8e4d6698e")
-		(property "Reference" "#PWR132"
+		(uuid "c24f61f9-749e-4d6e-b108-16f9a6aa4bcd")
+		(property "Reference" "#PWR110"
 			(at 93.98 46.64 0)
 			(hide yes)
 			(show_name no)
@@ -1750,191 +1929,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "90e7a2f2-64df-4c64-b664-8137f3f92871")
+			(uuid "a23635d2-3fda-4407-8633-d7c5686b88fa")
 		)
 		(instances
 			(project "bindu-watch"
 				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "#PWR132")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C_Small")
-		(at 93.98 38.1 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "b7aa01d3-fe92-4597-9d35-2f5fc920edf2")
-		(property "Reference" "C55"
-			(at 95.25 36.83 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "1µF"
-			(at 95.25 39.37 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 93.98 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 93.98 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Unpolarized capacitor, small symbol"
-			(at 93.98 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C52923"
-			(at 93.98 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MPN" ""
-			(at 93.98 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d06b2aa7-f412-48cb-a6df-0b972eefb473")
-		)
-		(pin "2"
-			(uuid "694a4047-51f0-4b09-bbd4-952bc61e841f")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "C55")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 111.76 40.64 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "c50238cd-b8d3-4de5-aacf-922021f776b1")
-		(property "Reference" "#PWR133"
-			(at 111.76 46.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 111.76 44.44 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 111.76 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 111.76 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 111.76 40.64 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "588d88ce-611b-4e0a-8377-67432c8d7367")
-		)
-		(instances
-			(project "bindu-watch"
-				(path "/6b1d2c00-0000-4000-8000-b1ad00000001/285d2ebb-dd1d-5405-bd93-311201c9eb2e"
-					(reference "#PWR133")
+					(reference "#PWR110")
 					(unit 1)
 				)
 			)
