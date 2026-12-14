@@ -1,6 +1,6 @@
 # Phase 3 — Backend and caregiver dashboard
 
-Status: implemented locally with tests; not deployed; not exercised by the real watch. Overview: [current-status](../../docs/current-status.md).
+Status: implemented with tests; deployed to pocket-k3s (https://bindu.rayududev.live); not exercised by the real watch. Overview: [current-status](../../docs/current-status.md).
 
 ## Done
 
@@ -10,12 +10,13 @@ Status: implemented locally with tests; not deployed; not exercised by the real 
 - 6 Dec (later): location + maps link in SMS, MISSED_CALL both ways, native bearer auth, optional FCM push, MCP integrations (Settings → Integrations); dashboard redesign in 6 languages; Capacitor Android/iOS app. None run on a phone or against real services.
 - 12 Dec (in progress): caregiver sign-up, password reset, watch pairing by code, per-watch emergency contacts, sharing by invite. Firmware pairing: code written, untested on hardware.
 - 13 Dec (code only): BLE setup — Wi-Fi provisioning + pairing hand-off over BLE in firmware and app; code pairing kept as fallback. Untested on hardware.
-- Tests: backend 67/67 (pg-mem), app 28/28. `npm run simulate` sends labelled simulated events.
+- 13 Dec: FCM push for SOS / FALL / STRAP_OPEN / MISSED_CALL alerts and BATTERY_LOW events to the watch owner and every caregiver (best-effort; SMS stays primary), invalid tokens removed, Android channel `bindu_alerts`. App id is now `com.rayudu.bindu`. Deployed with FCM enabled; debug APK built.
+- Tests: backend 119/119 (pg-mem), app 61/61. `npm run simulate` sends labelled simulated events.
 
 ## Open
 
 - Session cookie needs `secure` behind HTTPS; SSE reconnect after API restart untested.
 - No real OpenRouter key or watch traffic yet.
-- Caregiver push is code-only (needs Firebase files); no APK built yet.
+- Push not yet confirmed on a real phone. iOS push not done (needs APNs).
 
 Next: [Phase 4](../Phase%204/context.md).

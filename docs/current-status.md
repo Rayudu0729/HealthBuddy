@@ -16,12 +16,12 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - missed-call cue and voice prompt on the watch
   - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
-- **Backend** (tests 67/67 pass): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, optional FCM push (firebase-admin), deploy files in [backend/deploy](../backend/deploy/README.md).
+- **Backend** (tests 119/119 pass; deployed to pocket-k3s, https://bindu.rayududev.live, FCM enabled 13 Dec): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, FCM push (firebase-admin) for SOS/FALL/STRAP_OPEN/BATTERY_LOW/MISSED_CALL to owner + caregivers (SMS stays primary; dead tokens removed), deploy files in [backend/deploy](../backend/deploy/README.md).
 - **Accounts and pairing (12 Dec, in progress):** caregiver sign-up, password reset by email (SMTP optional), Add watch by 6-digit pairing code, up to 5 emergency contacts per watch (SMS to each; `CAREGIVER_SMS_TO` is fallback), sharing a watch by invite. Firmware pairing is code written, untested on hardware.
 - **BLE setup (13 Dec, code only):** app (Android/iOS) finds `BINDU_xxxxxx`, takes the 8-char setup code from serial/sticker, sends Wi-Fi over ESP-IDF BLE provisioning (Security 1), then claims the watch with the pairing code it returns. 6-digit code entry stays as fallback (web, LTE). Untested on hardware and phones; LTE builds have no BLE yet.
 - **MCP integrations:** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant uses the enabled tools. Read-only tools run directly, action tools need a spoken "yes", SOS always wins. Needs `MCP_SECRET_KEY`; SSRF guard. Tested against an in-process server only. See [backend/README](../backend/README.md).
-- **Dashboard** (tests 28/28, lint and build pass): premium Tailwind v4 redesign with motion (reduced-motion safe), light/dark, responsive. UI in en/hi/te/mr/ta/kn with switcher; translations need native review. Screenshots in [docs/ui](ui/). See [app/README](../app/README.md).
-- **Mobile app:** Capacitor 9 Android/iOS projects in `app/`; bearer-token login, local notifications for SOS/FALL/MISSED_CALL, FCM push (Android). `gradlew assembleDebug` needs SDK platform android-37 (only 36 installed here). iOS needs a Mac; iOS push not wired.
+- **Dashboard** (tests 61/61, lint and build pass): premium Tailwind v4 redesign with motion (reduced-motion safe), light/dark, responsive. UI in en/hi/te/mr/ta/kn with switcher; translations need native review. Screenshots in [docs/ui](ui/). See [app/README](../app/README.md).
+- **Mobile app:** Capacitor 9 Android/iOS projects in `app/`, app id `com.rayudu.bindu`; bearer-token login, local notifications, FCM push (Android, channel `bindu_alerts`). Debug APK builds (13 Dec) with JDK 21 (`C:\Program Files\Android\openjdk\jdk-21.0.8`) and `VITE_API_BASE` + `VITE_PUSH_ENABLED=true`. iOS needs a Mac; iOS push not done (needs APNs).
 - **Brand:** dot + pulse-ring logo in teal and gold, icons, splash, branded loaders. Guide: [brand.md](brand.md); images in [docs/brand](brand/).
 
 ## Bench evidence (hardware)
@@ -37,16 +37,15 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 ## Not verified
 
 - The LTE data path and phone apps remain unverified. Verify back-pad GPIOs, fall/obstacle thresholds and main firmware audio levels on hardware.
-- No real OpenRouter, httpSMS, FCM or third-party MCP calls; Docker image not built.
-- No APK built; iOS untouched.
+- No real OpenRouter, httpSMS or third-party MCP calls. FCM is live on the server but no push confirmed on a phone yet.
+- APK built, not yet installed on a phone; iOS untouched.
 - Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
 - SOS GPIO2 read LOW in 20 of 20 idle samples with the internal pull-up enabled; buzzer loudness and motor feel unconfirmed.
 
 ## Still needed from the user
 
 - OpenRouter API key; Android httpSMS gateway phone with SIM.
-- Firebase project files (`google-services.json`, service-account JSON); `MCP_SECRET_KEY`.
-- Android SDK platform 37 for the APK.
+- `MCP_SECRET_KEY`.
 - Optional: NEO-6M GPS (wiring in [firmware/README.md](../firmware/README.md)).
 - Native-speaker review of the hi/te/mr/ta/kn translations.
 

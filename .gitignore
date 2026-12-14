@@ -40,4 +40,5 @@ firmware/diagnostics/pin-check/build-*/
 google-services.json
 GoogleService-Info.plist
 *firebase-adminsdk*.json
+service-account.json
 backend/secrets/
