@@ -1,4 +1,4 @@
-package in.bindu.caregiver;
+package com.rayudu.bindu;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

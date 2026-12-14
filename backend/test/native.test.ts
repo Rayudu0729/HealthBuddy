@@ -3,6 +3,7 @@ import type { AddressInfo } from 'net';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pushMessageFor, startPushNotifier, type PushMessage, type PushSender } from '../src/push';
+import { processOutboxOnce } from '../src/outbox';
 import { ev, setup } from './helpers';
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -158,7 +159,7 @@ describe('push notifier', () => {
   };
   const post = (type: string) => request(c.app).post('/api/v1/events').set(auth(devToken)).send(ev(type));
 
-  it('pushes new SOS/FALL alerts once to the owning caregiver only, not STRAP_OPEN or updates', async () => {
+  it('pushes new SOS/STRAP_OPEN/FALL alerts once to the owning caregiver only, not updates', async () => {
     await register('a@x.io', 'fcm-a');
     await register('b@x.io', 'fcm-b');
     const f = fakeSender();
@@ -170,17 +171,51 @@ describe('push notifier', () => {
     expect(f.sent).toHaveLength(1);
     expect(f.sent[0].tokens).toEqual(['fcm-a']);
     expect(f.sent[0].msg).toMatchObject({
-      title: 'Bindu: SOS', data: { device_id: 'dev-a', alert_id: String(sos.body.alert.id), type: 'SOS' }, tag: `alert-${sos.body.alert.id}`,
+      title: 'Bindu: SOS',
+      data: { device_id: 'dev-a', deviceId: 'dev-a', alert_id: String(sos.body.alert.id), alertId: String(sos.body.alert.id), eventId: sos.body.event.event_id, type: 'SOS' },
+      tag: `alert-${sos.body.alert.id}`,
     });
 
+    wait = f.next();
     await post('STRAP_OPEN');
+    await wait;
     // acknowledging re-publishes the SOS alert (state acknowledged): no second push
     const t = await nativeLogin('a@x.io');
     await request(c.app).post(`/api/v1/alerts/${sos.body.alert.id}/acknowledge`).set(auth(t));
     wait = f.next();
     await post('FALL');
     await wait;
-    expect(f.sent.map((s) => s.msg.data.type)).toEqual(['SOS', 'FALL']);
+    expect(f.sent.map((s) => s.msg.data.type)).toEqual(['SOS', 'STRAP_OPEN', 'FALL']);
+  });
+
+  it('pushes to the owner and every shared caregiver, and for BATTERY_LOW events', async () => {
+    await c.addCaregiver('s@x.io', ['dev-a'], 'caregiver');
+    await register('a@x.io', 'fcm-a');
+    await register('a@x.io', 'fcm-a2');
+    await register('s@x.io', 'fcm-s');
+    await register('b@x.io', 'fcm-b');
+    const f = fakeSender();
+    startPushNotifier({ db: c.db, bus: c.bus, sender: f.sender, onDone: f.onDone });
+    const wait = f.next();
+    const r = await request(c.app).post('/api/v1/events').set(auth(devToken)).send({ ...ev('BATTERY_LOW'), value: 12 });
+    expect(r.status).toBe(201);
+    await wait;
+    expect(f.sent).toHaveLength(1);
+    expect([...f.sent[0].tokens].sort()).toEqual(['fcm-a', 'fcm-a2', 'fcm-s']);
+    expect(f.sent[0].msg.data).toEqual({ device_id: 'dev-a', deviceId: 'dev-a', type: 'BATTERY_LOW', eventId: r.body.event.event_id });
+  });
+
+  it('a throwing push sender never blocks the event response or the SMS', async () => {
+    await register('a@x.io', 'fcm-a');
+    let done: () => void = () => {};
+    const finished = new Promise<void>((r) => { done = r; });
+    const sender: PushSender = { async send() { throw new Error('fcm down'); } };
+    startPushNotifier({ db: c.db, bus: c.bus, sender, onDone: () => done() });
+    const r = await post('SOS');
+    expect(r.status).toBe(201);
+    await finished;
+    expect(await processOutboxOnce(c.outboxOpts)).toBe(1);
+    expect(c.sms.sent).toHaveLength(1);
   });
 
   it('deletes tokens FCM reports as invalid', async () => {

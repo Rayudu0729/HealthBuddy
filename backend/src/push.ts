@@ -1,18 +1,23 @@
+import { readFileSync } from 'fs';
 import type { Bus } from './bus';
 import type { Db } from './db';
 import type { mapAlert } from './repo';
 
 type Alert = ReturnType<typeof mapAlert>;
 
-/** Alert types that get an FCM push to the caregiver's phone. */
-export const PUSH_TYPES = new Set(['SOS', 'FALL', 'MISSED_CALL']);
-/** Only alerts created this recently are pushed (outbox/ack updates re-publish older alerts). */
+/** Alert types that get an FCM push to the owner's and every caregiver's phone. */
+export const PUSH_TYPES = new Set(['SOS', 'FALL', 'STRAP_OPEN', 'MISSED_CALL']);
+/** Plain events (not alerts) that also push. */
+export const PUSH_EVENT_TYPES = new Set(['BATTERY_LOW']);
+/** Android notification channel the app creates. */
+export const ANDROID_CHANNEL = 'bindu_alerts';
+/** Only items created this recently are pushed (outbox/ack updates re-publish older alerts). */
 const MAX_AGE_MS = 10 * 60_000;
 
 export interface PushMessage {
   title: string;
   body: string;
-  /** FCM data payload (string values only); the app opens /devices/<device_id> on tap. */
+  /** FCM data payload (string values only); the app opens /devices/<deviceId> on tap. */
   data: Record<string, string>;
   /** Collapse key / Android tag so repeats of one alert replace each other. */
   tag: string;
@@ -31,19 +36,22 @@ const INVALID_CODES = new Set(['messaging/registration-token-not-registered', 'm
  */
 export async function createFcmSender(serviceAccountFile: string): Promise<PushSender | null> {
   if (!serviceAccountFile) {
-    console.log('[push] FIREBASE_SERVICE_ACCOUNT_FILE not set: push notifications disabled');
+    console.log('push: disabled');
     return null;
   }
+  let projectId = 'unknown';
+  try { projectId = String(JSON.parse(readFileSync(serviceAccountFile, 'utf8')).project_id || 'unknown'); } catch { /* cert() below reports the real problem */ }
   const { initializeApp, cert } = await import('firebase-admin/app');
   const { getMessaging } = await import('firebase-admin/messaging');
   const messaging = getMessaging(initializeApp({ credential: cert(serviceAccountFile) }, 'bindu-push'));
+  console.log(`push: FCM enabled (project ${projectId})`);
   return {
     async send(tokens, msg) {
       const r = await messaging.sendEachForMulticast({
         tokens,
         notification: { title: msg.title, body: msg.body },
         data: msg.data,
-        android: { priority: 'high', collapseKey: msg.tag, notification: { channelId: 'alerts', sound: 'default', tag: msg.tag } },
+        android: { priority: 'high', collapseKey: msg.tag, notification: { channelId: ANDROID_CHANNEL, sound: 'default', tag: msg.tag } },
         apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
       });
       const invalid: string[] = [];
@@ -56,47 +64,60 @@ export async function createFcmSender(serviceAccountFile: string): Promise<PushS
   };
 }
 
-const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', MISSED_CALL: 'Missed call' };
+const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', STRAP_OPEN: 'Watch removed', BATTERY_LOW: 'Low battery', MISSED_CALL: 'Missed call' };
 
-export function pushMessageFor(alert: Alert, deviceName: string): PushMessage {
-  const body = alert.type === 'MISSED_CALL' ? `${deviceName} tried to call you`
-    : alert.type === 'FALL' ? `${deviceName}: possible fall detected. Please check now.`
+/** Alert row or a plain event (BATTERY_LOW); alert_id is set only for alerts. */
+export interface PushSource { id: number; device_id: string; event_id?: string; type: string; value?: number | null }
+
+export function pushMessageFor(src: PushSource | Alert, deviceName: string, isAlert = true): PushMessage {
+  const body = src.type === 'MISSED_CALL' ? `${deviceName} tried to call you`
+    : src.type === 'FALL' ? `${deviceName}: possible fall detected. Please check now.`
+    : src.type === 'STRAP_OPEN' ? `${deviceName}: watch strap opened / watch removed. Please check.`
+    : src.type === 'BATTERY_LOW' ? `${deviceName}: battery low${src.value != null ? ` (${src.value}%)` : ''}. Please charge the watch.`
     : `${deviceName} pressed SOS. Please check now.`;
-  return {
-    title: `Bindu: ${TITLES[alert.type] ?? alert.type}`,
-    body,
-    data: { device_id: alert.device_id, alert_id: String(alert.id), type: alert.type },
-    tag: `alert-${alert.id}`,
-  };
+  const data: Record<string, string> = { device_id: src.device_id, deviceId: src.device_id, type: src.type };
+  if (src.event_id) data.eventId = src.event_id;
+  if (isAlert) { data.alert_id = String(src.id); data.alertId = String(src.id); }
+  return { title: `Bindu: ${TITLES[src.type] ?? src.type}`, body, data, tag: `${isAlert ? 'alert' : 'event'}-${src.id}` };
 }
 
 /**
- * Sends one push per new open SOS / FALL / MISSED_CALL alert to every phone of every caregiver of
- * that device. Listens on the bus, so it covers alerts from /events and from the call server.
+ * Sends one push per new open SOS / FALL / STRAP_OPEN / MISSED_CALL alert and per BATTERY_LOW event to every
+ * registered phone of the device owner and all its shared caregivers (caregiver_devices holds both roles).
+ * Best-effort, fire-and-forget off the bus: it never blocks or fails the event response or the SMS outbox.
  * Returns an unsubscribe function. `onDone` (tests) is called after each send attempt.
  */
 export function startPushNotifier(o: { db: Db; bus: Bus; sender: PushSender; onDone?: () => void }) {
   const q = o.db.query.bind(o.db) as Db['query'];
-  const seen = new Set<number>();
-  const handle = async (alert: Alert) => {
-    const names = await q('SELECT name FROM devices WHERE id = $1', [alert.device_id]);
+  const seen = new Set<string>();
+  const handle = async (src: PushSource, isAlert: boolean) => {
+    const names = await q('SELECT name FROM devices WHERE id = $1', [src.device_id]);
     const { rows } = await q(
       `SELECT p.token FROM push_tokens p JOIN caregiver_devices cd ON cd.caregiver_id = p.caregiver_id
        WHERE cd.device_id = $1`,
-      [alert.device_id],
+      [src.device_id],
     );
     const tokens = [...new Set(rows.map((r: { token: string }) => r.token))];
     if (!tokens.length) return;
-    const { invalid } = await o.sender.send(tokens, pushMessageFor(alert, names.rows[0]?.name || alert.device_id));
+    const { invalid } = await o.sender.send(tokens, pushMessageFor(src, names.rows[0]?.name || src.device_id, isAlert));
     for (const t of invalid) await q('DELETE FROM push_tokens WHERE token = $1', [t]);
   };
-  return o.bus.subscribe((m) => {
-    if (m.kind !== 'alert') return;
-    const a = m.data as Alert;
-    if (!PUSH_TYPES.has(a.type) || a.state !== 'open' || seen.has(a.id)) return;
-    if (!a.created_at || Date.now() - new Date(a.created_at).getTime() > MAX_AGE_MS) return;
-    seen.add(a.id);
+  const fire = (key: string, src: PushSource, isAlert: boolean) => {
+    seen.add(key);
     if (seen.size > 1000) seen.delete(seen.values().next().value!);
-    handle(a).catch((e) => console.error('[push]', e)).finally(() => o.onDone?.());
+    Promise.resolve().then(() => handle(src, isAlert)).catch((e) => console.error('[push]', e)).finally(() => o.onDone?.());
+  };
+  return o.bus.subscribe((m) => {
+    if (m.kind === 'alert') {
+      const a = m.data as Alert;
+      if (!PUSH_TYPES.has(a.type) || a.state !== 'open' || seen.has(`a${a.id}`)) return;
+      if (!a.created_at || Date.now() - new Date(a.created_at).getTime() > MAX_AGE_MS) return;
+      fire(`a${a.id}`, a, true);
+    } else if (m.kind === 'event') {
+      const e = m.data as { id: number; device_id: string; event_id: string; type: string; value: number | null; received_at: string | null };
+      if (!PUSH_EVENT_TYPES.has(e.type) || seen.has(`e${e.id}`)) return;
+      if (!e.received_at || Date.now() - new Date(e.received_at).getTime() > MAX_AGE_MS) return;
+      fire(`e${e.id}`, e, false);
+    }
   });
 }

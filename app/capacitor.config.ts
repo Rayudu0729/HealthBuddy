@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // Native shell for the caregiver dashboard. The web build in dist/ is bundled into the app;
 // the backend URL is baked in at build time with VITE_API_BASE (see README "Mobile app").
 const config: CapacitorConfig = {
-  appId: 'in.bindu.caregiver',
+  appId: 'com.rayudu.bindu',
   appName: 'Bindu',
   webDir: 'dist',
   plugins: {

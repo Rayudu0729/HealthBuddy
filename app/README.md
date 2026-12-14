@@ -42,14 +42,14 @@ Scripts: `npm run build`, `npm run lint`, `npm test`.
 
 ## Mobile app (Capacitor)
 
-The same React build wrapped with Capacitor 9 (`appId` `in.bindu.caregiver`, `webDir` `dist`); projects in `android/` and `ios/`. Untested on a real phone so far.
+The same React build wrapped with Capacitor 9 (`appId` `com.rayudu.bindu`, `webDir` `dist`); projects in `android/` and `ios/`. Untested on a real phone so far.
 
 - **Scripts:** `npm run cap:sync` (build + `npx cap sync`), `npm run cap:android` (open in Android Studio). Needs Node 24+.
 - **Backend URL:** the native build uses `VITE_API_BASE` (baked in at build time; HTTPS for a phone, e.g. the Cloudflare tunnel). The web build ignores it and stays same-origin. Example (PowerShell): `$env:VITE_API_BASE='https://bindu.example.com'; $env:VITE_PUSH_ENABLED='true'; npm run cap:sync`.
 - **Auth:** signs in with `{client:'native'}` and keeps a 30-day bearer token in the webview's localStorage (no cross-origin cookies). SSE and the call WebSocket pass it as `?access_token=`. The backend allows `capacitor://localhost` and `https://localhost` via `NATIVE_ORIGINS`.
 - **Notifications:** SOS / FALL / MISSED_CALL alerts arriving over SSE show a local notification with sound (channel `alerts`); tapping opens the device page. When the OS kills the app, only FCM push reaches the phone.
 - **FCM push (Android, optional):** build with `VITE_PUSH_ENABLED=true` **only** when `android/app/google-services.json` exists (without it registering crashes the app; without the flag the app runs without Firebase). The app posts its token to `POST /api/v1/push/register`; the backend sends with `FIREBASE_SERVICE_ACCOUNT_FILE` (e.g. `backend/secrets/firebase-adminsdk.json`).
-- **Firebase files are git-ignored, never commit them:** `app/android/app/google-services.json`, `app/ios/App/App/GoogleService-Info.plist`, the service-account JSON (`backend/secrets/`, `*firebase-adminsdk*.json`). Get them from the Firebase console (Android app id `in.bindu.caregiver`; Project settings → Service accounts → Generate key).
+- **Firebase files are git-ignored, never commit them:** `app/android/app/google-services.json`, `app/ios/App/App/GoogleService-Info.plist`, the service-account JSON (`backend/secrets/`, `*firebase-adminsdk*.json`). Get them from the Firebase console (Android app id `com.rayudu.bindu`; Project settings → Service accounts → Generate key).
 - **Mic:** Android declares `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` (Capacitor's `BridgeWebChromeClient` asks at runtime when a call starts and grants the WebView request); `POST_NOTIFICATIONS` for Android 13+. iOS has `NSMicrophoneUsageDescription`.
 
 ### Android device

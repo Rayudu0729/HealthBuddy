@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "in.bindu.caregiver"
+    namespace = "com.rayudu.bindu"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "in.bindu.caregiver"
+        applicationId "com.rayudu.bindu"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"

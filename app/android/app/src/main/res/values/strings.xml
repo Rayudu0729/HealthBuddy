@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Bindu</string>
     <string name="title_activity_main">Bindu</string>
-    <string name="package_name">in.bindu.caregiver</string>
-    <string name="custom_url_scheme">in.bindu.caregiver</string>
+    <string name="package_name">com.rayudu.bindu</string>
+    <string name="custom_url_scheme">com.rayudu.bindu</string>
 </resources>

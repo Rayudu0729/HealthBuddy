@@ -176,7 +176,7 @@ Sharing:
 Native app (Capacitor):
 - Auth: login with client "native", then "Authorization: Bearer <token>" on every caregiver request. EventSource/WebSocket can't set headers, so ?access_token=<token> is accepted only on GET /api/v1/stream and the call WebSocket (from a native Origin).
 - CORS: NATIVE_ORIGINS (default capacitor://localhost,https://localhost) get CORS without credentials (Authorization header allowed); DASHBOARD_ORIGIN keeps credentialed CORS; other origins get none. Same-origin web behaviour unchanged.
-- FCM push: each new open SOS / FALL / MISSED_CALL alert (created < 10 min ago) is sent once to every registered phone of the device's caregivers: notification {title, body}, data {device_id, alert_id, type}, Android channel "alerts" (high priority, default sound, tag/collapse key alert-<id>). Tokens FCM reports as unregistered/invalid are deleted.
+- FCM push: each new open SOS / FALL / STRAP_OPEN / MISSED_CALL alert and each BATTERY_LOW event (created < 10 min ago) is sent once to every registered phone of the watch owner and all shared caregivers (best-effort, fire-and-forget; SMS is unaffected). notification {title, body}; data {device_id, deviceId, type, eventId, alert_id, alertId} (alert_id/alertId omitted for BATTERY_LOW); Android channel "bindu_alerts" (high priority, default sound, tag/collapse key alert-<id> or event-<id>). Tokens FCM reports as unregistered/invalid are deleted. Startup logs "push: FCM enabled (project <id>)" or "push: disabled".
 
 Shapes (snake_case, timestamps ISO strings, null when unknown):
 Device = {id, name, last_seen: string|null, status: "online"|"stale"|"offline", open_alerts: number,

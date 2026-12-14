@@ -9,3 +9,8 @@
 backend/.device-token
 backend/deploy/
 app/coverage
+app/android/
+app/ios/
+**/google-services.json
+**/service-account.json
+**/*firebase-adminsdk*.json

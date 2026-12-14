@@ -124,3 +124,13 @@ Logs: `kubectl -n bindu logs deploy/backend -f`. Upgrade: push a new tag, change
 ### NodePort variant (single-node k3s, no ingress/TLS)
 
 `kubectl apply -k backend/deploy/k8s-nodeport` uses image `mrrayudu/bindu-backend:<tag>` (set `newTag`) and exposes the dashboard + API on `http://<node-ip>:30300`. Create the `bindu-secrets` Secret first (see above), then run `seed-job.yaml` with the same image. Plain HTTP: the browser microphone needs HTTPS, so use the ingress variant or a tunnel for in-browser calls.
+
+### Firebase push (FCM, Android)
+
+1. Firebase console → Project settings → Service accounts → **Generate new private key**; save it as `backend/service-account.json` (git-ignored; also excluded from the Docker build context). Cloud Messaging API (V1) must be enabled.
+2. Create the Secret (if it exists: add `--dry-run=client -o yaml | kubectl apply -f -`):
+   `kubectl --context pocket-k3s -n bindu create secret generic bindu-firebase --from-file=service-account.json=backend/service-account.json`
+3. The `k8s-nodeport` overlay mounts it at `/etc/bindu/firebase` and sets `FIREBASE_SERVICE_ACCOUNT_FILE=/etc/bindu/firebase/service-account.json` (for the base `k8s/`, uncomment the volume lines in `backend.yaml`).
+4. Apply; the startup log shows `push: FCM enabled (project <id>)` (`push: disabled` when no file is set).
+
+The Android app needs `app/android/app/google-services.json` for package `com.rayudu.bindu` and a build with `VITE_PUSH_ENABLED=true`. iOS push is not done (needs APNs).

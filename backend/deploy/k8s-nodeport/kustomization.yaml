@@ -8,7 +8,7 @@ resources:
 images:
   - name: ghcr.io/OWNER/bindu-backend
     newName: mrrayudu/bindu-backend
-    newTag: reg-12122356
+    newTag: push-12131700
 patches:
   - target: {kind: Service, name: backend}
     patch: |-
@@ -33,3 +33,18 @@ patches:
       - op: replace
         path: /data/DASHBOARD_ORIGIN
         value: https://bindu.rayududev.live
+      - op: add
+        path: /data/FIREBASE_SERVICE_ACCOUNT_FILE
+        value: /etc/bindu/firebase/service-account.json
+  # Firebase push: mount Secret bindu-firebase (key service-account.json), see ../README.md
+  - target: {kind: Deployment, name: backend}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes
+        value:
+          - name: firebase
+            secret: {secretName: bindu-firebase}
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value:
+          - {name: firebase, mountPath: /etc/bindu/firebase, readOnly: true}

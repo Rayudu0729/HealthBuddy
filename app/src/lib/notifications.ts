@@ -15,7 +15,7 @@ import { isNative } from './platform'
  */
 export const NOTIFY_TYPES = new Set<Alert['type']>(['SOS', 'FALL', 'MISSED_CALL'])
 /** Android notification channel (high importance, default sound); the backend's FCM pushes use it too. */
-export const CHANNEL_ID = 'alerts'
+export const CHANNEL_ID = 'bindu_alerts'
 const MAX_AGE_MS = 10 * 60_000
 const pushBuildEnabled = import.meta.env.VITE_PUSH_ENABLED === 'true'
 
@@ -66,6 +66,18 @@ export function initNotifications(openDevice: (deviceId: string) => void): () =>
       visibility: 1,
       vibration: true,
     }).catch((e) => console.warn('[notify] channel', e))
+    if (pushBuildEnabled) {
+      // Same channel for FCM (the backend sets android.notification.channelId = CHANNEL_ID).
+      PushNotifications.createChannel({
+        id: CHANNEL_ID,
+        name: i18n.t('notify.channelName'),
+        description: i18n.t('notify.channelDesc'),
+        importance: 5,
+        visibility: 1,
+        vibration: true,
+        sound: 'default',
+      }).catch((e) => console.warn('[push] channel', e))
+    }
   }
   // Ask for notification permission up front (Android 13+ POST_NOTIFICATIONS, iOS authorization).
   LocalNotifications.requestPermissions().catch(() => {})

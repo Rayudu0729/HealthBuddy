@@ -23,8 +23,7 @@ createFcmSender(config.firebaseServiceAccountFile).then((sender) => {
   if (!sender) return;
   startPushNotifier({ db, bus, sender });
   pushOn = true;
-  console.log('[push] FCM push enabled');
-}).catch((e) => console.error('[push] FCM init failed, push disabled:', (e as Error).message));
+}).catch((e) => console.error('push: disabled (FCM init failed):', (e as Error).message));
 const app = createApp({ db, bus, config, sessionStore: new PgStore({ pool: db, tableName: 'session' }), pushEnabled: () => pushOn, mailer: createMailer(config.smtp) });
 const worker = startOutboxWorker({ db, sms, bus });
 const server = http.createServer(app);
