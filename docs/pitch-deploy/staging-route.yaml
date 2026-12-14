@@ -1,0 +1,41 @@
+# On "k3s staging": route bindu-pitch.rayududev.live (Cloudflare wildcard tunnel -> Traefik)
+# to the pocket-k3s NodePort 192.168.20.20:30310. Same pattern as bindu-external.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bindu-pitch-external
+  namespace: bindu
+spec:
+  ports:
+  - {name: http, port: 80, targetPort: 30310}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: bindu-pitch-external-1
+  namespace: bindu
+  labels:
+    kubernetes.io/service-name: bindu-pitch-external
+addressType: IPv4
+endpoints:
+- addresses: ["192.168.20.20"]
+ports:
+- {name: http, port: 30310, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bindu-pitch-ingress
+  namespace: bindu
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: bindu-pitch.rayududev.live
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: bindu-pitch-external
+            port: {number: 80}
