@@ -28,6 +28,7 @@
 #include "binduos.h"
 #include "audio.h"
 #include "feedback.h"
+#include "display.h"
 #include "sync.h"
 #include "vitals.h"
 #include "voice.h"
@@ -100,7 +101,17 @@ static void set_state(vstate_t st)
 {
     if (s_state != st) {
         ESP_LOGI(TAG, "%s -> %s", STATE_NAMES[s_state], STATE_NAMES[st]);
+        bool was_call = s_state == ST_RING_IN || s_state == ST_DIALING || s_state == ST_IN_CALL;
         s_state = st;
+        if (st == ST_RING_IN) {
+            display_show_call(DISPLAY_CALL_INCOMING);
+        } else if (st == ST_DIALING) {
+            display_show_call(DISPLAY_CALL_DIALING);
+        } else if (st == ST_IN_CALL) {
+            display_show_call(DISPLAY_CALL_ACTIVE);
+        } else if (was_call) {
+            display_show_call(DISPLAY_CALL_NONE);
+        }
     }
 }
 

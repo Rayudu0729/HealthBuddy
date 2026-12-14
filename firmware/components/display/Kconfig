@@ -1,0 +1,33 @@
+menu "Bindu display (SSD1327 OLED)"
+
+    config BINDU_DISPLAY_ENABLE
+        bool "Enable the 1.5in 128x128 SSD1327 OLED"
+        default y if BINDU_BOARD_WATCH_V1
+        default n
+        help
+            4-wire SPI, 4-bit grayscale, 15 V panel supply from the TPS61040 boost
+            (BINDU_PIN_OLED_VCC_EN). Pins come from the "Bindu pin allocation" menu;
+            if any of SCLK / MOSI / DC / RES is -1 the display stays off (no-op).
+            Untested on hardware.
+
+    config BINDU_DISPLAY_SPI_HOST
+        int "SPI host (2 = SPI2, 3 = SPI3)"
+        depends on BINDU_DISPLAY_ENABLE
+        range 2 3
+        default 2
+
+    config BINDU_DISPLAY_SPI_MHZ
+        int "SPI clock (MHz)"
+        depends on BINDU_DISPLAY_ENABLE
+        range 1 20
+        default 10
+        help
+            SSD1327 serial clock limit is 10 MHz (100 ns cycle) per the datasheet.
+
+    config BINDU_DISPLAY_CONTRAST
+        int "Default contrast (0..255)"
+        depends on BINDU_DISPLAY_ENABLE
+        range 0 255
+        default 127
+
+endmenu

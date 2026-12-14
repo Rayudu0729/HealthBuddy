@@ -7,6 +7,6 @@ idf_component_register(
     SRCS ${srcs}
     INCLUDE_DIRS "include"
     REQUIRES binduos
-    PRIV_REQUIRES audio sync vitals feedback esp_http_client mbedtls fatfs wear_levelling json
+    PRIV_REQUIRES audio sync vitals feedback display esp_http_client mbedtls fatfs wear_levelling json
                   esp_timer esp_event
 )

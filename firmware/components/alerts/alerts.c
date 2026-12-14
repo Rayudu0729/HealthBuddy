@@ -17,6 +17,7 @@
 #include "esp_timer.h"
 #include "binduos.h"
 #include "feedback.h"
+#include "display.h"
 #include "alerts.h"
 #include "sync.h"
 #include "vitals.h"
@@ -101,6 +102,7 @@ static void alert_task(void *arg)
                 if (bindu_get_mode() == BINDU_MODE_ALERT) {
                     ESP_LOGW(TAG, "ALERT mode timed out after %d s - back to DAY", ALERT_MAX_S);
                     bindu_set_mode(BINDU_MODE_DAY);
+                    display_show_clock();
                 }
             }
             // Timeout: one second of the cancel window has passed.
@@ -111,9 +113,11 @@ static void alert_task(void *arg)
                     snprintf(msg, sizeof(msg), "FALL %.1f g", pending_fall_g);
                     send_alert(msg, SYNC_EVT_FALL, pending_fall_g, true);
                     fall_sent = true;
+                    display_show_alert(DISPLAY_ALERT_FALL_QUEUED, 0);
                 } else {
                     ESP_LOGW(TAG, "Fall alert in %d s - press CANCEL", countdown_s);
                     feedback_play(FEEDBACK_FALL_COUNTDOWN_TICK);
+                    display_show_alert(DISPLAY_ALERT_FALL_COUNTDOWN, countdown_s);
                 }
             }
             continue;
@@ -131,6 +135,7 @@ static void alert_task(void *arg)
             countdown_s = FALL_CANCEL_WINDOW_S;
             ESP_LOGW(TAG, "Fall alert in %d s - press CANCEL", countdown_s);
             feedback_play(FEEDBACK_FALL_COUNTDOWN_TICK);
+            display_show_alert(DISPLAY_ALERT_FALL_COUNTDOWN, countdown_s);
             next_tick = xTaskGetTickCount() + pdMS_TO_TICKS(TICK_PERIOD_MS);
             break;
         case BINDU_EVT_CANCEL:
@@ -168,6 +173,7 @@ static void alert_task(void *arg)
             alert_deadline_us = esp_timer_get_time() + (int64_t)ALERT_MAX_S * 1000000;
             feedback_play(FEEDBACK_SOS_CONFIRMED);
             send_alert("SOS", SYNC_EVT_SOS, 0.0f, false);
+            display_show_alert(DISPLAY_ALERT_SOS_QUEUED, 0);
             bindu_publish(BINDU_EVT_SOS_SENT, 0.0f);   // voice: "help is on the way"
             break;
         case BINDU_EVT_MISSED_CALL:
