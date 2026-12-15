@@ -9,8 +9,7 @@ Updated 16 December 2026. Overview: [current-status.md](current-status.md). Orde
 | MAX30102 (Rs 249), mini rocker switch (Rs 25) | Ordered 6 Dec from Robocraze, reported received by 12 Dec |
 | A7670C and LiPo involved in reverse-polarity incident | Out of service. Replacement modem pending |
 | 1.3" SH1106 I2C OLED, white, ×2 (clock display) | To order later ([order list](order-list-2026-12-04.md)) |
-| SIM A7672S LTE + GNSS dev board (KTRON, ₹1,530), replacement modem with calling + GPS | Received 16 Dec, not tested (needs 5 V ≥ 2 A boost and LTE/GNSS antennas; [order list](order-list-2026-12-04.md)) |
-| 5 V boost converter, ≥ 2 A (XL6009 or 5 V 2–3 A USB boost; MT3608 too weak), for A7672S VCC | To buy locally |
+| SIM A7672S LTE + GNSS dev board (KTRON, ₹1,530), replacement modem with calling + GPS | Received 16 Dec, not tested (no boost: LiPo feeds C11+ = module VBAT; needs LTE/GNSS antennas; [order list](order-list-2026-12-04.md)) |
 | LTE antenna, u.FL/IPEX (skip if it came with the KTRON board); micro-SIM (or nano + adapter) with voice + data | To buy locally |
 | LTE call-audio bridge passives ([README](../firmware/README.md), "Modem calls"): 100kΩ ×2, 1kΩ ×2, 4.7kΩ ×1, 47kΩ ×1, 1 µF ×3 (ceramic 105 or 16 V electrolytic), 10 nF ×1 (103); buy 2–3 spares each, ~₹50. Optional perfboard | To buy locally. Only needed for LTE calls through the watch mic/speaker |
 | OpenRouter key | Needed from user |
