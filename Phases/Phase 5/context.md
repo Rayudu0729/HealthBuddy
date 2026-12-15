@@ -1,12 +1,28 @@
 # Phase 5 — Standalone LTE operation
 
-Status: A7670C-LASS smoked after a reversed battery connection and is out of service. Replacement ordered 12 Dec: KTRON SIM A7672S LTE + GNSS dev board (not arrived, not tested). Overview: [current-status](../../docs/current-status.md).
+Status: A7670C-LASS smoked after a reversed battery connection and is out of service. Replacement KTRON SIM A7672S LTE + GNSS dev board arrived 16 Dec; wiring drawn, not powered or tested. Overview: [current-status](../../docs/current-status.md).
 
 ## Done
 
 - A7670C AT-command HTTP transport (UART D6/D7 = GPIO43/44, APN jionet, selected in Kconfig) with the NVS event queue.
 - Modem GNSS (A7672S) as optional GPS source: sync task polls AT+CGNSSPWR/CGNSSINFO, `BINDU_GPS_SOURCE_MODEM`; compile-only, untested.
 - 11 Dec COM17 bench test: [LTE diagnostic](../../firmware/diagnostics/lte-check/) saw zero RX bytes across 12 AT attempts on TX43/RX44. The rebuilt main LTE image reported `modem not answering on UART1 (TX 43, RX 44)`. Local captures: `lte-check-tx43-rx44.log` and `main-lte-tx43-rx44.log`.
+
+## A7672S wiring (16 Dec, untested)
+
+Diagram: [forearm-wiring-lte.svg](../../docs/forearm-wiring-lte.svg). Pin order was read from a photo; verify it against the silkscreen.
+
+| A7672S board | Connect to |
+| --- | --- |
+| VCC (right header) | 5 V boost (≥ 2 A) from LiPo → BMS → switch. KTRON lists 5–12 V input, so a 1S LiPo cannot feed it directly. The boost is not in the parts list. |
+| GND (either header) | common GND |
+| VDD | XIAO 3V3: host logic reference for the board's level shifter |
+| RX / TX | D6 GPIO43 (ESP TX) / D7 GPIO44 (ESP RX), 115200. If AT gets no reply, swap them. |
+| STA, NET, DTR, RI, RST, 1V8, CLK, CS, MOSI, MISO, SCL, SDA | not connected (the board's SCL/SDA are not the XIAO I²C bus) |
+| M±, S± | optional mic and speaker for native modem calls; the firmware has no modem call commands (dial, answer, hang up) yet |
+| U.FL1 / U.FL2 | LTE and GNSS antennas (which is which still to be confirmed; sold separately) |
+
+The firmware never pulses PWRKEY, so the board must power on by itself (NETLIGHT blinking). The battery and BMS must handle about 3 A peaks.
 
 ## Open
 

@@ -26,6 +26,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 ## Bench evidence (hardware)
 
+- **16 Dec, A7672S LTE board arrived** — Full forearm wiring including the modem is drawn in [forearm-wiring-lte.svg](forearm-wiring-lte.svg) (not powered or tested). The modem needs a 5 V boost (≥ 2 A) from the LiPo, which is not in the parts list. See [Phase 5](../Phases/Phase%205/context.md#a7672s-wiring-16-dec-untested).
+
 - **15–16 Dec, forearm OLED** — The 0.96-inch SSD1306 rendered the queued SOS screen and the clock. The clock showed the time after the XIAO joined Wi-Fi. COM17 logged `pin allocation ok (13 pins)` and detected the OLED at `0x3C` at both 400 and 100 kHz. The MPU6050, MAX30102, DRV2605L and VL53L1X were absent in both tests, and a later boot at 100 kHz logged an I²C timeout. See [OLED wiring and bench status](../Phases/Phase%201/context.md#forearm-oled-bench).
 
 - **13 Dec, [pad-finder recheck](../firmware/diagnostics/pad-finder/README.md)** — After solder removal, D7/GPIO44 and D19/GPIO11 read open on the meter and triggered independently. D18/GPIO12 also passed. D11/GPIO38 was confirmed before the repair and booted HIGH afterward. LTE UART operation remains to be tested.
@@ -59,7 +61,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 1. Bench-test the Wi-Fi uplink with the local backend.
 2. Arrange the OpenRouter key, gateway phone, Firebase files and tunnel.
 3. Build the APK and try it on a phone.
-4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone and confirm replacement modem specs before resuming LTE integration.
+4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone, get a 5 V ≥ 2 A boost and antennas, then bench the A7672S over UART.
 
 ## Scope and architecture
 
