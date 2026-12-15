@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1450" viewBox="0 0 1800 1450" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1600" viewBox="0 0 1800 1600" role="img" aria-labelledby="t d">
 <title id="t">Bindu forearm demo: full wiring with A7672S LTE modem</title>
 <desc id="d">XIAO ESP32-S3 Plus wired to SSD1306 OLED, MPU-6050, MAX30102, VL53L1X, DRV2605L with coin motor, buzzer, SOS/CANCEL/CALL buttons, strap reed, INMP441 mic, MAX98357A amp and speaker, and the KTRON SIM A7672S LTE+GNSS board, powered from a 1S LiPo through BMS, switch and 5 V boost.</desc>
-<rect x="0" y="0" width="1800" height="1450" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1800" height="1600" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
 <text x="30" y="46" font-size="28" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Bindu forearm demo — full wiring (XIAO ESP32-S3 Plus + A7672S LTE)</text>
 <text x="30" y="74" font-size="14" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pins follow firmware/README.md (Kconfig defaults). Same-name tags are joined. Untested as a whole: bench-check each block before connecting the next.</text>
 <path d="M30 104 L58 104" fill="none" stroke="#d62839" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -56,8 +56,10 @@
 <rect x="40" y="560" width="270" height="96" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
 <text x="50" y="581" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">5 V boost, ≥ 2 A</text>
 <text x="50" y="600" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">IN+ ← VBAT_SW · IN− ← GND</text>
-<text x="50" y="616" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NOT in parts list — buy one</text>
+<text x="50" y="616" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">not on hand yet: buy locally</text>
 <text x="50" y="632" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(MT3608 is too weak)</text>
+<rect x="232" y="566" width="70" height="20" rx="10" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="267" y="580.5" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">TO BUY</text>
 <path d="M100 656 L100 700" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="60" y="701" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
 <text x="100" y="716.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
@@ -312,6 +314,8 @@
 <text x="1385" y="820" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">one = LTE main, one = GNSS:</text>
 <text x="1385" y="835" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">confirm on Hardware Design PDF</text>
 <text x="1385" y="850" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">antennas sold separately</text>
+<rect x="1385" y="858" width="70" height="20" rx="10" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="1420" y="872.5" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">TO BUY</text>
 <circle cx="1260" cy="470" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="1270" y="474" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">STA</text>
 <path d="M1260 470 L1238 470" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -481,6 +485,8 @@
 <text x="1228" y="1306" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Measure the 3V3 rail before connecting the rest.</text>
 <text x="1216" y="1327" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Nothing on this sheet has been tested together on hardware.</text>
 <rect x="30" y="1280" width="1160" height="150" rx="10" fill="#ffffff" stroke="#c2255c" stroke-width="1.5"/>
+<rect x="1110" y="1290" width="70" height="20" rx="10" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="1145" y="1304.5" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">TO BUY</text>
 <text x="46" y="1304" font-size="13" font-weight="bold" fill="#c2255c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LTE CALL AUDIO BRIDGE — only with tools/sdkconfig.lte-bridge (A7672S has analog audio only). Values are starting points, untested.</text>
 <text x="46" y="1346" font-size="12" font-weight="bold" fill="#0c8599" text-anchor="start" font-family="Arial,Helvetica,sans-serif">caregiver →</text>
 <rect x="140" y="1331" width="80" height="22" rx="11" fill="#495057" stroke="#495057" stroke-width="1"/>
@@ -534,4 +540,16 @@
 <text x="780" y="1402.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">modem M+</text>
 <text x="830" y="1402" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">M− → GND. INMP441 → sigma-delta (16 kHz) → this filter.</text>
 <text x="860" y="1366" font-size="11.5" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Buzzer moves D0 → GPIO42 (MTMS pad) in this build.</text>
+<rect x="30" y="1445" width="1750" height="140" rx="10" fill="#fff9db" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="46" y="1459" width="70" height="20" rx="10" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="81" y="1473.5" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">TO BUY</text>
+<text x="130" y="1472" font-size="14" font-weight="bold" fill="#e8590c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">TO BUY LOCALLY — not on hand yet (docs/parts-list.md)</text>
+<text x="46" y="1501" font-size="13" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Modem (any LTE use)</text>
+<text x="46" y="1525" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• 5 V boost converter, ≥ 2 A (XL6009 or 5 V 2–3 A USB boost; MT3608 too weak) ×1</text>
+<text x="46" y="1545" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• LTE antenna, u.FL/IPEX ×1 (+ GNSS antenna for modem GPS), if not in the KTRON box</text>
+<text x="46" y="1565" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Micro-SIM (or nano + adapter) with voice + data ×1</text>
+<text x="926" y="1501" font-size="13" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Call bridge (LTE calls on watch mic/speaker only)</text>
+<text x="926" y="1525" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Resistors ¼ W: 100k ×2 · 1k ×2 · 4.7k ×1 · 47k ×1</text>
+<text x="926" y="1545" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Capacitors: 1 µF ×3 (ceramic “105” or 16 V electrolytic) · 10 nF “103” ×1</text>
+<text x="926" y="1565" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Buy 2–3 spares each (~₹50). Optional: small perfboard</text>
 </svg>
