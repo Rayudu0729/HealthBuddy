@@ -17,6 +17,23 @@ Status: MPU6050 and VL53L1X work; VL53L1X accuracy unresolved, calibration on ho
 - I²C was intermittent (`ESP_ERR_INVALID_STATE` on ID/data-ready reads); the cause was never isolated. Long runs (314 s, 3,196 samples) had no errors.
 - Raw logs: `data/samples/vl53l1x-2026-11-13-*`, `-11-14-*`, `-11-22-*`. Bench scripts: `firmware/tools/bench/`.
 
+## Forearm OLED bench
+
+The 0.96-inch, 128×64 OLED shares the XIAO ESP32-S3 Plus I²C bus with the MPU6050, MAX30102, DRV2605L and VL53L1X. Wire it with USB and battery disconnected. Use existing bus pull-ups and keep jumpers under 10 cm.
+
+| OLED header | XIAO connection |
+| --- | --- |
+| V1 | GND, verified by continuity to the module's 1− pad |
+| V2 | 3V3 |
+| SCL | D5 / GPIO6 (`BINDU_PIN_I2C_SCL`) |
+| SDA | D4 / GPIO5 (`BINDU_PIN_I2C_SDA`) |
+
+ESP-IDF 5.5.6, HealthBuddy `0fcf45e`, COM17. The bench settings were `BINDU_DISPLAY_ENABLE=y`, `BINDU_DISPLAY_CTRL_SSD1306=y` and `BINDU_DISPLAY_I2C_ADDR=0x3C`. The last bench build used `BINDU_DISPLAY_I2C_HZ=100000` after testing 400000. COM17 showed `pin allocation ok (13 pins)` and `SSD1306 at 0x3C, 100000 Hz`. The SOS screen showed “Alert queued”, “No network” and “Retrying”. The clock later displayed the time.
+
+The initial startup SOS came from an SOS switch wired to ground even when released. Moving the switch wire to a leg that closes only when pressed fixed the continuity check. Subsequent boot captures showed no fresh SOS. A local CANCEL screen fix was built and flashed. The physical CANCEL response, fall countdown and no-finger vitals screen still need verification.
+
+All four other I²C devices failed detection at both OLED clock rates. A later boot at 100 kHz logged `I2C software timeout`. With the XIAO disconnected from the breadboard and powered only by USB, the same meter read approximately 3.7 V at 3V3 and 5.63 V at VBUS. Meter accuracy and actual rail voltage are unresolved. Verify the readings before reconnecting the modules.
+
 ## Open
 
 - Borrow a gray calibration target, follow ST's offset procedure, then verify at 10, 20, 50, 100 and 150 cm.

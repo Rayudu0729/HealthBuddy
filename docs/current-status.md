@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 13 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 16 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -25,6 +25,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - **Brand:** dot + pulse-ring logo in teal and gold, icons, splash, branded loaders. Guide: [brand.md](brand.md); images in [docs/brand](brand/).
 
 ## Bench evidence (hardware)
+
+- **15–16 Dec, forearm OLED** — The 0.96-inch SSD1306 rendered the queued SOS screen and the clock. The clock showed the time after the XIAO joined Wi-Fi. COM17 logged `pin allocation ok (13 pins)` and detected the OLED at `0x3C` at both 400 and 100 kHz. The MPU6050, MAX30102, DRV2605L and VL53L1X were absent in both tests, and a later boot at 100 kHz logged an I²C timeout. See [OLED wiring and bench status](../Phases/Phase%201/context.md#forearm-oled-bench).
 
 - **13 Dec, [pad-finder recheck](../firmware/diagnostics/pad-finder/README.md)** — After solder removal, D7/GPIO44 and D19/GPIO11 read open on the meter and triggered independently. D18/GPIO12 also passed. D11/GPIO38 was confirmed before the repair and booted HIGH afterward. LTE UART operation remains to be tested.
 
