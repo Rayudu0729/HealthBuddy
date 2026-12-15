@@ -1,0 +1,483 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1350" viewBox="0 0 1800 1350" role="img" aria-labelledby="t d">
+<title id="t">Bindu forearm demo: full wiring with A7672S LTE modem</title>
+<desc id="d">XIAO ESP32-S3 Plus wired to SSD1306 OLED, MPU-6050, MAX30102, VL53L1X, DRV2605L with coin motor, buzzer, SOS/CANCEL/CALL buttons, strap reed, INMP441 mic, MAX98357A amp and speaker, and the KTRON SIM A7672S LTE+GNSS board, powered from a 1S LiPo through BMS, switch and 5 V boost.</desc>
+<rect x="0" y="0" width="1800" height="1350" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
+<text x="30" y="46" font-size="28" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Bindu forearm demo — full wiring (XIAO ESP32-S3 Plus + A7672S LTE)</text>
+<text x="30" y="74" font-size="14" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pins follow firmware/README.md (Kconfig defaults). Same-name tags are joined. Untested as a whole: bench-check each block before connecting the next.</text>
+<path d="M30 104 L58 104" fill="none" stroke="#d62839" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="64" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<path d="M114.2 104 L142.2 104" fill="none" stroke="#2b2f36" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="148.2" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M198.4 104 L226.4 104" fill="none" stroke="#e8590c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="232.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">5V boost</text>
+<path d="M319.6 104 L347.6 104" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="353.6" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT (switched)</text>
+<path d="M492.6 104 L520.6 104" fill="none" stroke="#1971c2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="526.6" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M576.8000000000001 104 L604.8000000000001 104" fill="none" stroke="#d4a000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="610.8000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<path d="M661.0000000000001 104 L689.0000000000001 104" fill="none" stroke="#2b8a3e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="695.0000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">ESP TX → modem</text>
+<path d="M826.6000000000001 104 L854.6000000000001 104" fill="none" stroke="#0c8599" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="860.6000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">modem → ESP RX</text>
+<path d="M992.2000000000002 104 L1020.2000000000002 104" fill="none" stroke="#c2255c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1026.2000000000003" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²S</text>
+<path d="M1076.4 104 L1104.4 104" fill="none" stroke="#495057" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1110.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GPIO signal</text>
+<path d="M1230 104 L1244 104 A7 7 0 0 1 1258 104 L1272 104" fill="none" stroke="#495057" stroke-width="3"/>
+<text x="1278" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= crossing, not joined</text>
+<circle cx="1450" cy="104" r="5" fill="#495057"/>
+<text x="1460" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= joined</text>
+<text x="40" y="140" font-size="13" font-weight="bold" fill="#7b2cbf" text-anchor="start" font-family="Arial,Helvetica,sans-serif">POWER</text>
+<rect x="40" y="150" width="270" height="66" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="50" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">1S LiPo 3.7 V</text>
+<text x="50" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">must supply ~3 A peaks (modem 2 A @ 5 V)</text>
+<rect x="40" y="266" width="270" height="66" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="50" y="287" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">BMS (protection)</text>
+<text x="50" y="306" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">B+/B− ← cell · P+/P− → load</text>
+<text x="50" y="322" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">trip current ≥ 3 A</text>
+<path d="M100 216 L100 266" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M250 216 L250 266" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="108" y="246" font-size="11" font-weight="bold" fill="#7b2cbf" text-anchor="start" font-family="Arial,Helvetica,sans-serif">B+</text>
+<text x="258" y="246" font-size="11" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">B−</text>
+<rect x="40" y="382" width="270" height="52" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="50" y="403" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Rocker switch</text>
+<text x="50" y="422" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">in the P+ line</text>
+<path d="M100 332 L100 382" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="108" y="362" font-size="11" font-weight="bold" fill="#7b2cbf" text-anchor="start" font-family="Arial,Helvetica,sans-serif">P+</text>
+<path d="M250 332 L250 382" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="258" y="362" font-size="11" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">P−</text>
+<path d="M250 434 L250 560" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 434 L100 560" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="100" cy="482" r="5" fill="#7b2cbf"/>
+<path d="M100 482 L140 482" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="140" y="471" width="72" height="22" rx="11" fill="#7b2cbf" stroke="#7b2cbf" stroke-width="1"/>
+<text x="176" y="486.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">VBAT_SW</text>
+<rect x="40" y="560" width="270" height="96" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="50" y="581" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">5 V boost, ≥ 2 A</text>
+<text x="50" y="600" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">IN+ ← VBAT_SW · IN− ← GND</text>
+<text x="50" y="616" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NOT in parts list — buy one</text>
+<text x="50" y="632" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(MT3608 is too weak)</text>
+<path d="M100 656 L100 700" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="701" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="100" y="716.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
+<path d="M250 656 L250 700" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="225" y="701" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="245" y="716.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<text x="40" y="750" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Charge: XIAO USB-C (or the BMS input if</text>
+<text x="40" y="765" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">it has one). Never two chargers at once.</text>
+<text x="40" y="790" font-size="13" font-weight="bold" fill="#1f3b57" text-anchor="start" font-family="Arial,Helvetica,sans-serif">XIAO BACK VIEW (USB-C up)</text>
+<rect x="150" y="812" width="40" height="12" rx="3" fill="#c9d3de" stroke="#16263a" stroke-width="1.5"/>
+<rect x="115" y="822" width="120" height="150" rx="8" fill="#1b1b1f" stroke="#0d1b2a" stroke-width="2"/>
+<circle cx="235" cy="838" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="841" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D0</text>
+<circle cx="235" cy="859" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="862" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D1</text>
+<circle cx="235" cy="880" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="883" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D2</text>
+<circle cx="235" cy="901" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="904" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D3</text>
+<circle cx="235" cy="922" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="925" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D4</text>
+<circle cx="235" cy="943" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="946" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D5</text>
+<circle cx="235" cy="964" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="228" y="967" font-size="9" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">D6</text>
+<circle cx="115" cy="838" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="841" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">5V</text>
+<circle cx="115" cy="859" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="862" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
+<circle cx="115" cy="880" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="883" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<circle cx="115" cy="901" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="904" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D10</text>
+<circle cx="115" cy="922" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="925" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D9</text>
+<circle cx="115" cy="943" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="946" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D8</text>
+<circle cx="115" cy="964" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="122" y="967" font-size="9" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D7</text>
+<rect x="231" y="845.5" width="8" height="6" rx="1" fill="#c2255c" stroke="#fff" stroke-width="1"/>
+<text x="245" y="852" font-size="10.5" font-weight="bold" fill="#c2255c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">G38 → amp DIN</text>
+<rect x="231" y="950.5" width="8" height="6" rx="1" fill="#7b2cbf" stroke="#fff" stroke-width="1"/>
+<text x="245" y="950" font-size="10.5" font-weight="bold" fill="#7b2cbf" text-anchor="start" font-family="Arial,Helvetica,sans-serif">G10 = ADC_BAT</text>
+<text x="245" y="963" font-size="10" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(internal, leave)</text>
+<rect x="111" y="929.5" width="8" height="6" rx="1" fill="#495057" stroke="#fff" stroke-width="1"/>
+<text x="105" y="929" font-size="10.5" font-weight="bold" fill="#495057" text-anchor="end" font-family="Arial,Helvetica,sans-serif">G12</text>
+<text x="105" y="941" font-size="9.5" font-weight="normal" fill="#4a5a6e" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MPU INT</text>
+<rect x="111" y="950.5" width="8" height="6" rx="1" fill="#495057" stroke="#fff" stroke-width="1"/>
+<text x="105" y="957" font-size="10.5" font-weight="bold" fill="#495057" text-anchor="end" font-family="Arial,Helvetica,sans-serif">G11 CALL</text>
+<rect x="140" y="930" width="22" height="14" rx="2" fill="#c9a227" stroke="#16263a" stroke-width="1.5"/>
+<text x="151" y="958" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">BAT−</text>
+<rect x="190" y="930" width="22" height="14" rx="2" fill="#c9a227" stroke="#16263a" stroke-width="1.5"/>
+<text x="201" y="958" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">BAT+</text>
+<text x="175" y="870" font-size="8.5" font-weight="normal" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">JTAG / USB</text>
+<text x="175" y="881" font-size="8.5" font-weight="normal" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">pads: unused</text>
+<text x="258" y="420" font-size="11" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">P−</text>
+<rect x="410" y="429" width="182" height="42" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="420" y="450" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Buzzer module</text>
+<text x="420" y="465" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S → D0 · + 3V3 · − GND</text>
+<circle cx="592" cy="450" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<path d="M592 450 L700 450" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="410" y="479" width="182" height="42" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="420" y="500" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SOS button</text>
+<text x="420" y="515" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">other leg → GND (hold 1.5 s)</text>
+<circle cx="592" cy="500" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<path d="M592 500 L700 500" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="410" y="529" width="182" height="42" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="420" y="550" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">CANCEL button</text>
+<text x="420" y="565" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">other leg → GND</text>
+<circle cx="592" cy="550" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<path d="M592 550 L700 550" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="410" y="579" width="182" height="42" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="420" y="600" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Strap reed (N.O.)</text>
+<text x="420" y="615" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">other leg → GND</text>
+<circle cx="592" cy="600" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<path d="M592 600 L700 600" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="790" y="394" width="60" height="20" rx="4" fill="#c9d3de" stroke="#16263a" stroke-width="1.5"/>
+<text x="820" y="408" font-size="10" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">USB-C</text>
+<rect x="700" y="410" width="240" height="410" rx="12" fill="#1f3b57" stroke="#0d1b2a" stroke-width="2"/>
+<text x="820" y="520" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">XIAO</text>
+<text x="820" y="542" font-size="13" font-weight="normal" fill="#dbe4ee" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">ESP32-S3 Plus</text>
+<text x="820" y="560" font-size="11" font-weight="normal" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">top view, USB up</text>
+<circle cx="700" cy="450" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="454" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D0 GPIO1</text>
+<circle cx="700" cy="500" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="504" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D1 GPIO2</text>
+<circle cx="700" cy="550" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="554" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D2 GPIO3</text>
+<circle cx="700" cy="600" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="604" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D3 GPIO4</text>
+<circle cx="700" cy="650" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="654" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D4 GPIO5</text>
+<circle cx="700" cy="700" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="704" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D5 GPIO6</text>
+<circle cx="700" cy="750" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="754" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D6 GPIO43</text>
+<circle cx="940" cy="450" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="454" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">5V</text>
+<circle cx="940" cy="500" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="504" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GND</text>
+<circle cx="940" cy="550" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="554" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<circle cx="940" cy="600" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="604" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GPIO9 D10</text>
+<circle cx="940" cy="650" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="654" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GPIO8 D9</text>
+<circle cx="940" cy="700" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="704" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GPIO7 D8</text>
+<circle cx="940" cy="750" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="930" y="754" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GPIO44 D7</text>
+<rect x="695" y="471" width="10" height="8" rx="1.5" fill="#c2255c" stroke="#fff" stroke-width="1.2"/>
+<text x="710" y="479" font-size="10.5" font-weight="bold" fill="#f7a8c8" text-anchor="start" font-family="Arial,Helvetica,sans-serif">G38</text>
+<path d="M695 475 L690 475" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="618" y="464" width="72" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="654" y="479.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">AMP_DIN</text>
+<rect x="695" y="721" width="10" height="8" rx="1.5" fill="#7b2cbf" stroke="#fff" stroke-width="1.2"/>
+<text x="710" y="729" font-size="10.5" font-weight="bold" fill="#d0b3f0" text-anchor="start" font-family="Arial,Helvetica,sans-serif">G10</text>
+<text x="690" y="729" font-size="10.5" font-weight="bold" fill="#7b2cbf" text-anchor="end" font-family="Arial,Helvetica,sans-serif">ADC_BAT: leave open</text>
+<rect x="935" y="671" width="10" height="8" rx="1.5" fill="#495057" stroke="#fff" stroke-width="1.2"/>
+<text x="930" y="679" font-size="10.5" font-weight="bold" fill="#c9d3de" text-anchor="end" font-family="Arial,Helvetica,sans-serif">G12</text>
+<text x="950" y="679" font-size="10" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">MPU INT (optional)</text>
+<rect x="935" y="721" width="10" height="8" rx="1.5" fill="#495057" stroke="#fff" stroke-width="1.2"/>
+<text x="930" y="729" font-size="10.5" font-weight="bold" fill="#c9d3de" text-anchor="end" font-family="Arial,Helvetica,sans-serif">G11</text>
+<path d="M945 725 L952 725" fill="none" stroke="#495057" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="952" y="714" width="80" height="22" rx="11" fill="#495057" stroke="#495057" stroke-width="1"/>
+<text x="992" y="729.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">CALL_BTN</text>
+<text x="820" y="790" font-size="10.5" font-weight="bold" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">BAT pads (back, centre)</text>
+<circle cx="860" cy="820" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="860" y="808" font-size="10.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">B−</text>
+<circle cx="900" cy="820" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="900" y="808" font-size="10.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">B+</text>
+<path d="M700 650 L390 650 L390 345 L1320 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M700 700 L372 700 L372 330 L1320 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1330" y="334" font-size="12" font-weight="bold" fill="#d4a000" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SCL  D5 / GPIO6</text>
+<text x="1330" y="352" font-size="12" font-weight="bold" fill="#1971c2" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SDA  D4 / GPIO5</text>
+<text x="1330" y="372" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²C 100 kHz, all at 3V3</text>
+<text x="430" y="140" font-size="13" font-weight="bold" fill="#1971c2" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²C BUS — five devices on the same two wires</text>
+<rect x="430" y="150" width="172" height="140" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="440" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OLED 0.96" SSD1306</text>
+<text x="440" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x3C</text>
+<text x="440" y="206" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">V2 → 3V3 · V1 → GND</text>
+<text x="440" y="222" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(check your header labels)</text>
+<circle cx="480" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="540" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="480" y="284" font-size="10.5" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<text x="540" y="284" font-size="10.5" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M480 290 L480 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="480" cy="330" r="5" fill="#d4a000"/>
+<path d="M540 290 L540 323 A7 7 0 0 1 540 337 L540 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="540" cy="345" r="5" fill="#1971c2"/>
+<rect x="615" y="150" width="172" height="140" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="625" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">MPU-6050 (GY-521)</text>
+<text x="625" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x68</text>
+<text x="625" y="206" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VCC 3V3 · GND</text>
+<text x="625" y="222" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">INT → G12 optional</text>
+<circle cx="665" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="725" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="665" y="284" font-size="10.5" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<text x="725" y="284" font-size="10.5" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M665 290 L665 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="665" cy="330" r="5" fill="#d4a000"/>
+<path d="M725 290 L725 323 A7 7 0 0 1 725 337 L725 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="725" cy="345" r="5" fill="#1971c2"/>
+<rect x="800" y="150" width="172" height="140" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="810" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">MAX30102 (heart)</text>
+<text x="810" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x57</text>
+<text x="810" y="206" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VIN 3V3 · GND · INT open</text>
+<text x="810" y="222" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">pull-ups must go to 3V3</text>
+<circle cx="850" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="910" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="850" y="284" font-size="10.5" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<text x="910" y="284" font-size="10.5" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M850 290 L850 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="850" cy="330" r="5" fill="#d4a000"/>
+<path d="M910 290 L910 323 A7 7 0 0 1 910 337 L910 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="910" cy="345" r="5" fill="#1971c2"/>
+<rect x="985" y="150" width="172" height="140" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="995" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VL53L1X (distance)</text>
+<text x="995" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x29</text>
+<text x="995" y="206" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VIN 3V3 · GND</text>
+<text x="995" y="222" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">XSHUT / GPIO1 open</text>
+<circle cx="1035" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="1095" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1035" y="284" font-size="10.5" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<text x="1095" y="284" font-size="10.5" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M1035 290 L1035 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1035" cy="330" r="5" fill="#d4a000"/>
+<path d="M1095 290 L1095 323 A7 7 0 0 1 1095 337 L1095 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="1095" cy="345" r="5" fill="#1971c2"/>
+<rect x="1170" y="150" width="172" height="140" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1180" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">DRV2605L (haptic)</text>
+<text x="1180" y="190" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x5A</text>
+<text x="1180" y="206" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VIN 3V3 · GND · IN open</text>
+<text x="1180" y="222" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OUT+/OUT− → coin motor</text>
+<circle cx="1220" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="1280" cy="290" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1220" y="284" font-size="10.5" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<text x="1280" y="284" font-size="10.5" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M1220 290 L1220 330" fill="none" stroke="#d4a000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1220" cy="330" r="5" fill="#d4a000"/>
+<path d="M1280 290 L1280 323 A7 7 0 0 1 1280 337 L1280 345" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="1280" cy="345" r="5" fill="#1971c2"/>
+<path d="M1342 200 L1440 200" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1342 230 L1440 230" fill="none" stroke="#4a5a6e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1348" y="194" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OUT+</text>
+<text x="1348" y="246" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OUT−</text>
+<circle cx="1480" cy="215" r="36" fill="#dee2e6" stroke="#16263a" stroke-width="1.5"/>
+<text x="1480" y="212" font-size="12" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">coin</text>
+<text x="1480" y="227" font-size="12" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">motor</text>
+<text x="1440" y="272" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">red → OUT+</text>
+<text x="950" y="446" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">← only live on USB; leave open</text>
+<path d="M940 500 L965 500" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="489" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="985" y="504.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M940 550 L965 550" fill="none" stroke="#d62839" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="539" width="40" height="22" rx="11" fill="#d62839" stroke="#d62839" stroke-width="1"/>
+<text x="985" y="554.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<text x="1023" y="555" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">rail: all sensors + modem VDD</text>
+<path d="M940 600 L965 600" fill="none" stroke="#c2255c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="589" width="64" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="997" y="604.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">MIC_SD</text>
+<path d="M940 650 L965 650" fill="none" stroke="#c2255c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="639" width="64" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="997" y="654.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_WS</text>
+<path d="M940 700 L965 700" fill="none" stroke="#c2255c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="689" width="80" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="1005" y="704.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_BCLK</text>
+<path d="M900 820 L900 840 L965 840" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="829" width="72" height="22" rx="11" fill="#7b2cbf" stroke="#7b2cbf" stroke-width="1"/>
+<text x="1001" y="844.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">VBAT_SW</text>
+<path d="M860 820 L860 870 L965 870" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="965" y="859" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="985" y="874.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<text x="965" y="904" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">G10 reads battery % via the board’s own divider: no external resistors</text>
+<text x="1060" y="845" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">→ BAT+ / BAT− pads</text>
+<rect x="690" y="930" width="150" height="42" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="700" y="951" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">CALL / AI button</text>
+<path d="M840 951 L858 951" fill="none" stroke="#495057" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="858" y="940" width="80" height="22" rx="11" fill="#495057" stroke="#495057" stroke-width="1"/>
+<text x="898" y="955.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">CALL_BTN</text>
+<text x="700" y="966" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">other leg → GND</text>
+<rect x="1260" y="430" width="380" height="560" rx="12" fill="#1c4fa0" stroke="#0d2b5e" stroke-width="2"/>
+<text x="1450" y="462" font-size="16" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SIM A7672S  4G + 2G + GNSS</text>
+<text x="1450" y="482" font-size="11.5" font-weight="normal" fill="#cfe0ff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">KTRON board · VCC input 5–12 V · on-board level shifter</text>
+<rect x="1365" y="560" width="170" height="170" rx="6" fill="#f1f3f5" stroke="#adb5bd" stroke-width="1.5"/>
+<text x="1450" y="640" font-size="18" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">A7672S</text>
+<text x="1450" y="662" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">Micro-SIM underneath</text>
+<circle cx="1395" cy="520" r="9" fill="#ffd43b" stroke="#16263a" stroke-width="1.5"/>
+<text x="1411" y="524" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">U.FL1</text>
+<circle cx="1395" cy="790" r="9" fill="#ffd43b" stroke="#16263a" stroke-width="1.5"/>
+<text x="1411" y="794" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">U.FL2</text>
+<text x="1385" y="820" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">one = LTE main, one = GNSS:</text>
+<text x="1385" y="835" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">confirm on Hardware Design PDF</text>
+<text x="1385" y="850" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">antennas sold separately</text>
+<circle cx="1260" cy="470" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="474" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">STA</text>
+<path d="M1260 470 L1238 470" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="474" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1260" cy="510" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="514" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NET</text>
+<path d="M1260 510 L1238 510" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="514" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1260" cy="550" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="554" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">DTR</text>
+<path d="M1260 550 L1238 550" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="554" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1260" cy="590" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="594" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">RI</text>
+<path d="M1260 590 L1238 590" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="594" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1260" cy="630" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="634" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VDD</text>
+<circle cx="1260" cy="670" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="674" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
+<circle cx="1260" cy="710" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="714" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">RX</text>
+<circle cx="1260" cy="750" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="754" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">TX</text>
+<circle cx="1260" cy="790" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="794" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">RST</text>
+<path d="M1260 790 L1238 790" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="794" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1260" cy="830" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1270" y="834" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">1V8</text>
+<path d="M1260 830 L1238 830" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1234" y="834" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<path d="M1260 630 L1252 630" fill="none" stroke="#d62839" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1212" y="619" width="40" height="22" rx="11" fill="#d62839" stroke="#d62839" stroke-width="1"/>
+<text x="1232" y="634.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<text x="1196" y="618" font-size="10.5" font-weight="bold" fill="#d62839" text-anchor="end" font-family="Arial,Helvetica,sans-serif">logic ref</text>
+<path d="M1260 670 L1252 670" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1212" y="659" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="1232" y="674.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M940 750 L1218 750 A7 7 0 0 1 1232 750 L1260 750" fill="none" stroke="#0c8599" stroke-width="3.5" stroke-linecap="round"/>
+<text x="1000" y="768" font-size="11.5" font-weight="bold" fill="#0c8599" text-anchor="start" font-family="Arial,Helvetica,sans-serif">D7 GPIO44 = ESP RX  ←  modem TX</text>
+<path d="M700 750 L660 750 L660 995 L1225 995 L1225 710 L1260 710" fill="none" stroke="#2b8a3e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="940" y="1013" font-size="11.5" font-weight="bold" fill="#2b8a3e" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">D6 GPIO43 = ESP TX  →  modem RX   (115200 baud, UART1)</text>
+<circle cx="1640" cy="520" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="524" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">CLK</text>
+<path d="M1640 520 L1660 520" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="524" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="558" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="562" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">CS</text>
+<path d="M1640 558 L1660 558" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="562" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="596" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="600" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MOSI</text>
+<path d="M1640 596 L1660 596" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="600" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="634" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="638" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MISO</text>
+<path d="M1640 634 L1660 634" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="638" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="672" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="676" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">M−</text>
+<path d="M1640 672 L1660 672" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="1640" cy="710" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="714" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">M+</text>
+<path d="M1640 710 L1660 710" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="1640" cy="748" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="752" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">S−</text>
+<path d="M1640 748 L1660 748" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="1640" cy="786" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="790" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">S+</text>
+<path d="M1640 786 L1660 786" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="1640" cy="824" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="828" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<path d="M1640 824 L1660 824" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="828" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="862" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="866" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M1640 862 L1660 862" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1666" y="866" font-size="11" font-weight="bold" fill="#9aa5b1" text-anchor="start" font-family="Arial,Helvetica,sans-serif">n.c.</text>
+<circle cx="1640" cy="900" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="904" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M1640 900 L1660 900" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1660" y="889" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="1680" y="904.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<circle cx="1640" cy="938" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1630" y="942" font-size="12" font-weight="bold" fill="#fff" text-anchor="end" font-family="Arial,Helvetica,sans-serif">VCC</text>
+<path d="M1640 938 L1660 938" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1660" y="927" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="1700" y="942.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
+<text x="1666" y="669" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">optional: own mic +</text>
+<text x="1666" y="684" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">speaker for native</text>
+<text x="1666" y="699" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">calls (no firmware yet)</text>
+<text x="1700" y="832" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">← modem I²C,</text>
+<text x="1700" y="846" font-size="10.5" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NOT XIAO bus</text>
+<text x="1260" y="1030" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pin order read from your photo; verify against the silkscreen before soldering.</text>
+<text x="380" y="1052" font-size="13" font-weight="bold" fill="#c2255c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">AUDIO (I²S, 16 kHz)</text>
+<rect x="380" y="1064" width="270" height="170" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="390" y="1085" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">INMP441 mic</text>
+<text x="640" y="1085" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="end" font-family="Arial,Helvetica,sans-serif">shares BCLK/WS with amp</text>
+<text x="400" y="1106" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SCK</text>
+<path d="M440 1102 L520 1102" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1091" width="80" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="560" y="1106.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_BCLK</text>
+<text x="400" y="1128" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">WS</text>
+<path d="M440 1124 L520 1124" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1113" width="64" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="552" y="1128.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_WS</text>
+<text x="400" y="1150" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SD</text>
+<path d="M440 1146 L520 1146" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1135" width="64" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="552" y="1150.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">MIC_SD</text>
+<text x="400" y="1172" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">L/R</text>
+<path d="M440 1168 L520 1168" fill="none" stroke="#2b2f36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1157" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="540" y="1172.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<text x="400" y="1194" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VDD</text>
+<path d="M440 1190 L520 1190" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1179" width="40" height="22" rx="11" fill="#d62839" stroke="#d62839" stroke-width="1"/>
+<text x="540" y="1194.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">3V3</text>
+<text x="400" y="1216" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M440 1212 L520 1212" fill="none" stroke="#2b2f36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1201" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="540" y="1216.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<rect x="700" y="1064" width="280" height="192" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="710" y="1085" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">MAX98357A amp</text>
+<text x="730" y="1104" font-size="1" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif"></text>
+<text x="714" y="1102" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">DIN</text>
+<path d="M760 1098 L830 1098" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="830" y="1087" width="72" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="866" y="1102.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">AMP_DIN</text>
+<text x="714" y="1124" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">BCLK</text>
+<path d="M760 1120 L830 1120" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="830" y="1109" width="80" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="870" y="1124.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_BCLK</text>
+<text x="714" y="1146" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LRC</text>
+<path d="M760 1142 L830 1142" fill="none" stroke="#c2255c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="830" y="1131" width="64" height="22" rx="11" fill="#c2255c" stroke="#c2255c" stroke-width="1"/>
+<text x="862" y="1146.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">I2S_WS</text>
+<text x="714" y="1168" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VIN</text>
+<path d="M760 1164 L830 1164" fill="none" stroke="#e8590c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="830" y="1153" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="870" y="1168.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
+<text x="714" y="1190" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
+<path d="M760 1186 L830 1186" fill="none" stroke="#2b2f36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="830" y="1175" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="850" y="1190.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<text x="714" y="1216" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SD, GAIN: open (on, 9 dB)</text>
+<text x="714" y="1232" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VIN 3V3 also works (quieter)</text>
+<path d="M980 1170 L1040 1170" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M980 1200 L1040 1200" fill="none" stroke="#4a5a6e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="984" y="1164" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OUT+</text>
+<text x="984" y="1216" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OUT−</text>
+<path d="M1040 1160 L1062 1160 L1090 1135 L1090 1235 L1062 1210 L1040 1210 Z" fill="#dee2e6" stroke="#16263a" stroke-width="1.5"/>
+<text x="1100" y="1190" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">speaker 4–8 Ω</text>
+<rect x="1200" y="1046" width="580" height="290" rx="10" fill="#ffffff" stroke="#c92a2a" stroke-width="1.5"/>
+<text x="1216" y="1070" font-size="15" font-weight="bold" fill="#c92a2a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Before power-up</text>
+<text x="1216" y="1096" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Modem VCC needs 5–12 V: feed it from the 5 V boost. Never XIAO 3V3/5V.</text>
+<text x="1216" y="1117" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Modem VDD = logic reference → XIAO 3V3. All GNDs common.</text>
+<text x="1216" y="1138" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• No AT reply? Swap RX/TX (labels may be modem-side).</text>
+<text x="1216" y="1159" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Firmware never pulses PWRKEY: board must power on by itself</text>
+<text x="1228" y="1180" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(NETLIGHT LED blinking). RST left open.</text>
+<text x="1216" y="1201" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Fit both antennas before registering; SIM in before power.</text>
+<text x="1216" y="1222" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• AI voice + caregiver calls are Wi-Fi only today (XIAO I²S).</text>
+<text x="1228" y="1243" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LTE carries alerts and GNSS.</text>
+<text x="1216" y="1264" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Edge contacts are tiny: thin wire, little heat, check for bridges.</text>
+<text x="1216" y="1285" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Last bench: OLED seen at 0x3C, other I²C parts not found.</text>
+<text x="1228" y="1306" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Measure the 3V3 rail before connecting the rest.</text>
+<text x="1216" y="1327" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Nothing on this sheet has been tested together on hardware.</text>
+</svg>
