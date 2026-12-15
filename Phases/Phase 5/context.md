@@ -16,7 +16,8 @@ Diagram: [forearm-wiring-lte.svg](../../docs/forearm-wiring-lte.svg). Pin order 
 | A7672S board | Connect to |
 | --- | --- |
 | VCC (right header) | Leave open: it feeds the MIC29302 regulator (needs 5–12 V). |
-| C11 + leg (330 µF) | Switched LiPo (VBAT_SW). C11+ beeps to regulator OUT (leg 4) = module VBAT, 3.4–4.2 V (abs. max 4.8 V). Short thick wire, 2 A peaks. |
+| 2-hole BAT pad by L1 (front, above C11) | Switched LiPo: + hole (beeps to C11+) ← VBAT_SW, other hole (beeps to GND) ← GND. C11+ = regulator OUT (leg 4) = module VBAT, 3.4–4.2 V (abs. max 4.8 V). Mark the + hole, keyed JST if possible; short thick wire, 2 A peaks. |
+| USB pads (back: VBUS, D+, D−, GND) | Optional: PC bench test of the modem over USB (SIMCom A76xx driver). Module still needs VBAT. |
 | GND (either header) | common GND |
 | VDD | XIAO 3V3: host logic reference for the board's level shifter |
 | RX / TX | D6 GPIO43 (ESP TX) / D7 GPIO44 (ESP RX), 115200. If AT gets no reply, swap them. |

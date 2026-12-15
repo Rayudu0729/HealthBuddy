@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1600" viewBox="0 0 1800 1600" role="img" aria-labelledby="t d">
 <title id="t">Bindu forearm demo: full wiring with A7672S LTE modem</title>
-<desc id="d">XIAO ESP32-S3 Plus wired to SSD1306 OLED, MPU-6050, MAX30102, VL53L1X, DRV2605L with coin motor, buzzer, SOS/CANCEL/CALL buttons, strap reed, INMP441 mic, MAX98357A amp and speaker, and the KTRON SIM A7672S LTE+GNSS board, powered from a 1S LiPo through BMS and switch; the modem is fed at C11+ (module VBAT), no boost.</desc>
+<desc id="d">XIAO ESP32-S3 Plus wired to SSD1306 OLED, MPU-6050, MAX30102, VL53L1X, DRV2605L with coin motor, buzzer, SOS/CANCEL/CALL buttons, strap reed, INMP441 mic, MAX98357A amp and speaker, and the KTRON SIM A7672S LTE+GNSS board, powered from a 1S LiPo through BMS and switch; the modem is fed at its 2-hole battery pad (module VBAT), no boost.</desc>
 <rect x="0" y="0" width="1800" height="1600" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
 <text x="30" y="46" font-size="28" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Bindu forearm demo — full wiring (XIAO ESP32-S3 Plus + A7672S LTE)</text>
 <text x="30" y="74" font-size="14" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pins follow firmware/README.md (Kconfig defaults). Same-name tags are joined. Untested as a whole: bench-check each block before connecting the next.</text>
@@ -9,25 +9,25 @@
 <path d="M114.2 104 L142.2 104" fill="none" stroke="#2b2f36" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="148.2" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
 <path d="M198.4 104 L226.4 104" fill="none" stroke="#e8590c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="232.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT → modem C11+</text>
-<path d="M386.20000000000005 104 L414.20000000000005 104" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="420.20000000000005" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT (switched)</text>
-<path d="M559.2 104 L587.2 104" fill="none" stroke="#1971c2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="593.2" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SDA</text>
-<path d="M643.4000000000001 104 L671.4000000000001 104" fill="none" stroke="#d4a000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="677.4000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SCL</text>
-<path d="M727.6000000000001 104 L755.6000000000001 104" fill="none" stroke="#2b8a3e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="761.6000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">ESP TX → modem</text>
-<path d="M893.2000000000002 104 L921.2000000000002 104" fill="none" stroke="#0c8599" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="927.2000000000002" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">modem → ESP RX</text>
-<path d="M1058.8000000000002 104 L1086.8000000000002 104" fill="none" stroke="#c2255c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1092.8000000000002" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²S</text>
-<path d="M1143.0000000000002 104 L1171.0000000000002 104" fill="none" stroke="#495057" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1177.0000000000002" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GPIO signal</text>
-<path d="M1296 104 L1310 104 A7 7 0 0 1 1324 104 L1338 104" fill="none" stroke="#495057" stroke-width="3"/>
-<text x="1344" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= crossing, not joined</text>
-<circle cx="1516" cy="104" r="5" fill="#495057"/>
-<text x="1526" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= joined</text>
+<text x="232.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT → modem BAT pad</text>
+<path d="M408.4 104 L436.4 104" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="442.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT (switched)</text>
+<path d="M581.4 104 L609.4 104" fill="none" stroke="#1971c2" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="615.4" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SDA</text>
+<path d="M665.6 104 L693.6 104" fill="none" stroke="#d4a000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="699.6" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SCL</text>
+<path d="M749.8000000000001 104 L777.8000000000001 104" fill="none" stroke="#2b8a3e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="783.8000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">ESP TX → modem</text>
+<path d="M915.4000000000001 104 L943.4000000000001 104" fill="none" stroke="#0c8599" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="949.4000000000001" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">modem → ESP RX</text>
+<path d="M1081 104 L1109 104" fill="none" stroke="#c2255c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1115" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²S</text>
+<path d="M1165.2 104 L1193.2 104" fill="none" stroke="#495057" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1199.2" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GPIO signal</text>
+<path d="M1319 104 L1333 104 A7 7 0 0 1 1347 104 L1361 104" fill="none" stroke="#495057" stroke-width="3"/>
+<text x="1367" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= crossing, not joined</text>
+<circle cx="1539" cy="104" r="5" fill="#495057"/>
+<text x="1549" y="109" font-size="12.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">= joined</text>
 <text x="40" y="140" font-size="13" font-weight="bold" fill="#7b2cbf" text-anchor="start" font-family="Arial,Helvetica,sans-serif">POWER</text>
 <rect x="40" y="150" width="270" height="66" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
 <text x="50" y="171" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">1S LiPo 3.7 V</text>
@@ -55,9 +55,9 @@
 <text x="176" y="486.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">VBAT_SW</text>
 <rect x="40" y="560" width="270" height="96" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
 <text x="50" y="581" font-size="14" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Modem supply (no boost)</text>
-<text x="50" y="600" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT_SW → modem C11+ leg</text>
-<text x="50" y="616" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">short thick wire (2 A peaks)</text>
-<text x="50" y="632" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">C11+ = regulator OUT (beeped)</text>
+<text x="50" y="600" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VBAT_SW → modem BAT pad +</text>
+<text x="50" y="616" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND → BAT pad −; mark + hole!</text>
+<text x="50" y="632" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">short thick wire (2 A peaks)</text>
 <path d="M100 656 L100 700" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="60" y="701" width="96" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
 <text x="108" y="716.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">MODEM_VBAT</text>
@@ -314,13 +314,18 @@
 <text x="1385" y="850" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">antennas sold separately</text>
 <rect x="1385" y="858" width="70" height="20" rx="10" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
 <text x="1420" y="872.5" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">TO BUY</text>
-<circle cx="1480" cy="945" r="15" fill="#dee2e6" stroke="#16263a" stroke-width="1.5"/>
-<text x="1480" y="949" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">+</text>
-<text x="1502" y="940" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">C11 330 µF</text>
-<text x="1502" y="955" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">+ leg = module VBAT</text>
-<path d="M1480 960 L1480 1005" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="1480" y="994" width="96" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
-<text x="1528" y="1009.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">MODEM_VBAT</text>
+<circle cx="1400" cy="940" r="11" fill="#dee2e6" stroke="#16263a" stroke-width="1.5"/>
+<text x="1400" y="944.5" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">+</text>
+<circle cx="1432" cy="940" r="11" fill="#dee2e6" stroke="#16263a" stroke-width="1.5"/>
+<text x="1432" y="944.5" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">−</text>
+<text x="1452" y="936" font-size="11.5" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">BAT pad (by L1)</text>
+<text x="1452" y="951" font-size="11" font-weight="normal" fill="#cfe0ff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">+ = C11+ = VBAT</text>
+<path d="M1400 951 L1400 1005" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1304" y="994" width="96" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
+<text x="1352" y="1009.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">MODEM_VBAT</text>
+<path d="M1432 951 L1432 1005" fill="none" stroke="#2b2f36" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1432" y="994" width="40" height="22" rx="11" fill="#2b2f36" stroke="#2b2f36" stroke-width="1"/>
+<text x="1452" y="1009.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
 <circle cx="1260" cy="470" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="1270" y="474" font-size="12" font-weight="bold" fill="#fff" text-anchor="start" font-family="Arial,Helvetica,sans-serif">STA</text>
 <path d="M1260 470 L1238 470" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -480,7 +485,7 @@
 <text x="1100" y="1190" font-size="12" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">speaker 4–8 Ω</text>
 <rect x="1200" y="1046" width="580" height="290" rx="10" fill="#ffffff" stroke="#c92a2a" stroke-width="1.5"/>
 <text x="1216" y="1070" font-size="15" font-weight="bold" fill="#c92a2a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Before power-up</text>
-<text x="1216" y="1096" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Modem: VBAT_SW → C11+ leg (3.4–4.2 V). VCC header open. Never XIAO 3V3/5V.</text>
+<text x="1216" y="1096" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Modem: VBAT_SW → BAT pad + (3.4–4.2 V), mark the + hole. VCC header open.</text>
 <text x="1216" y="1117" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Modem VDD = logic reference → XIAO 3V3. All GNDs common.</text>
 <text x="1216" y="1138" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• No AT reply? Swap RX/TX (labels may be modem-side).</text>
 <text x="1216" y="1159" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Firmware never pulses PWRKEY: board must power on by itself</text>

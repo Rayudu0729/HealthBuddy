@@ -29,7 +29,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 ## Bench evidence (hardware)
 
-- **16 Dec, A7672S LTE board arrived** — Full forearm wiring including the modem is drawn in [forearm-wiring-lte.svg](forearm-wiring-lte.svg) (not powered or tested). No boost needed: C11+ beeps to the regulator output (module VBAT, 3.4–4.2 V), so the switched LiPo feeds C11+ and the VCC header stays open. See [Phase 5](../Phases/Phase%205/context.md#a7672s-wiring-16-dec-untested).
+- **16 Dec, A7672S LTE board arrived** — Full forearm wiring including the modem is drawn in [forearm-wiring-lte.svg](forearm-wiring-lte.svg) (not powered or tested). No boost needed: C11+ beeps to the regulator output (module VBAT, 3.4–4.2 V), and the unpopulated 2-hole pad by L1 beeps to C11+ and GND, so the switched LiPo goes into that pad (+ hole marked) and the VCC header stays open. See [Phase 5](../Phases/Phase%205/context.md#a7672s-wiring-16-dec-untested).
 
 - **15–16 Dec, forearm OLED** — The 0.96-inch SSD1306 rendered the queued SOS screen and the clock. The clock showed the time after the XIAO joined Wi-Fi. COM17 logged `pin allocation ok (13 pins)` and detected the OLED at `0x3C` at both 400 and 100 kHz. The MPU6050, MAX30102, DRV2605L and VL53L1X were absent in both tests, and a later boot at 100 kHz logged an I²C timeout. See [OLED wiring and bench status](../Phases/Phase%201/context.md#forearm-oled-bench).
 
@@ -64,7 +64,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 1. Bench-test the Wi-Fi uplink with the local backend.
 2. Arrange the OpenRouter key, gateway phone, Firebase files and tunnel.
 3. Build the APK and try it on a phone.
-4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone, fit antennas, feed the LiPo to C11+, then bench the A7672S over UART.
+4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone, fit antennas, feed the LiPo into the modem BAT pad (check polarity), then bench the A7672S over UART.
 
 ## Scope and architecture
 
