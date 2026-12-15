@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Bus } from './bus';
 import type { Config } from './config';
 import { tx, type Db } from './db';
+import * as loc from './location';
 import { LogMailer, type Mailer } from './mail';
 import { McpError, McpService, serverBody, serverPatch, toolPatch, type McpConfig } from './mcp';
 import { RateLimiter } from './ratelimit';
@@ -512,6 +513,37 @@ export function createApp(deps: AppDeps) {
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ vitals: await repo.listVitals(q, device.id, limit.data) });
   });
+  // ---- on-demand location (caregiver): locate now, tracking sessions ----
+  api.get('/devices/:deviceId/location', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const limit = limitQuery.safeParse(req.query.limit ?? 100);
+    if (!limit.success) throw new HttpError(400, 'Invalid limit');
+    res.json({ state: await loc.getState(q, device.id, now()), fixes: await loc.listFixes(q, device.id, limit.data) });
+  });
+  const publishLocState = async (deviceId: string) => {
+    const state = await loc.getState(q, deviceId, now());
+    bus.publish({ kind: 'location_state', deviceId, data: state });
+    return state;
+  };
+  api.post('/devices/:deviceId/location/locate', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    await loc.requestLocate(q, device.id, cg(res).id, now());
+    res.status(202).json({ state: await publishLocState(device.id) });
+  });
+  api.post('/devices/:deviceId/location/track', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const p = loc.trackBody.safeParse(req.body ?? {});
+    if (!p.success) throw invalid(p.error);
+    await loc.startTracking(q, device.id, cg(res).id, now(),
+      p.data.interval_s ?? loc.TRACK_DEFAULT_INTERVAL_S, p.data.duration_s ?? loc.TRACK_DEFAULT_DURATION_S);
+    res.json({ state: await publishLocState(device.id) });
+  });
+  api.delete('/devices/:deviceId/location/track', caregiverAuth, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    await loc.stopTracking(q, device.id);
+    res.json({ state: await publishLocState(device.id) });
+  });
+
   api.patch('/devices/:deviceId', caregiverAuth, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = patchDeviceBody.safeParse(req.body);
@@ -691,6 +723,32 @@ export function createApp(deps: AppDeps) {
   // else CAREGIVER_SMS_TO. POST because the LTE transport only sends POST.
   api.post('/device/call-numbers', deviceAuth, async (req, res) => {
     res.json({ numbers: await repo.smsRecipients(q, req.deviceId!, config.caregiverSmsTo) });
+  });
+
+  // ---- on-demand location (device): command poll + fix upload ----
+  api.post('/device/location/poll', deviceAuth, async (req, res) => {
+    const t = now();
+    res.json(loc.commands(await loc.getState(q, req.deviceId!, t), t));
+  });
+  api.post('/device/location', deviceAuth, async (req, res) => {
+    const p = loc.fixBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const deviceId = req.deviceId!;
+    const t = now();
+    const before = await loc.getState(q, deviceId, t);
+    // Stored only while the matching request is active (a late upload after "Stop" is dropped).
+    const wanted = p.data.reason === 'locate' ? before.locate_pending : before.tracking;
+    let fix: loc.LocationFix | null = null;
+    if (wanted) {
+      fix = await loc.insertFix(q, deviceId, p.data, t);
+      // Any stored upload answers a pending locate request.
+      if (before.locate_pending) await loc.clearLocate(q, deviceId);
+      bus.publish({ kind: 'location', deviceId, data: fix });
+    }
+    const after = await loc.getState(q, deviceId, t);
+    if (after.locate_pending !== before.locate_pending) bus.publish({ kind: 'location_state', deviceId, data: after });
+    // Small reply (the watch reads it into a few hundred bytes): stored flag + commands.
+    res.status(fix ? 201 : 200).json({ stored: !!fix, ...loc.commands(after, t) });
   });
 
   api.post('/pair/release', deviceAuth, async (req, res) => {

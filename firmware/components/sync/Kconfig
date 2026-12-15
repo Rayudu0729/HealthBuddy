@@ -61,6 +61,19 @@ menu "Bindu alert uplink"
             Sends a HEARTBEAT event so the dashboard shows the device online
             (online < 2 min). Skipped in SAFETY mode.
 
+    config BINDU_LOCATE_POLL_S
+        int "On-demand location: command poll interval (s), 0 = off"
+        range 0 3600
+        default 30
+        help
+            The caregiver app can ask for the watch's location ("Locate now") or start a
+            live tracking session. The watch learns about it by polling
+            POST /api/v1/device/location/poll this often while the link is up and no alert
+            is waiting (a request is answered within about this time). While tracking, the
+            watch uploads its last GPS fix every interval_s the backend sets (default 15 s,
+            session max 15 min) and those replies carry the commands, so no extra polls.
+            Without CONFIG_BINDU_GPS_ENABLE the watch answers "disabled". 0 = feature off.
+
     config BINDU_WIFI_SSID
         string "Wi-Fi SSID"
         depends on BINDU_UPLINK_WIFI

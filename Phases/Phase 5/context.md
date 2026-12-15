@@ -6,6 +6,7 @@ Status: A7670C-LASS smoked after a reversed battery connection and is out of ser
 
 - A7670C AT-command HTTP transport (UART D6/D7 = GPIO43/44, APN jionet, selected in Kconfig) with the NVS event queue.
 - Modem GNSS (A7672S) as optional GPS source: sync task polls AT+CGNSSPWR/CGNSSINFO, `BINDU_GPS_SOURCE_MODEM`; compile-only, untested.
+- On-demand location over LTE or Wi-Fi (16 Dec, code only, not compiled here): caregiver Locate now / live tracking; the sync task polls `/api/v1/device/location/poll` (`BINDU_LOCATE_POLL_S`, 30 s) and uploads the stored fix. Untested.
 - 11 Dec COM17 bench test: [LTE diagnostic](../../firmware/diagnostics/lte-check/) saw zero RX bytes across 12 AT attempts on TX43/RX44. The rebuilt main LTE image reported `modem not answering on UART1 (TX 43, RX 44)`. Local captures: `lte-check-tx43-rx44.log` and `main-lte-tx43-rx44.log`.
 
 ## A7672S wiring (16 Dec, untested)

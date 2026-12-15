@@ -88,6 +88,34 @@ export interface VoiceExchange {
   created_at: string
 }
 
+/** On-demand location command state (GET /devices/:id/location, SSE `location_state`). */
+export interface LocationState {
+  device_id: string
+  /** "Locate now" asked and not answered yet (expires after 5 min) */
+  locate_pending: boolean
+  locate_requested_at: string | null
+  /** tracking session running; it ends by itself at track_until */
+  tracking: boolean
+  track_interval_s: number | null
+  track_started_at: string | null
+  track_until: string | null
+}
+
+/** Fix (or "no fix" answer) the watch uploaded for a locate request / tracking session (SSE `location`). */
+export interface LocationFix {
+  id: number
+  device_id: string
+  reason: 'locate' | 'track'
+  /** no_fix = GPS on but no fix yet; disabled = watch built without GPS */
+  status: 'fix' | 'no_fix' | 'disabled'
+  lat: number | null
+  lon: number | null
+  fix_age_s: number | null
+  sats: number | null
+  hdop: number | null
+  received_at: string
+}
+
 /** SSE `call` event payload */
 export interface CallNotice {
   device_id: string

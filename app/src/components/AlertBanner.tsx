@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 import { fmtTime } from '../lib/time'
 import type { Alert } from '../types'
-import { Location } from './Location'
+import { Location, LocationPreview } from './Location'
 import { SimulatedBadge } from './StatusBadge'
 import { btn, SPRING } from './ui'
 
@@ -87,8 +87,8 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
               <strong className="font-display text-[clamp(1.5rem,1.2rem+1.4vw,2.25rem)] leading-tight font-semibold">{title}</strong>{' '}
               <SimulatedBadge source={alert.source} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 opacity-95">
-              {fmtTime(alert.created_at)} <Location lat={alert.lat} lon={alert.lon} fixAgeS={alert.fix_age_s} />
+            <div className="mt-1 opacity-95">
+              {fmtTime(alert.created_at)} <LocationPreview lat={alert.lat} lon={alert.lon} fixAgeS={alert.fix_age_s} />
             </div>
             {err && <div className="mt-2 rounded-lg bg-black/20 px-3 py-2 font-semibold">{err}</div>}
           </div>

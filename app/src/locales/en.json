@@ -104,7 +104,21 @@
     "fixAge": "(GPS fix {{age}} old)",
     "coords": "Coordinates",
     "from": "From {{what}} · {{ago}}",
-    "none": "No GPS fix reported yet. The watch attaches one to SOS and fall alerts when it has a recent fix."
+    "none": "No GPS fix reported yet. The watch attaches one to SOS and fall alerts when it has a recent fix.",
+    "locate": "Locate now",
+    "locating": "Asking the watch…",
+    "locateHelp": "The watch answers at its next check-in, usually within a minute.",
+    "startTracking": "Start tracking",
+    "stopTracking": "Stop tracking",
+    "live": "Live",
+    "trackingUntil": "New fix every {{interval}} until {{time}}",
+    "received": "Received {{ago}}",
+    "unavailable": "Location unavailable",
+    "noFix": "the watch has no GPS fix right now",
+    "gpsOff": "this watch has no GPS",
+    "mapLabel": "Map of the watch location",
+    "previewAlt": "Map preview of the alert location",
+    "actionFailed": "Could not send: {{error}}"
   },
   "battery": {
     "title": "Battery",

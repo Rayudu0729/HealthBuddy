@@ -120,6 +120,8 @@ Caregiver:
    `event: voice`   data: VoiceExchange (new assistant exchange)
    `event: vitals`  data: Vitals (new VITALS reading; a `device` message with the updated Device.vitals follows)
    `event: call`    data: {device_id, state: "ringing"|"active"|"ended", initiator: "device"|"caregiver"} (show an incoming-call banner for ringing+device; accept/reject by opening the call WebSocket)
+   `event: location`        data: LocationFix (fix or "no fix" uploaded for a locate request / tracking session; see On-demand location)
+   `event: location_state`  data: LocationState (locate requested / answered, tracking started / stopped)
    Comment `: ping` every 15 s. Each message has a monotonic `id:`; on reconnect the client may simply refetch everything.
 - POST   /api/v1/push/register {token, platform:"android"|"ios"} -> 200 {push_enabled: boolean} (FCM token of this phone; one row per token, re-registering moves it to the current caregiver; push_enabled = backend has FIREBASE_SERVICE_ACCOUNT_FILE)
 - DELETE /api/v1/push/register {token} -> 204 (removes only the caller's own token; call before sign-out)
@@ -192,3 +194,20 @@ McpServer = {id: number, device_id, name, url, auth_header_name: string|null, au
 McpTool = {id: number, name, description, input_schema: object, enabled: bool, is_action: bool (ask the wearer first), read_only_hint: bool}
 Alert  = {id: number, device_id, event_id, type: "SOS"|"FALL"|"STRAP_OPEN"|"MISSED_CALL", value: number|null, source: "device"|"simulated", state: "open"|"acknowledged"|"cancelled", created_at, acknowledged_at: string|null, acknowledged_by: string|null (caregiver email/name), lat: number|null, lon: number|null, fix_age_s: number|null, sms: {status: "pending"|"sent"|"failed"|"none", attempts: number, last_error: string|null, sent_at: string|null, sent: number, total: number}}
 VoiceExchange = {id: number, device_id, transcript: string|null, reply: string|null, error: string|null, action: "none"|"sos"|"measure_vitals", created_at}
+
+On-demand location ("Locate now" and live tracking; watch polls, nothing is pushed to the watch):
+- LocationState = {device_id, locate_pending: bool, locate_requested_at: ISO|null, tracking: bool, track_interval_s: int|null, track_started_at: ISO|null, track_until: ISO|null}.
+  A locate request not answered within 300 s reads as not pending. A session ends by itself at track_until (no SSE at that moment: clients compare track_until with their clock).
+- LocationFix = {id, device_id, reason: "locate"|"track", status: "fix"|"no_fix"|"disabled", lat, lon, fix_age_s, sats, hdop (null unless status "fix"; sats/hdop optional), received_at}.
+  "no_fix" = GPS on but no fix since boot (or fix older than 1 day); "disabled" = firmware built without GPS.
+Caregiver (any caregiver of the watch; 404 otherwise):
+- GET    /api/v1/devices/:deviceId/location?limit=100 -> {state: LocationState, fixes: LocationFix[]} newest first (limit 1..200)
+- POST   /api/v1/devices/:deviceId/location/locate -> 202 {state} (publishes SSE location_state)
+- POST   /api/v1/devices/:deviceId/location/track {interval_s?: 10..60 (default 15), duration_s?: 60..900 (default 600)} -> 200 {state}; starting again restarts the session; 400 (strict body)
+- DELETE /api/v1/devices/:deviceId/location/track -> 200 {state} (stops the session)
+Watch (Authorization: Bearer <device token>; POST because the LTE transport only sends POST):
+- POST /api/v1/device/location/poll body {} -> 200 Commands = {locate: bool, track: {interval_s, remaining_s} | null}; 401.
+- POST /api/v1/device/location body {reason: "locate"|"track", status: "fix"|"no_fix"|"disabled", lat?, lon?, fix_age_s? 0..86400 (all three required with "fix", none otherwise), sats? 0..99, hdop? 0..99.9}
+    -> 201 {stored: true, ...Commands} stored + SSE location (and location_state when it answered a locate request; any stored upload answers it);
+    -> 200 {stored: false, ...Commands} when no matching request is active (locate expired / tracking stopped): not stored;
+    400 invalid body; 401.

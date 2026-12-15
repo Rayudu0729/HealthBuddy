@@ -9,6 +9,8 @@
 // Device token: menuconfig override or pairing by code (pairing.c). Unpaired, events
 // keep queueing and the task runs the pairing requests instead; a 401 with a paired
 // token (or the re-pair gesture) clears the token and the queue and pairs again.
+// On-demand location: polls the backend for "Locate now" / tracking commands and uploads
+// the last GPS fix (location_tick below; contract in backend/API.md).
 
 #include <inttypes.h>
 #include <math.h>
@@ -33,6 +35,7 @@
 #include "uplink_transport.h"
 #include "pairing.h"
 #include "feedback.h"
+#include "cJSON.h"
 #if CONFIG_BINDU_BLE_SETUP
 #include "esp_system.h"
 #include "ble_setup.h"
@@ -44,7 +47,6 @@
 #define MODEM_CALLS 0
 #endif
 #if MODEM_CALLS
-#include "cJSON.h"
 #include "modem_call.h"
 #define CALL_POLL_MS 200   // modem URCs (RING) and call requests are handled within this
 #endif
@@ -603,6 +605,126 @@ static void call_numbers_tick(bool paired, const char *token)
 }
 #endif
 
+#if CONFIG_BINDU_LOCATE_POLL_S > 0
+// ---- On-demand location ("Locate now" / live tracking from the caregiver app) ----
+// The watch polls POST /api/v1/device/location/poll -> {"locate":bool,"track":{"interval_s","remaining_s"}|null}
+// and answers with POST /api/v1/device/location (same reply plus "stored"). Uses only the
+// link that is already up (never brings it up for this) and the last stored GPS fix (no extra
+// GPS power-up). UNTESTED on hardware.
+#define LOC_POLL_US ((int64_t)CONFIG_BINDU_LOCATE_POLL_S * 1000000)
+static char s_loc_poll_url[160];
+static char s_loc_url[160];
+static int64_t s_loc_next_poll_us;
+static bool s_loc_locate;              // backend wants one fix now
+static uint32_t s_track_interval_s;    // 0 = not tracking
+static int64_t s_track_until_us;
+static int64_t s_track_next_us;
+
+static void loc_apply(const char *resp, int64_t now)
+{
+    cJSON *root = cJSON_Parse(resp);
+    if (root == NULL) {
+        ESP_LOGW(TAG, "location: bad reply");
+        return;
+    }
+    s_loc_locate = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "locate"));
+    const cJSON *tr = cJSON_GetObjectItemCaseSensitive(root, "track");
+    const cJSON *iv = cJSON_IsObject(tr) ? cJSON_GetObjectItemCaseSensitive(tr, "interval_s") : NULL;
+    const cJSON *rem = cJSON_IsObject(tr) ? cJSON_GetObjectItemCaseSensitive(tr, "remaining_s") : NULL;
+    if (cJSON_IsNumber(iv) && cJSON_IsNumber(rem) && iv->valueint > 0 && rem->valueint > 0) {
+        if (s_track_interval_s == 0) {
+            ESP_LOGI(TAG, "location tracking started (every %d s for %d s)", iv->valueint, rem->valueint);
+            s_track_next_us = now;   // first fix right away
+        }
+        s_track_interval_s = (uint32_t)iv->valueint;
+        s_track_until_us = now + (int64_t)rem->valueint * 1000000;
+    } else if (s_track_interval_s) {
+        ESP_LOGI(TAG, "location tracking stopped");
+        s_track_interval_s = 0;
+    }
+    cJSON_Delete(root);
+}
+
+// Location upload body: the last fix (any age up to a day), else "no_fix" / "disabled".
+static void loc_body(const char *reason, char *buf, size_t len)
+{
+#ifdef CONFIG_BINDU_GPS_ENABLE
+    gps_fix_t fix;
+    if (gps_get_last_fix(&fix) && fix.age_s <= 86400) {
+        int n = snprintf(buf, len, "{\"reason\":\"%s\",\"status\":\"fix\",\"lat\":%.6f,\"lon\":%.6f,\"fix_age_s\":%" PRIu32,
+                         reason, fix.lat, fix.lon, fix.age_s);
+        if (n > 0 && (size_t)n < len && fix.sats > 0 && fix.sats <= 99) {
+            n += snprintf(buf + n, len - n, ",\"sats\":%u", (unsigned)fix.sats);
+        }
+        if (n > 0 && (size_t)n < len && fix.hdop > 0.0f && fix.hdop <= 99.9f) {
+            n += snprintf(buf + n, len - n, ",\"hdop\":%.1f", fix.hdop);
+        }
+        if (n > 0 && (size_t)n < len) {
+            snprintf(buf + n, len - n, "}");
+        }
+        return;
+    }
+    snprintf(buf, len, "{\"reason\":\"%s\",\"status\":\"no_fix\"}", reason);
+#else
+    snprintf(buf, len, "{\"reason\":\"%s\",\"status\":\"disabled\"}", reason);
+#endif
+}
+
+// Sync task, only when no alert is queued (alerts always go first). Returns ms until it is due again.
+static uint32_t location_tick(bool paired, const char *token)
+{
+    int64_t now = esp_timer_get_time();
+    if (!paired) {
+        s_loc_locate = false;
+        s_track_interval_s = 0;
+        s_loc_next_poll_us = now;   // poll soon after pairing
+        return UINT32_MAX;
+    }
+    if (s_track_interval_s && now >= s_track_until_us) {
+        ESP_LOGI(TAG, "location tracking ended (session time over)");
+        s_track_interval_s = 0;
+    }
+    const char *reason = s_loc_locate ? "locate"
+                       : (s_track_interval_s && now >= s_track_next_us) ? "track" : NULL;
+    if (reason != NULL || now >= s_loc_next_poll_us) {
+        s_loc_next_poll_us = now + LOC_POLL_US;   // any reply carries the commands
+        if (uplink_transport_is_up()) {
+            char body[192];
+            char resp[256];
+            int status = 0;
+            if (reason != NULL) {
+                loc_body(reason, body, sizeof(body));
+            }
+            esp_err_t err = uplink_transport_request(reason ? s_loc_url : s_loc_poll_url, token,
+                                                     reason ? body : "{}", &status, resp, sizeof(resp));
+            if (err == ESP_OK && (status == 200 || status == 201)) {
+                if (reason != NULL) {
+                    ESP_LOGI(TAG, "location (%s) sent (HTTP %d)", reason, status);
+                }
+                loc_apply(resp, now);
+            } else {
+                ESP_LOGW(TAG, "location %s failed (%s, HTTP %d)", reason ? reason : "poll", esp_err_to_name(err), status);
+            }
+        }
+        // One answer per locate request (a new one arrives with the next poll); next track fix one interval on.
+        if (reason != NULL && reason[0] == 'l') {
+            s_loc_locate = false;
+        }
+        if (reason != NULL && reason[0] == 't' && s_track_interval_s) {
+            s_track_next_us = now + (int64_t)s_track_interval_s * 1000000;
+        }
+    }
+    int64_t next = s_loc_next_poll_us;
+    if (s_loc_locate) {
+        next = now;
+    } else if (s_track_interval_s && s_track_next_us < next) {
+        next = s_track_next_us;
+    }
+    int64_t ms = (next - now) / 1000;
+    return ms > 0 ? (uint32_t)ms : 0;
+}
+#endif
+
 // Sync task: CANCEL held for BINDU_REPAIR_HOLD_S.
 static void handle_repair(void)
 {
@@ -734,6 +856,14 @@ static void sync_task(void *arg)
             wait_ms = 60000;
         }
 
+#if CONFIG_BINDU_LOCATE_POLL_S > 0
+        if (!paired || !peek_head(&p)) {   // alerts always go first
+            uint32_t loc_ms = location_tick(paired, token);
+            if (wait_ms > loc_ms) {
+                wait_ms = loc_ms;
+            }
+        }
+#endif
 #ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
         if (wait_ms > CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U) {
             wait_ms = CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U;   // wake for the next GNSS poll
@@ -779,6 +909,10 @@ esp_err_t sync_init(void)
     load_boot_count();
 
     pairing_url(s_url, sizeof(s_url), "/api/v1/events");
+#if CONFIG_BINDU_LOCATE_POLL_S > 0
+    pairing_url(s_loc_poll_url, sizeof(s_loc_poll_url), "/api/v1/device/location/poll");
+    pairing_url(s_loc_url, sizeof(s_loc_url), "/api/v1/device/location");
+#endif
     if (pairing_kconfig_token()) {
         ESP_LOGW(TAG, "device token from menuconfig - pairing by code disabled");
     } else if (!sync_is_paired()) {

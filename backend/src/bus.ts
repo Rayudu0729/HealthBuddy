@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 
 /** kind 'access': caregivers of deviceId changed (pair/accept/remove/leave/unpair); internal, never sent to clients. */
-export type BusMessage = { kind: 'device' | 'event' | 'alert' | 'voice' | 'call' | 'vitals' | 'access'; deviceId: string; data: unknown };
+export type BusMessage = { kind: 'device' | 'event' | 'alert' | 'voice' | 'call' | 'vitals' | 'location' | 'location_state' | 'access'; deviceId: string; data: unknown };
 
 export class Bus {
   private em = new EventEmitter();

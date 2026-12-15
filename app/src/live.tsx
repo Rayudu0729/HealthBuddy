@@ -3,7 +3,7 @@ import i18n from './i18n'
 import { api } from './lib/api'
 import { notifyAlert } from './lib/notifications'
 import { isNative, streamUrl } from './lib/platform'
-import type { Alert, CallNotice, Device, DeviceEvent, Vitals, VoiceExchange } from './types'
+import type { Alert, CallNotice, Device, DeviceEvent, LocationFix, LocationState, Vitals, VoiceExchange } from './types'
 
 export type Connection = 'connected' | 'reconnecting' | 'offline'
 
@@ -14,6 +14,10 @@ interface LiveCtx {
   voices: VoiceExchange[]
   /** vitals readings of all devices (uncalibrated demo readings) */
   vitals: Vitals[]
+  /** on-demand location fixes of all devices (Locate now / tracking) */
+  fixes: LocationFix[]
+  /** device id -> locate / tracking state */
+  locationStates: Record<string, LocationState>
   /** device id -> device-initiated call that is ringing right now */
   incomingCalls: Record<string, CallNotice>
   loaded: boolean
@@ -22,6 +26,7 @@ interface LiveCtx {
   refresh: () => Promise<void>
   upsertAlert: (a: Alert) => void
   upsertDevice: (d: Device) => void
+  setLocationState: (s: LocationState) => void
 }
 
 const Ctx = createContext<LiveCtx | null>(null)
@@ -48,6 +53,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [voices, setVoices] = useState<VoiceExchange[]>([])
   const [vitals, setVitals] = useState<Vitals[]>([])
+  const [fixes, setFixes] = useState<LocationFix[]>([])
+  const [locationStates, setLocationStates] = useState<Record<string, LocationState>>({})
   const [incomingCalls, setIncomingCalls] = useState<Record<string, CallNotice>>({})
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,13 +71,14 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const { devices: ds } = await api.devices()
       const per = await Promise.all(
         ds.map(async (d) => {
-          const [e, a, v, vt] = await Promise.all([
+          const [e, a, v, vt, l] = await Promise.all([
             api.events(d.id),
             api.alerts(d.id),
             api.voice(d.id).catch(() => ({ exchanges: [] as VoiceExchange[] })),
             api.vitals(d.id).catch(() => ({ vitals: [] as Vitals[] })),
+            api.location(d.id).catch(() => null),
           ])
-          return { e: e.events, a: a.alerts, v: v.exchanges, vt: vt.vitals }
+          return { e: e.events, a: a.alerts, v: v.exchanges, vt: vt.vitals, l }
         }),
       )
       if (my !== seq.current) return
@@ -79,6 +87,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setAlerts(per.flatMap((p) => p.a))
       setVoices(per.flatMap((p) => p.v))
       setVitals(per.flatMap((p) => p.vt))
+      setFixes(per.flatMap((p) => p.l?.fixes ?? []))
+      setLocationStates(Object.fromEntries(per.flatMap((p) => (p.l ? [[p.l.state.device_id, p.l.state]] : []))))
       setError(null)
       setLoaded(true)
     } catch (e) {
@@ -130,6 +140,14 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       const v = parse<Vitals>(m)
       if (v) setVitals((l) => upsertById(l, v))
     })
+    es.addEventListener('location', (m) => {
+      const f = parse<LocationFix>(m)
+      if (f) setFixes((l) => upsertById(l, f).slice(0, 500))
+    })
+    es.addEventListener('location_state', (m) => {
+      const st = parse<LocationState>(m)
+      if (st) setLocationStates((cur) => ({ ...cur, [st.device_id]: st }))
+    })
     es.addEventListener('call', (m) => {
       const c = parse<CallNotice>(m)
       if (!c) return
@@ -151,10 +169,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
   const upsertAlert = useCallback((a: Alert) => setAlerts((l) => upsertById(l, a)), [])
   const upsertDevice = useCallback((d: Device) => setDevices((l) => upsertById(l, d)), [])
+  const setLocationState = useCallback((st: LocationState) => setLocationStates((cur) => ({ ...cur, [st.device_id]: st })), [])
 
   const value = useMemo(
-    () => ({ devices, events, alerts, voices, vitals, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice }),
-    [devices, events, alerts, voices, vitals, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice],
+    () => ({ devices, events, alerts, voices, vitals, fixes, locationStates, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice, setLocationState }),
+    [devices, events, alerts, voices, vitals, fixes, locationStates, incomingCalls, loaded, error, connection, refresh, upsertAlert, upsertDevice, setLocationState],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

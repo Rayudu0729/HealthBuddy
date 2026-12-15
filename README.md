@@ -21,7 +21,7 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Wake word (optional build) | Done | No |
 | Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Runs locally |
 | SMS to caregiver via httpSMS gateway phone | Backend done | No (gateway phone not set up) |
-| GPS location (NEO-6M, optional) on SOS/FALL, maps link in SMS | Done | No (GPS not wired) |
+| GPS location (NEO-6M or modem GNSS, optional) on SOS/FALL, maps link in SMS; caregiver "Locate now" and live tracking (15 s fixes, auto-stop after 10 min) on an embedded Google Map | Done | No (GPS not wired) |
 | Missed-call alert (both directions, SMS if wearer unanswered) | Done | No |
 | Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | No (no APK built or run) |
 | Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |

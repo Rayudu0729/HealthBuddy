@@ -7,7 +7,8 @@ import { AlertBanner, AlertStack } from '../components/AlertBanner'
 import { BatteryGauge, BatterySkeleton, LOW_BATTERY } from '../components/Battery'
 import { Bone, PanelSkeleton } from '../components/brand/Loader'
 import { LanguageSelect } from '../components/LanguageSelect'
-import { Location } from '../components/Location'
+import { LiveLocation } from '../components/LiveLocation'
+import { Location, LocationPreview } from '../components/Location'
 import { VitalsPanel, VitalsSkeleton } from '../components/VitalsPanel'
 import { WatchSettings } from '../components/WatchSettings'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
@@ -85,7 +86,7 @@ const byTimeDesc = (a: string | null, b: string | null) => (Date.parse(b ?? '') 
 export default function DevicePage() {
   const { t } = useTranslation()
   const { deviceId = '' } = useParams()
-  const { devices, events, alerts, voices, vitals, loaded, error, refresh, upsertAlert, upsertDevice } = useLive()
+  const { devices, events, alerts, voices, vitals, fixes, locationStates, loaded, error, refresh, upsertAlert, upsertDevice, setLocationState } = useLive()
   const call = useCall()
   const now = useNow()
   const devVoices = voices
@@ -112,6 +113,7 @@ export default function DevicePage() {
   ]
     .filter((l) => l.lat != null && l.lon != null)
     .sort((a, b) => byTimeDesc(a.at, b.at))[0]
+  const devFixes = fixes.filter((f) => f.device_id === deviceId).sort((a, b) => b.id - a.id)
 
   const startCall = () => device && void call.start(device.id)
   const callLabel = callBusy && call.deviceId === device?.id ? t('call.inCallShort') : t('call.callWatch')
@@ -165,8 +167,9 @@ export default function DevicePage() {
                           <span className={`absolute top-2 -left-[7px] size-3 rounded-full ring-4 ring-surface ${eventTone(e.type)}`} aria-hidden="true" />
                           <div className="flex flex-wrap items-center gap-x-2">
                             <strong>{eventLabel(e, t)}</strong> <SimulatedBadge source={e.source} />{' '}
-                            <Location lat={e.lat} lon={e.lon} fixAgeS={e.fix_age_s} />
+                            {e.type === 'SOS' || e.type === 'FALL' ? null : <Location lat={e.lat} lon={e.lon} fixAgeS={e.fix_age_s} />}
                           </div>
+                          {(e.type === 'SOS' || e.type === 'FALL') && <LocationPreview lat={e.lat} lon={e.lon} fixAgeS={e.fix_age_s} />}
                           <div className="text-sm text-muted">
                             {t('event.meta', {
                               time: fmtTime(e.device_ts),
@@ -196,7 +199,7 @@ export default function DevicePage() {
                             <div className="text-muted">
                               {alertState(a, t)} · {t('alert.sms', { text: smsText(a, t) })}
                             </div>
-                            {a.lat != null && <Location lat={a.lat} lon={a.lon} fixAgeS={a.fix_age_s} />}
+                            {a.lat != null && <LocationPreview lat={a.lat} lon={a.lon} fixAgeS={a.fix_age_s} />}
                           </div>
                         </li>
                       ))}
@@ -230,21 +233,14 @@ export default function DevicePage() {
 
                 <Card className="order-4 lg:order-none">
                   <CardTitle icon={MapPin}>{t('location.title')}</CardTitle>
-                  {located ? (
-                    <>
-                      <p className="font-semibold tabular-nums" aria-label={t('location.coords')}>
-                        {located.lat!.toFixed(5)}, {located.lon!.toFixed(5)}
-                      </p>
-                      <p className="text-sm text-muted">
-                        {t('location.from', { what: t(`event.${located.what}`, { defaultValue: located.what }), ago: timeAgo(located.at, now) })}
-                      </p>
-                      <div className="text-primary">
-                        <Location lat={located.lat} lon={located.lon} fixAgeS={located.fix} />
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-muted">{t('location.none')}</p>
-                  )}
+                  <LiveLocation
+                    deviceId={device.id}
+                    state={locationStates[device.id]}
+                    fixes={devFixes}
+                    fallback={located ? { lat: located.lat!, lon: located.lon!, fixAgeS: located.fix ?? null, at: located.at, what: located.what } : undefined}
+                    now={now}
+                    onState={setLocationState}
+                  />
                 </Card>
 
                 <Card className="order-8 lg:order-none">

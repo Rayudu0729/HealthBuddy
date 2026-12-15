@@ -9,6 +9,8 @@ import type {
   Device,
   DeviceEvent,
   DevicePatch,
+  LocationFix,
+  LocationState,
   McpServer,
   McpServerInput,
   McpTool,
@@ -90,6 +92,12 @@ export const api = {
     req<{ exchanges: VoiceExchange[] }>(`/devices/${encodeURIComponent(id)}/voice?limit=${limit}`),
   vitals: (id: string, limit = 50) =>
     req<{ vitals: Vitals[] }>(`/devices/${encodeURIComponent(id)}/vitals?limit=${limit}`),
+  location: (id: string, limit = 100) =>
+    req<{ state: LocationState; fixes: LocationFix[] }>(`/devices/${encodeURIComponent(id)}/location?limit=${limit}`),
+  locate: (id: string) => req<{ state: LocationState }>(`/devices/${encodeURIComponent(id)}/location/locate`, { method: 'POST' }),
+  startTracking: (id: string) =>
+    req<{ state: LocationState }>(`/devices/${encodeURIComponent(id)}/location/track`, { method: 'POST', body: '{}' }),
+  stopTracking: (id: string) => req<{ state: LocationState }>(`/devices/${encodeURIComponent(id)}/location/track`, { method: 'DELETE' }),
   patchDevice: (id: string, patch: DevicePatch) =>
     req<{ device: Device }>(`/devices/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   pairDevice: (input: PairInput) => req<{ device: Device }>('/devices/pair', { method: 'POST', body: JSON.stringify(input) }),
