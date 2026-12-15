@@ -14,6 +14,12 @@
 // goes through a line scanner for unsolicited results (RING, +CLIP, VOICE CALL: BEGIN/END,
 // NO CARRIER, BUSY, NO ANSWER, MISSED_CALL), also while an HTTP request is waiting. Dial / answer
 // / hang-up requests from the voice task are queued and run by uplink_transport_poll().
+//
+// PPP (CONFIG_BINDU_LTE_PPP, compile-only, untested): espressif/esp_modem drives the UART instead.
+// After the AT handshake the modem goes to BINDU_LTE_PPP_BAUD (AT+IPR, falls back to
+// BINDU_LTE_BAUD), registers, then enters CMUX (AT+CMUX=0): DLC1 runs PPP (ATD*99#) as a normal
+// esp_netif and the uplink POSTs through transport_http.c (esp_http_client, as on Wi-Fi); DLC2
+// carries the AT commands here (calls, GNSS, AT+CCLK). The AT+HTTP code is not built.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +34,16 @@
 #include "uplink_transport.h"
 #include "modem_call.h"
 #include "gps.h"
+#ifdef CONFIG_BINDU_LTE_PPP
+#include "freertos/event_groups.h"
+#include "freertos/semphr.h"
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "esp_netif_ppp.h"
+#include "esp_modem_api.h"
+#include "esp_modem_config.h"
+#include <inttypes.h>
+#endif
 
 static const char *TAG = "uplink_lte";
 
@@ -36,14 +52,162 @@ static const char *TAG = "uplink_lte";
 #define REG_TIMEOUT_MS  90000
 
 static char s_rx[512];
+#ifndef CONFIG_BINDU_LTE_PPP
 static bool s_ready;
+#endif
 static bool s_registered;   // network registration seen (voice calls need no data session)
+
+#ifdef CONFIG_BINDU_LTE_PPP
+
+// ---- esp_modem link (PPP over CMUX) ----
+// Every chunk the modem sends on the AT channel reaches modem_rx() through esp_modem's URC hook:
+// with CONFIG_ESP_MODEM_URC_HANDLER the DTE read callback passes each chunk to it, also while no
+// command waits and before the command parser (esp_modem 2.1.0 esp_modem_dte.cpp,
+// set_command_callbacks() and command_cb::process_line()). modem_rx() splits lines itself
+// because CMUX replies can arrive in fragments (ESP_MODEM_CMUX_DEFRAGMENT_PAYLOAD is off for
+// A76xx), copies them to s_rx while at_cmd() waits and runs the call URC scanner on them.
+
+#define PPP_UP_BIT          BIT0
+#define PPP_IP_TIMEOUT_US   (60LL * 1000000)   // CMUX up but no IP this long: restart the link
+
+static esp_modem_dce_t *s_dce;
+static esp_netif_t *s_ppp;
+static EventGroupHandle_t s_net;
+static SemaphoreHandle_t s_lock;      // s_rx capture state + call state (modem task vs sync task)
+static volatile bool s_cmux;          // AT channel is CMUX DLC2 (each chunk arrives once)
+static bool s_mute;                   // esp_modem is switching modes: ignore chunks
+static bool s_cmd_pending;            // at_cmd() waits: lines go to s_rx
+static const char *s_expect;
+static volatile int s_cmd_result;     // 0 waiting, 1 expected line seen, -1 ERROR
+static size_t s_rx_n;
+static size_t s_fed;                  // command mode: bytes of esp_modem's growing reply buffer seen
+static char s_pline[128];
+static size_t s_pline_n;
+static int s_baud;
+static int64_t s_cmux_since_us;
+
+#define CALL_LOCK()   xSemaphoreTake(s_lock, portMAX_DELAY)
+#define CALL_UNLOCK() xSemaphoreGive(s_lock)
+
+#ifdef CONFIG_BINDU_CALL_ENABLE
+static void urc_line(const char *l);
+#endif
+
+#else   // AT+HTTP over the plain UART
+
+#define CALL_LOCK()   do { } while (0)
+#define CALL_UNLOCK() do { } while (0)
 
 #ifdef CONFIG_BINDU_CALL_ENABLE
 static void urc_feed(const char *buf, size_t n);
 #else
 static inline void urc_feed(const char *buf, size_t n) { (void)buf; (void)n; }
 #endif
+
+#endif
+
+#ifdef CONFIG_BINDU_LTE_PPP
+
+// Called with s_lock held, for every complete line from the modem's AT channel.
+static void modem_line(const char *l)
+{
+    if (s_cmd_pending) {
+        size_t k = strlen(l);
+        if (s_rx_n + k + 3 > sizeof(s_rx)) {   // keep the newest half so a late match still fits
+            memmove(s_rx, s_rx + s_rx_n / 2, s_rx_n - s_rx_n / 2 + 1);
+            s_rx_n -= s_rx_n / 2;
+        }
+        if (s_rx_n + k + 3 <= sizeof(s_rx)) {
+            memcpy(s_rx + s_rx_n, l, k);
+            s_rx_n += k;
+            s_rx[s_rx_n++] = '\r';
+            s_rx[s_rx_n++] = '\n';
+            s_rx[s_rx_n] = '\0';
+        }
+        if (s_cmd_result == 0) {
+            if (strstr(l, s_expect)) {
+                s_cmd_result = 1;
+            } else if (strstr(l, "ERROR")) {
+                s_cmd_result = -1;
+            }
+        }
+    }
+#ifdef CONFIG_BINDU_CALL_ENABLE
+    urc_line(l);
+#endif
+}
+
+// esp_modem URC hook (modem UART task). Keep it short: no AT commands from here.
+static esp_err_t modem_rx(uint8_t *data, size_t len)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    size_t from = 0;
+    if (s_mute) {
+        from = len;
+    } else if (!s_cmux && s_cmd_pending) {
+        // Command mode: while a reply is incomplete esp_modem passes the same buffer again,
+        // grown from its start. Only the bytes after the part already split are new.
+        from = len >= s_fed ? s_fed : 0;
+        s_fed = len;
+    }
+    for (size_t i = from; i < len; i++) {
+        char c = (char)data[i];
+        if (c == '\r' || c == '\n') {
+            if (s_pline_n > 0) {
+                s_pline[s_pline_n] = '\0';
+                modem_line(s_pline);
+                s_pline_n = 0;
+            }
+        } else if (s_pline_n < sizeof(s_pline) - 1) {
+            s_pline[s_pline_n++] = c;
+        }
+    }
+    xSemaphoreGive(s_lock);
+    return ESP_OK;   // consumed (matters only while no command waits)
+}
+
+// esp_modem command callback: modem_rx() already saw this chunk (the URC hook runs first).
+static esp_err_t cmd_got_line(uint8_t *data, size_t len)
+{
+    (void)data;
+    (void)len;
+    int r = s_cmd_result;
+    return r > 0 ? ESP_OK : (r < 0 ? ESP_FAIL : ESP_ERR_TIMEOUT);
+}
+
+static void drain_input(void)
+{
+    // Nothing to do: esp_modem reads the UART and hands every chunk to modem_rx().
+}
+
+// Sends `cmd` on the AT channel and waits for a line containing `expect` (or ERROR). The reply
+// lines are left in s_rx. Never log `cmd` itself: ATD carries a phone number.
+static esp_err_t at_cmd(const char *cmd, const char *expect, int timeout_ms)
+{
+    char line[128];
+    if (s_dce == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    snprintf(line, sizeof(line), "%s\r", cmd);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_rx_n = 0;
+    s_rx[0] = '\0';
+    s_expect = expect;
+    s_cmd_result = 0;
+    s_fed = 0;
+    s_cmd_pending = true;
+    xSemaphoreGive(s_lock);
+    esp_err_t err = esp_modem_command(s_dce, line, cmd_got_line, (uint32_t)timeout_ms);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_cmd_pending = false;
+    xSemaphoreGive(s_lock);
+    if (err != ESP_OK) {
+        ESP_LOGD(TAG, "%.4s... -> %s", cmd, esp_err_to_name(err));
+    }
+    return err;
+}
+
+#else
 
 // Reads what the modem sent since the last command (stale replies, URCs) without waiting.
 static void drain_input(void)
@@ -98,6 +262,8 @@ static esp_err_t at_cmd(const char *cmd, const char *expect, int timeout_ms)
     return err;
 }
 
+#endif
+
 // ---- network time (AT+CCLK?) ----
 
 static int64_t days_from_civil(int y, int m, int d)
@@ -151,12 +317,108 @@ static bool registered(void)
     return false;
 }
 
+#ifdef CONFIG_BINDU_LTE_PPP
+
+static void set_uart_baud(int baud)
+{
+    if (baud != s_baud) {
+        uart_set_baudrate(LTE_UART, (uint32_t)baud);
+        s_baud = baud;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+}
+
+static bool answers_at(int baud, int tries)
+{
+    set_uart_baud(baud);
+    for (int i = 0; i < tries; i++) {
+        if (at_cmd("AT", "OK", 500) == ESP_OK) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// First handshake at BINDU_LTE_BAUD, then AT+IPR to BINDU_LTE_PPP_BAUD. The A76xx keeps the
+// AT+IPR rate, so a modem left at the fast rate by an earlier boot is tried there too.
+static bool ppp_handshake(void)
+{
+    const int slow = CONFIG_BINDU_LTE_BAUD, fast = CONFIG_BINDU_LTE_PPP_BAUD;
+    char cmd[24];
+    if (!answers_at(slow, 10) && (fast == slow || !answers_at(fast, 5))) {
+        return false;
+    }
+    if (s_baud == fast) {
+        return true;
+    }
+    snprintf(cmd, sizeof(cmd), "AT+IPR=%d", fast);
+    if (at_cmd(cmd, "OK", 1000) == ESP_OK && answers_at(fast, 5)) {
+        ESP_LOGI(TAG, "modem UART now %d baud", fast);
+        return true;
+    }
+    ESP_LOGW(TAG, "modem not answering at %d baud - falling back to %d", fast, slow);
+    if (answers_at(slow, 3)) {
+        return true;   // the modem did not switch
+    }
+    snprintf(cmd, sizeof(cmd), "AT+IPR=%d", slow);   // it did switch: ask it to come back
+    set_uart_baud(fast);
+    at_cmd(cmd, "OK", 1000);
+    return answers_at(slow, 5);
+}
+
+// Leaves CMUX after the PPP link failed. A7670-class modems are known not to exit CMUX cleanly
+// (esp_modem README); then the handshake fails and is retried until the modem answers again.
+static void leave_cmux(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_mute = true;
+    xSemaphoreGive(s_lock);
+    esp_err_t err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_COMMAND);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_mute = false;
+    s_cmux = false;
+    s_pline_n = 0;
+    xSemaphoreGive(s_lock);
+    xEventGroupClearBits(s_net, PPP_UP_BIT);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "leaving CMUX failed (%s)", esp_err_to_name(err));
+    }
+}
+
+// AT+CMUX=0, then PPP (AT+CGDCONT, ATD*99#) on DLC1; AT commands continue on DLC2.
+static bool enter_cmux_ppp(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_mute = true;   // chunks during the switch are esp_modem's own replies
+    xSemaphoreGive(s_lock);
+    esp_err_t err = esp_modem_set_mode(s_dce, ESP_MODEM_MODE_CMUX);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_mute = false;
+    s_pline_n = 0;
+    s_cmux = err == ESP_OK;
+    xSemaphoreGive(s_lock);
+    if (err != ESP_OK) {
+        // No silent fallback: without CMUX there is no AT channel for calls next to PPP.
+        ESP_LOGE(TAG, "CMUX/PPP start failed (%s) - no LTE data; retrying later", esp_err_to_name(err));
+        return false;
+    }
+    s_cmux_since_us = esp_timer_get_time();
+    ESP_LOGI(TAG, "CMUX up: DLC1 PPP, DLC2 AT (calls, GNSS); waiting for an IP");
+    return true;
+}
+
+#endif
+
 static bool bring_up(void)
 {
+#ifdef CONFIG_BINDU_LTE_PPP
+    bool alive = ppp_handshake();
+#else
     bool alive = false;
     for (int i = 0; i < 10 && !alive; i++) {
         alive = at_cmd("AT", "OK", 500) == ESP_OK;
     }
+#endif
     if (!alive) {
         ESP_LOGW(TAG, "modem not answering on UART%d (TX %d, RX %d)", CONFIG_BINDU_LTE_UART_NUM,
                  CONFIG_BINDU_LTE_TX_GPIO, CONFIG_BINDU_LTE_RX_GPIO);
@@ -189,6 +451,10 @@ static bool bring_up(void)
     }
     s_registered = true;
 
+#ifdef CONFIG_BINDU_LTE_PPP
+    sync_clock_from_network();
+    return enter_cmux_ppp();
+#else
     at_cmd("AT+CGACT=1,1", "OK", 30000);   // ERROR is fine if already active; checked next
     if (at_cmd("AT+CGACT?", "OK", 2000) != ESP_OK || !strstr(s_rx, "+CGACT: 1,1")) {
         ESP_LOGW(TAG, "PDP context not active");
@@ -197,6 +463,7 @@ static bool bring_up(void)
     sync_clock_from_network();
     ESP_LOGI(TAG, "LTE data up (APN %s)", CONFIG_BINDU_LTE_APN);
     return true;
+#endif
 }
 
 // ---- modem GNSS ----
@@ -336,8 +603,10 @@ static char s_nums[MODEM_CALL_MAX_NUMBERS][MODEM_CALL_NUMBER_LEN];
 static volatile int s_nnum;
 static bool s_reject;                 // unknown caller: AT+CHUP at the next poll
 static int s_rings_no_id;             // RINGs without caller ID while idle
+#ifndef CONFIG_BINDU_LTE_PPP
 static char s_line[96];
 static size_t s_line_n;
+#endif
 
 static void call_event(modem_call_evt_t e)
 {
@@ -398,6 +667,9 @@ static void urc_line(const char *l)
             ESP_LOGW(TAG, "incoming call without caller ID - rejected");
             s_rings_no_id = 0;
             s_reject = true;
+#ifdef CONFIG_BINDU_LTE_PPP
+            sync_wake();   // runs in the modem task: the sync task sends AT+CHUP
+#endif
         }
     } else if (strncmp(l, "+CLIP:", 6) == 0) {
         if (s_cs != CS_IDLE) {
@@ -422,6 +694,9 @@ static void urc_line(const char *l)
             ESP_LOGW(TAG, "incoming call from ...%s is not a caregiver number - rejected",
                      k > 4 ? num + k - 4 : (k ? num : "(withheld)"));
             s_reject = true;
+#ifdef CONFIG_BINDU_LTE_PPP
+            sync_wake();
+#endif
         }
     } else if (strncmp(l, "VOICE CALL: BEGIN", 17) == 0) {
         if (s_cs == CS_DIALING || s_cs == CS_RINGING) {
@@ -435,6 +710,7 @@ static void urc_line(const char *l)
     }
 }
 
+#ifndef CONFIG_BINDU_LTE_PPP
 static void urc_feed(const char *buf, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
@@ -450,7 +726,10 @@ static void urc_feed(const char *buf, size_t n)
         }
     }
 }
+#endif
 
+// PPP builds: URC lines update the call state in the modem task, so the state is changed under
+// CALL_LOCK here (never held across an AT command). Without PPP the lock macros are empty.
 static void call_poll(void)
 {
     if (s_reject) {
@@ -461,28 +740,40 @@ static void call_poll(void)
     while (s_call_q && xQueueReceive(s_call_q, &r, 0) == pdTRUE) {
         switch ((modem_call_req_t)r) {
         case MODEM_CALL_DIAL: {
+            CALL_LOCK();
             if (s_cs != CS_IDLE || s_nnum == 0) {
+                CALL_UNLOCK();
                 call_event(MODEM_CALL_EVT_END);
                 break;
             }
             char cmd[40];
             snprintf(cmd, sizeof(cmd), "ATD%s;", s_nums[0]);
             s_cs = CS_DIALING;
+            CALL_UNLOCK();
             ESP_LOGW(TAG, "dialing caregiver");
-            if (at_cmd(cmd, "OK", 10000) != ESP_OK && s_cs == CS_DIALING) {
+            esp_err_t err = at_cmd(cmd, "OK", 10000);
+            CALL_LOCK();
+            if (err != ESP_OK && s_cs == CS_DIALING) {
                 ESP_LOGW(TAG, "dial failed [%s]", s_rx);
                 call_ended();
             }
+            CALL_UNLOCK();
             break;
         }
         case MODEM_CALL_ANSWER:
-            if (s_cs == CS_RINGING && at_cmd("ATA", "OK", 5000) != ESP_OK && s_cs == CS_RINGING) {
-                ESP_LOGW(TAG, "answer failed [%s]", s_rx);
-                call_ended();
+            if (s_cs == CS_RINGING && at_cmd("ATA", "OK", 5000) != ESP_OK) {
+                CALL_LOCK();
+                if (s_cs == CS_RINGING) {
+                    ESP_LOGW(TAG, "answer failed [%s]", s_rx);
+                    call_ended();
+                }
+                CALL_UNLOCK();
             }
             break;
         case MODEM_CALL_HANGUP:
+            CALL_LOCK();
             s_cs = CS_IDLE;   // the voice task already ended the call locally: no END event
+            CALL_UNLOCK();
             at_cmd("AT+CHUP", "OK", 5000);
             break;
         }
@@ -518,10 +809,12 @@ void modem_call_set_numbers(char nums[][MODEM_CALL_NUMBER_LEN], int n)
     if (n > MODEM_CALL_MAX_NUMBERS) {
         n = MODEM_CALL_MAX_NUMBERS;
     }
+    CALL_LOCK();   // the +CLIP filter reads the list in the modem task (PPP)
     for (int i = 0; i < n; i++) {
         strlcpy(s_nums[i], nums[i], MODEM_CALL_NUMBER_LEN);
     }
     s_nnum = n;
+    CALL_UNLOCK();
 }
 
 static esp_err_t call_init(void)
@@ -532,9 +825,13 @@ static esp_err_t call_init(void)
 
 bool uplink_transport_has_work(void)
 {
+#ifdef CONFIG_BINDU_LTE_PPP
+    return s_reject || (s_call_q && uxQueueMessagesWaiting(s_call_q) > 0);   // URCs: modem_rx()
+#else
     size_t len = 0;
     uart_get_buffered_data_len(LTE_UART, &len);
     return len > 0 || s_reject || (s_call_q && uxQueueMessagesWaiting(s_call_q) > 0);
+#endif
 }
 
 #else
@@ -563,6 +860,110 @@ void uplink_transport_poll(void)
 }
 
 // ---- transport interface ----
+
+#ifdef CONFIG_BINDU_LTE_PPP
+
+static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    if (id == IP_EVENT_PPP_GOT_IP) {
+        const ip_event_got_ip_t *ev = data;
+        ESP_LOGI(TAG, "PPP up, IP " IPSTR, IP2STR(&ev->ip_info.ip));
+        xEventGroupSetBits(s_net, PPP_UP_BIT);
+    } else if (id == IP_EVENT_PPP_LOST_IP) {
+        ESP_LOGW(TAG, "PPP link lost");
+        xEventGroupClearBits(s_net, PPP_UP_BIT);
+    }
+}
+
+// CMUX framing errors / buffer overflows (no RTS/CTS wired). esp_modem itself logs UART
+// "HW FIFO Overflow" / "Ring Buffer Full" and tries a CMUX recovery.
+static void on_link_error(esp_modem_terminal_error_t err)
+{
+    static uint32_t s_errors;
+    ESP_LOGW(TAG, "modem link error %d (%" PRIu32 " so far; overrun or CMUX checksum)", (int)err, ++s_errors);
+}
+
+esp_err_t uplink_transport_init(void)
+{
+    s_lock = xSemaphoreCreateMutex();   // first: modem_call_set_numbers() uses it even after a failed init
+    s_net = xEventGroupCreate();
+    if (s_lock == NULL || s_net == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t err = esp_netif_init();
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = esp_event_loop_create_default();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {   // already created elsewhere is fine
+        return err;
+    }
+    esp_netif_config_t ncfg = ESP_NETIF_DEFAULT_PPP();
+    s_ppp = esp_netif_new(&ncfg);
+    if (s_ppp == NULL) {
+        return ESP_ERR_NO_MEM;
+    }
+    esp_event_handler_register(IP_EVENT, IP_EVENT_PPP_GOT_IP, on_ip_event, NULL);
+    esp_event_handler_register(IP_EVENT, IP_EVENT_PPP_LOST_IP, on_ip_event, NULL);
+
+    esp_modem_dte_config_t dte = ESP_MODEM_DTE_DEFAULT_CONFIG();
+    dte.dte_buffer_size = 2048;            // CMUX frames carry full PPP packets
+    dte.task_stack_size = 6144;            // modem_rx() and the call URC scanner run in this task
+    dte.uart_config.port_num = LTE_UART;
+    dte.uart_config.baud_rate = CONFIG_BINDU_LTE_BAUD;
+    dte.uart_config.tx_io_num = CONFIG_BINDU_LTE_TX_GPIO;
+    dte.uart_config.rx_io_num = CONFIG_BINDU_LTE_RX_GPIO;
+    dte.uart_config.rts_io_num = UART_PIN_NO_CHANGE;   // no RTS/CTS wired
+    dte.uart_config.cts_io_num = UART_PIN_NO_CHANGE;
+    dte.uart_config.flow_control = ESP_MODEM_FLOW_CONTROL_NONE;
+    dte.uart_config.rx_buffer_size = CONFIG_BINDU_LTE_PPP_RX_BUF;
+    dte.uart_config.tx_buffer_size = 1024;
+    esp_modem_dce_config_t dce = ESP_MODEM_DCE_DEFAULT_CONFIG(CONFIG_BINDU_LTE_APN);
+    // SIMCom A76xx: AT set of the SIM7600 family (AT+CMUX=0, ATD*99#).
+    s_dce = esp_modem_new_dev(ESP_MODEM_DCE_SIM7600, &dte, &dce, s_ppp);
+    if (s_dce == NULL) {
+        return ESP_FAIL;
+    }
+    s_baud = CONFIG_BINDU_LTE_BAUD;
+    esp_modem_set_error_cb(s_dce, on_link_error);
+    err = esp_modem_set_urc(s_dce, modem_rx);
+    if (err == ESP_OK) {
+        err = call_init();
+    }
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "A76xx modem (esp_modem, PPP over CMUX) on UART%d TX GPIO%d RX GPIO%d @ %d -> %d",
+                 CONFIG_BINDU_LTE_UART_NUM, CONFIG_BINDU_LTE_TX_GPIO, CONFIG_BINDU_LTE_RX_GPIO,
+                 CONFIG_BINDU_LTE_BAUD, CONFIG_BINDU_LTE_PPP_BAUD);
+    }
+    return err;
+}
+
+bool uplink_transport_connect(void)
+{
+    if (s_dce == NULL) {
+        return false;
+    }
+    if (s_cmux) {
+        if (xEventGroupWaitBits(s_net, PPP_UP_BIT, pdFALSE, pdTRUE, pdMS_TO_TICKS(5000)) & PPP_UP_BIT) {
+            return true;
+        }
+        if (esp_timer_get_time() - s_cmux_since_us < PPP_IP_TIMEOUT_US) {
+            return false;   // still negotiating; calls keep working on DLC2
+        }
+        ESP_LOGW(TAG, "no PPP link for %lld s - restarting the modem link", PPP_IP_TIMEOUT_US / 1000000);
+        leave_cmux();
+    }
+    return bring_up();
+}
+
+bool uplink_transport_is_up(void)
+{
+    return s_net != NULL && (xEventGroupGetBits(s_net) & PPP_UP_BIT);
+}
+
+// uplink_transport_request(): transport_http.c (esp_http_client over the PPP esp_netif).
+
+#else   // AT+HTTP over the plain UART
 
 esp_err_t uplink_transport_init(void)
 {
@@ -695,3 +1096,4 @@ bool uplink_transport_is_up(void)
 {
     return s_ready;
 }
+#endif

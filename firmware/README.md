@@ -169,6 +169,14 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 - Dialing or in a call: press = hang up.
 - While the assistant is talking: press = stop it and start a new question.
 
+**LTE PPP (AI voice over LTE)** (`BINDU_LTE_PPP`, overlay `tools/sdkconfig.lte-ppp`, compile-only, untested on hardware)
+- Build: `idf.py -B build-lte-ppp -DSDKCONFIG=build-lte-ppp/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.lte;tools/sdkconfig.lte-ppp" build`. Pulls the managed component `espressif/esp_modem` (2.1.x) only for this option.
+- The modem runs as a network link instead of AT+HTTP: first AT handshake at `BINDU_LTE_BAUD` (115200), then `AT+IPR` to `BINDU_LTE_PPP_BAUD` (921600; back to 115200 if the modem stops answering), SIM and registration checks, `AT+CCLK?` for the clock, then CMUX (`AT+CMUX=0`, SIM7600-class DCE).
+- CMUX channel 1 (DLC1): PPP (`AT+CGDCONT` with the APN, `ATD*99#`) as a normal esp_netif. Uplink, pairing, location, prompts and the AI assistant use esp_http_client exactly like Wi-Fi.
+- CMUX channel 2 (DLC2): AT commands for calls (`ATD`/`ATA`/`AT+CHUP`, caregiver-only `+CLIP` filter, call events to the voice task), GNSS polling and the clock. URCs (RING, +CLIP, VOICE CALL, NO CARRIER...) come through esp_modem's URC hook (`ESP_MODEM_URC_HANDLER`).
+- No RTS/CTS: UART RX buffer `BINDU_LTE_PPP_RX_BUF` (16 KB); esp_modem logs `HW FIFO Overflow` / `Ring Buffer Full`, CMUX errors are logged with a count. No IP 60 s after CMUX = leave CMUX and start over (the A7670 family is known not to exit CMUX cleanly).
+- Not checked on hardware: CMUX on the A7672S, which channel gets the call URCs, a voice call while PPP is up, 921600 baud without flow control. Without CMUX the watch has no LTE data (no silent fallback that would drop calls).
+
 **Assistant**: the recording is POSTed as WAV to `/api/v1/voice/ask` (bearer token) and the WAV reply is played. `X-Action: sos` raises the normal SOS path after the reply; `X-Action: measure_vitals` calls `vitals_measure_now()`, waits for a new reading (max 45 s), then resends the same recording once. Errors play two low tones. Paused during calls.
 
 **Calls**: WebSocket `/api/v1/call/ws` (Authorization header), kept open while Wi-Fi is up, reconnect backoff 1-30 s. JSON control `call/ring/accept/reject/hangup/busy`; audio = 20 ms binary frames (640 bytes s16le), jitter buffer (prefill 3 frames), mic ducked to 10 % while the caregiver talks (simple echo control, no AEC).
@@ -182,7 +190,7 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 **Kconfig**: menus *Bindu audio (I2S mic + amp)* (gain, volume, DMA) and *Bindu voice, AI assistant and calls* (record limits, gestures, timeouts, jitter, ducking, prompt refresh, wake word model/sensitivity).
 
 **Limitations**
-- LTE transport: assistant and prompt download are Wi-Fi-only (logged at boot, error tone on use); cached prompts still play. Calls use the modem (above). LTE compile check: `-B build-lte -DSDKCONFIG=build-lte/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte"`.
+- LTE transport (AT+HTTP): assistant and prompt download are Wi-Fi-only (logged at boot, error tone on use); cached prompts still play. With `BINDU_LTE_PPP` they go over LTE (above, untested). Calls use the modem (above). LTE compile check: `-B build-lte -DSDKCONFIG=build-lte/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte"`.
 - A ring arriving while the assistant waits for the backend is handled after the reply (no busy sent meanwhile).
 - No acoustic echo cancellation: half-duplex-ish ducking only. Speaker volume / mic gain are first guesses.
 - The recording buffer (480 KB) and replies (max 1 MB) live in PSRAM.

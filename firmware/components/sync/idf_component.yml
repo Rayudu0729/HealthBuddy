@@ -1,0 +1,7 @@
+## Managed components for the uplink. esp_modem (CMUX + PPP over the A7672S) is only pulled in
+## for LTE PPP builds (BINDU_LTE_PPP, overlay tools/sdkconfig.lte-ppp); other builds don't fetch it.
+dependencies:
+  espressif/esp_modem:
+    version: "^2.1.0"
+    rules:
+      - if: "$CONFIG{BINDU_LTE_PPP_DEP} == 1"

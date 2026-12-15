@@ -132,7 +132,7 @@ bool voice_ww_may_listen(void)
 
 bool voice_net_ready(void)
 {
-#ifdef CONFIG_BINDU_UPLINK_WIFI
+#if defined(CONFIG_BINDU_UPLINK_WIFI) || defined(CONFIG_BINDU_LTE_PPP)   // PPP: IP over LTE
     return sync_is_paired() && sync_link_up();
 #else
     return false;   // LTE: voice and calls are Wi-Fi-only for now
@@ -181,7 +181,7 @@ static void on_event(const bindu_event_t *evt, void *ctx)
 
 static bool lte_build_says_no(const char *what)
 {
-#ifdef CONFIG_BINDU_UPLINK_LTE
+#if defined(CONFIG_BINDU_UPLINK_LTE) && !defined(CONFIG_BINDU_LTE_PPP)   // PPP: HTTP works over LTE
     ESP_LOGW(TAG, "%s is Wi-Fi-only for now (uplink transport is LTE) - not available", what);
     return true;
 #else
@@ -803,7 +803,7 @@ esp_err_t voice_init(void)
         }
     }
 
-#ifdef CONFIG_BINDU_UPLINK_LTE
+#if defined(CONFIG_BINDU_UPLINK_LTE) && !defined(CONFIG_BINDU_LTE_PPP)   // PPP: both work over LTE
     ESP_LOGW(TAG, "LTE transport: AI assistant and prompt download are Wi-Fi-only (disabled); "
                   "calls go through the modem");
 #endif

@@ -1,0 +1,12 @@
+# Overlay: LTE as a real network link (PPP over CMUX, esp_modem) so AI voice works over LTE.
+# Compile-only, untested on hardware.
+#   idf.py -B build-lte-ppp -DSDKCONFIG=build-lte-ppp/sdkconfig
+#     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte;tools/sdkconfig.lte-ppp" build
+CONFIG_BINDU_LTE_PPP=y
+CONFIG_LWIP_PPP_SUPPORT=y
+# Call URCs (RING, +CLIP, VOICE CALL, NO CARRIER) arrive on the CMUX AT channel through this hook.
+CONFIG_ESP_MODEM_URC_HANDLER=y
+# A76xx send 2-byte CMUX payload fragments; defragmenting can overflow (esp_modem README).
+CONFIG_ESP_MODEM_CMUX_DEFRAGMENT_PAYLOAD=n
+# Room for +CGNSSINFO / +CCLK replies copied by esp_modem_at_raw().
+CONFIG_ESP_MODEM_C_API_STR_MAX=256

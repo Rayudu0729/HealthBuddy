@@ -169,6 +169,45 @@ menu "Bindu alert uplink"
         depends on BINDU_UPLINK_LTE
         default 115200
 
+    config BINDU_LTE_PPP
+        bool "LTE as a PPP network link (esp_modem CMUX; AI voice over LTE, untested)"
+        depends on BINDU_UPLINK_LTE
+        default n
+        help
+            Runs the modem in CMUX mode (AT+CMUX, managed component espressif/esp_modem):
+            one virtual channel carries PPP, so the watch gets a normal esp_netif and the
+            uplink, prompts and AI assistant use esp_http_client like on Wi-Fi. The other
+            channel carries AT commands for calls, GNSS and the network clock. Needs
+            LWIP_PPP_SUPPORT and ESP_MODEM_URC_HANDLER (overlay tools/sdkconfig.lte-ppp).
+            Off = the AT+HTTP uplink. Compile-only, untested on hardware.
+
+    config BINDU_LTE_PPP_DEP
+        int
+        default 1 if BINDU_LTE_PPP
+        default 0
+        help
+            Internal: 1 = fetch espressif/esp_modem (components/sync/idf_component.yml).
+            An int so it is in every sdkconfig; the component manager stops on a rule
+            symbol that is missing (BINDU_LTE_PPP is absent in Wi-Fi builds).
+
+    config BINDU_LTE_PPP_BAUD
+        int "PPP: modem UART baud after the first AT handshake (AT+IPR)"
+        depends on BINDU_LTE_PPP
+        default 921600
+        help
+            The first handshake runs at BINDU_LTE_BAUD (115200). The modem is then switched
+            with AT+IPR to this rate; if it does not answer there the watch goes back to
+            BINDU_LTE_BAUD. Same as BINDU_LTE_BAUD = no switch. No RTS/CTS is wired, so
+            overruns are possible at high rates (logged).
+
+    config BINDU_LTE_PPP_RX_BUF
+        int "PPP: modem UART RX buffer (bytes)"
+        depends on BINDU_LTE_PPP
+        range 4096 65536
+        default 16384
+        help
+            Large because there is no hardware flow control.
+
     config BINDU_CALL_NUMBERS_REFRESH_S
         int "Refresh caregiver call numbers from the backend every (s)"
         depends on BINDU_UPLINK_LTE && BINDU_CALL_ENABLE
