@@ -149,6 +149,7 @@ Watch pairing (watch, no auth):
   Testing only: PAIR_TEST_CODE (exactly 6 digits) makes /pair/start always return that code; an older still-pending request with it is expired. Leave empty in production.
 - POST /api/v1/pair/status (600/10min per IP, 150/10min per hardware_id) body {hardware_id, secret} -> 200 {status:"pending", expires_in} | 200 {status:"paired", device_id:"bindu-3fa2c1", token:"<device token>"} (re-poll within 10 min of claim revokes previous token, returns new); 410 {"error":"Pairing expired"} (unknown/expired/wrong secret/window over); 400; 429.
 - POST /api/v1/pair/audio (3/10min per hardware_id) body {hardware_id, secret} (pending only) -> 200 audio/wav 16 kHz mono 16-bit: "Your Bindu pairing code is 4, 8, 2, 1, 9, 0. Again: ..." (English); 410 not pending; 503 voice not configured; 502 {"error":"Voice provider failed","stage":"tts"}; 429.
+- POST /api/v1/device/call-numbers header Authorization: Bearer <device token>, body {} -> 200 {numbers: ["+919800000001", ...]} emergency contacts in order (max 5), else [CAREGIVER_SMS_TO], else []; 401. LTE watches dial numbers[0] and accept modem calls only from these numbers.
 - POST /api/v1/pair/release header Authorization: Bearer <device token>, body {} -> 204 revokes this device's tokens; 401.
 
 Watch pairing (caregiver):

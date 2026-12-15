@@ -38,6 +38,17 @@
 #include "ble_setup.h"
 #endif
 
+#if defined(CONFIG_BINDU_UPLINK_LTE) && defined(CONFIG_BINDU_CALL_ENABLE)
+#define MODEM_CALLS 1
+#else
+#define MODEM_CALLS 0
+#endif
+#if MODEM_CALLS
+#include "cJSON.h"
+#include "modem_call.h"
+#define CALL_POLL_MS 200   // modem URCs (RING) and call requests are handled within this
+#endif
+
 static const char *TAG = "sync";
 
 #define QUEUE_LEN          16
@@ -469,6 +480,129 @@ static void on_repair_request(const bindu_event_t *evt, void *ctx)
     }
 }
 
+void sync_wake(void)
+{
+    if (s_task != NULL) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+#if MODEM_CALLS
+// Caregiver numbers for modem calls: POST /api/v1/device/call-numbers -> {"numbers":[...]}.
+// Mirrored to NVS ("sync" / "callnums", comma-separated) so calls work after a reboot before
+// the backend is reachable; cleared when the watch is unpaired. Never logged (personal data).
+static char s_nums_token[72];   // token the numbers belong to ("" = none fetched)
+static int64_t s_nums_next_us;
+static bool s_nums_cleared;
+
+static int split_numbers(const char *csv, char nums[][MODEM_CALL_NUMBER_LEN])
+{
+    int n = 0;
+    while (*csv && n < MODEM_CALL_MAX_NUMBERS) {
+        size_t k = strcspn(csv, ",");
+        if (k > 0 && k < MODEM_CALL_NUMBER_LEN) {
+            memcpy(nums[n], csv, k);
+            nums[n][k] = '\0';
+            n++;
+        }
+        csv += k;
+        if (*csv == ',') {
+            csv++;
+        }
+    }
+    return n;
+}
+
+static void store_call_numbers(const char *csv)
+{
+    nvs_handle_t h;
+    if (nvs_open("sync", NVS_READWRITE, &h) == ESP_OK) {
+        if (csv[0]) {
+            nvs_set_str(h, "callnums", csv);
+        } else {
+            nvs_erase_key(h, "callnums");
+        }
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+static void load_call_numbers(void)
+{
+    nvs_handle_t h;
+    char csv[MODEM_CALL_MAX_NUMBERS * MODEM_CALL_NUMBER_LEN + MODEM_CALL_MAX_NUMBERS] = "";
+    size_t len = sizeof(csv);
+    if (nvs_open("sync", NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_str(h, "callnums", csv, &len) != ESP_OK) {
+            csv[0] = '\0';
+        }
+        nvs_close(h);
+    }
+    char nums[MODEM_CALL_MAX_NUMBERS][MODEM_CALL_NUMBER_LEN];
+    int n = split_numbers(csv, nums);
+    modem_call_set_numbers(nums, n);
+    ESP_LOGI(TAG, "%d caregiver call number(s) from NVS", n);
+}
+
+static void call_numbers_tick(bool paired, const char *token)
+{
+    if (!paired) {
+        if (!s_nums_cleared) {   // never ring for, or dial, a previous owner's family
+            modem_call_set_numbers(NULL, 0);
+            store_call_numbers("");
+            s_nums_token[0] = '\0';
+            s_nums_cleared = true;
+        }
+        return;
+    }
+    s_nums_cleared = false;
+    int64_t now = esp_timer_get_time();
+    bool new_token = strcmp(token, s_nums_token) != 0;
+    if ((!new_token && now < s_nums_next_us) || !uplink_transport_is_up()) {
+        return;
+    }
+    s_nums_next_us = now + 60LL * 1000000;   // retry interval after a failure
+
+    char url[160];
+    char resp[320];
+    int status = 0;
+    pairing_url(url, sizeof(url), "/api/v1/device/call-numbers");
+    esp_err_t err = uplink_transport_request(url, token, "{}", &status, resp, sizeof(resp));
+    if (err != ESP_OK || status != 200) {
+        ESP_LOGW(TAG, "call numbers not fetched (%s, HTTP %d) - retry in 60 s", esp_err_to_name(err), status);
+        return;
+    }
+    cJSON *root = cJSON_Parse(resp);
+    const cJSON *arr = root ? cJSON_GetObjectItemCaseSensitive(root, "numbers") : NULL;
+    if (!cJSON_IsArray(arr)) {
+        ESP_LOGW(TAG, "call numbers: bad reply");
+        cJSON_Delete(root);
+        return;
+    }
+    char nums[MODEM_CALL_MAX_NUMBERS][MODEM_CALL_NUMBER_LEN];
+    char csv[MODEM_CALL_MAX_NUMBERS * MODEM_CALL_NUMBER_LEN + MODEM_CALL_MAX_NUMBERS] = "";
+    int n = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, arr) {
+        if (n < MODEM_CALL_MAX_NUMBERS && cJSON_IsString(it) && it->valuestring[0] &&
+            strlen(it->valuestring) < MODEM_CALL_NUMBER_LEN && !strchr(it->valuestring, ',')) {
+            strlcpy(nums[n], it->valuestring, MODEM_CALL_NUMBER_LEN);
+            if (n > 0) {
+                strlcat(csv, ",", sizeof(csv));
+            }
+            strlcat(csv, nums[n], sizeof(csv));
+            n++;
+        }
+    }
+    cJSON_Delete(root);
+    modem_call_set_numbers(nums, n);
+    store_call_numbers(csv);
+    strlcpy(s_nums_token, token, sizeof(s_nums_token));
+    s_nums_next_us = now + (int64_t)CONFIG_BINDU_CALL_NUMBERS_REFRESH_S * 1000000;
+    ESP_LOGI(TAG, "%d caregiver call number(s) from the backend%s", n, n ? "" : " - modem calls off");
+}
+#endif
+
 // Sync task: CANCEL held for BINDU_REPAIR_HOLD_S.
 static void handle_repair(void)
 {
@@ -522,6 +656,9 @@ static void sync_task(void *arg)
         }
 
         uplink_transport_poll();
+#if MODEM_CALLS
+        call_numbers_tick(paired, token);
+#endif
 
         pending_t p;
         uint32_t wait_ms = 1000;
@@ -604,11 +741,29 @@ static void sync_task(void *arg)
 #endif
         if (wait_ms > 0) {
             // A new alert wakes us early, except during backoff of a failing head.
+            // Modem calls: the modem is polled every CALL_POLL_MS meanwhile (RING, call requests).
             int64_t end = esp_timer_get_time() + (int64_t)wait_ms * 1000;
             do {
                 int64_t left_ms = (end - esp_timer_get_time()) / 1000;
-                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(left_ms > 0 ? left_ms : 1));
-            } while (backoff_ms > 0 && esp_timer_get_time() < end);
+                if (left_ms < 1) {
+                    left_ms = 1;
+                }
+#if MODEM_CALLS
+                if (left_ms > CALL_POLL_MS) {
+                    left_ms = CALL_POLL_MS;
+                }
+#endif
+                TickType_t ticks = pdMS_TO_TICKS(left_ms);
+                bool woke = ulTaskNotifyTake(pdTRUE, ticks ? ticks : 1) > 0;
+                if (woke && backoff_ms == 0) {
+                    break;
+                }
+#if MODEM_CALLS
+                if (uplink_transport_has_work()) {
+                    uplink_transport_poll();
+                }
+#endif
+            } while (esp_timer_get_time() < end);
         }
     }
 }
@@ -641,6 +796,11 @@ esp_err_t sync_init(void)
         // Not fatal: alerts stay queued and local feedback keeps working.
         ESP_LOGE(TAG, "transport init failed (%s) - alerts will only be queued", esp_err_to_name(err));
     }
+#if MODEM_CALLS
+    if (sync_is_paired()) {
+        load_call_numbers();
+    }
+#endif
 
     // TLS handshakes need a large stack; runs on the network core at low priority.
     BaseType_t ok = xTaskCreatePinnedToCore(sync_task, "sync", 8192, NULL,

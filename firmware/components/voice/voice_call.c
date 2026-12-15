@@ -1,4 +1,5 @@
 // Live call socket: ws(s)://<backend>/api/v1/call/ws with "Authorization: Bearer <token>".
+// (Wi-Fi builds. LTE builds use modem calls instead: see the second implementation below.)
 //
 // The socket stays open while Wi-Fi is up (esp_websocket_client auto-reconnect, backoff
 // 1 s -> 2 s -> ... 30 s, reset on connect). Text frames are the JSON control protocol
@@ -256,7 +257,69 @@ esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
            ? ESP_OK : ESP_FAIL;
 }
 
-#else  // calls disabled or LTE transport (Wi-Fi only for now)
+#elif defined(CONFIG_BINDU_CALL_ENABLE) && defined(CONFIG_BINDU_UPLINK_LTE)
+
+// LTE: the same call states, carried by modem AT commands (modem_call.h, sync task). Call audio
+// uses the modem's own mic/speaker pins for now, so no PCM goes through the watch here; the
+// watch speaker still plays the ring and ringback tones. UNTESTED on hardware.
+
+#include "modem_call.h"
+
+static const char *TAG = "call_modem";
+
+static void on_modem(modem_call_evt_t e)
+{
+    switch (e) {
+    case MODEM_CALL_EVT_RING:
+        voice_post(VMSG_CALL_RING);
+        break;
+    case MODEM_CALL_EVT_ACTIVE:
+        voice_post(VMSG_CALL_ACCEPT);
+        break;
+    case MODEM_CALL_EVT_END:
+        voice_post(VMSG_CALL_END);
+        break;
+    }
+}
+
+esp_err_t call_init(void)
+{
+    modem_call_set_handler(on_modem);
+    return ESP_OK;
+}
+
+void call_poll(void) {}
+
+bool call_connected(void)
+{
+    return modem_call_available();
+}
+
+esp_err_t call_send_ctrl(const char *type)
+{
+    modem_call_req_t req;
+    if (strcmp(type, "call") == 0) {
+        req = MODEM_CALL_DIAL;
+    } else if (strcmp(type, "accept") == 0) {
+        req = MODEM_CALL_ANSWER;
+    } else if (strcmp(type, "hangup") == 0 || strcmp(type, "busy") == 0 || strcmp(type, "reject") == 0) {
+        req = MODEM_CALL_HANGUP;
+    } else {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+    if (!modem_call_request(req)) {
+        ESP_LOGW(TAG, "%s: modem not registered or no caregiver number", type);
+        return ESP_ERR_INVALID_STATE;
+    }
+    ESP_LOGI(TAG, "-> %s", type);
+    return ESP_OK;
+}
+
+esp_err_t call_send_audio(const int16_t *pcm, size_t samples) { return ESP_ERR_NOT_SUPPORTED; }
+void call_audio_reset(bool accept_frames) {}
+bool call_pop_frame(int16_t *out) { return false; }
+
+#else  // calls disabled
 
 esp_err_t call_init(void)
 {

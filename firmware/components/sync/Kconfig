@@ -156,4 +156,14 @@ menu "Bindu alert uplink"
         depends on BINDU_UPLINK_LTE
         default 115200
 
+    config BINDU_CALL_NUMBERS_REFRESH_S
+        int "Refresh caregiver call numbers from the backend every (s)"
+        depends on BINDU_UPLINK_LTE && BINDU_CALL_ENABLE
+        range 60 86400
+        default 900
+        help
+            LTE builds call through the modem: the double-tap dials the first emergency contact
+            and incoming calls ring only from these numbers (POST /api/v1/device/call-numbers).
+            Also refreshed after (re-)pairing. Kept in NVS for use before the backend is reachable.
+
 endmenu

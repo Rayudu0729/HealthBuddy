@@ -19,7 +19,7 @@ Diagram: [forearm-wiring-lte.svg](../../docs/forearm-wiring-lte.svg). Pin order 
 | VDD | XIAO 3V3: host logic reference for the board's level shifter |
 | RX / TX | D6 GPIO43 (ESP TX) / D7 GPIO44 (ESP RX), 115200. If AT gets no reply, swap them. |
 | STA, NET, DTR, RI, RST, 1V8, CLK, CS, MOSI, MISO, SCL, SDA | not connected (the board's SCL/SDA are not the XIAO I²C bus) |
-| M±, S± | optional mic and speaker for native modem calls; the firmware has no modem call commands (dial, answer, hang up) yet |
+| M±, S± | mic and speaker for modem calls until the PCM bridge to the XIAO mic/amp exists |
 | U.FL1 / U.FL2 | LTE and GNSS antennas (which is which still to be confirmed; sold separately) |
 
 The firmware never pulses PWRKEY, so the board must power on by itself (NETLIGHT blinking). The battery and BMS must handle about 3 A peaks.
@@ -30,7 +30,8 @@ The firmware never pulses PWRKEY, so the board must power on by itself (NETLIGHT
 - The XIAO on COM17 passed D7-to-D6 loopback through both jumper wires at all four baud rates. Both wires had continuity to the modem PCB pads and VTRANS measured 3.29 V. The modem returned zero UART bytes. The modem-side fault was not isolated before the incident.
 - Keep the damaged modem and involved LiPo out of service. Verify polarity at the mating plug and use a protected battery input or verified reverse-polarity protection with the replacement.
 - Compact candidate: [Sharvi A7672S-LASC](https://sharvielectronics.com/product/a7672s-lasc-simcom-4g-lte-cat-1-module-breakout-board/), ST-A7672S-NN-C-N-H. Sharvi lists this as the calling variant with analog mic and speaker pins and a 3.4–4.2 V input. Confirm incoming and outgoing Jio VoLTE with two-way audio, UART voltage limits, and battery-input protection before ordering. No replacement purchase is recorded.
-- Over LTE, voice, calls and prompt downloads do not work (Wi-Fi only).
+- Over LTE, AI voice and prompt downloads do not work (Wi-Fi only).
+- Modem calls (16 Dec, compile-only): dial, answer, hang up and caller-ID-filtered incoming calls through AT commands; see [firmware README](../../firmware/README.md). Next: bench test, then route call audio through the INMP441/MAX98357A via the modem PCM pins (pins still to be confirmed from the A7672S hardware design).
 - Keep SOS and local feedback responsive during modem work; distinguish queued, uploaded and delivered.
 - Evidence: Wi-Fi off, SOS → LTE → backend → gateway → SMS, with latency and supply stability.
 

@@ -189,6 +189,11 @@ void uplink_transport_poll(void)
 {
 }
 
+bool uplink_transport_has_work(void)
+{
+    return false;
+}
+
 bool uplink_transport_is_up(void)
 {
     return s_started && (xEventGroupGetBits(s_events) & GOT_IP_BIT);

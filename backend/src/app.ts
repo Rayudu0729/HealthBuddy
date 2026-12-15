@@ -687,6 +687,12 @@ export function createApp(deps: AppDeps) {
     res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'Content-Language': 'en' }).status(200).send(audio);
   });
 
+  // Numbers the watch may dial and accept modem (LTE) calls from: emergency contacts in order,
+  // else CAREGIVER_SMS_TO. POST because the LTE transport only sends POST.
+  api.post('/device/call-numbers', deviceAuth, async (req, res) => {
+    res.json({ numbers: await repo.smsRecipients(q, req.deviceId!, config.caregiverSmsTo) });
+  });
+
   api.post('/pair/release', deviceAuth, async (req, res) => {
     await q('UPDATE device_tokens SET revoked_at = $2 WHERE device_id = $1 AND revoked_at IS NULL', [req.deviceId!, now()]);
     res.status(204).end();

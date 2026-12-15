@@ -70,7 +70,7 @@ A second fall during the countdown is ignored; CANCEL outside a countdown is ign
 
 - Acquire/validate real sensor data before publishing events. Keep raw distance, range validity, timestamps and bus faults; invalid/missing data must never imply a clear path.
 - Allocate pins for buttons, I2C, UART, feedback and contact sensing together. GPIO43/44 (D6/D7) are the default modem UART.
-- Remote route: LTE/Wi-Fi HTTPS event -> backend -> httpSMS Android gateway. Direct modem SMS and calls are deferred. No credentials in firmware source.
+- Remote route: LTE/Wi-Fi HTTPS event -> backend -> httpSMS Android gateway. Direct modem SMS is deferred; LTE builds make caregiver calls through the modem (see Voice). No credentials in firmware source.
 - Local obstacle feedback stays independent of the internet. No camera integration planned.
 
 ## Strap sensor and uplink persistence
@@ -155,7 +155,14 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 - Idle: hold (>= 0.3 s) and speak, release to send to the assistant (max 15 s). Shorter taps ignored.
 - Idle: double-tap = call the caregiver (ringback tone until they accept).
 - Incoming call (ringtone + haptic): press = accept. In ALERT mode the watch auto-answers after 5 s. If it stops ringing unanswered (caregiver hangs up or 30 s timeout), the watch publishes MISSED_CALL: two beeps + soft buzz and the cached `missed_call` prompt; the backend logs it.
-- Unanswered double-tap call (timeout or reject): error tone; the backend logs it and SMSes the caregiver "Bindu (<name>) tried to call you" (with a map link if a location is known).
+- Unanswered double-tap call (timeout or reject): error tone; the backend logs it and SMSes the caregiver "Bindu (<name>) tried to call you" (with a map link if a location is known). Wi-Fi calls only.
+
+**Modem calls (LTE builds, `BINDU_CALL_ENABLE`), compile-only, untested on hardware**
+- Same button gestures and states, carried by AT commands: double-tap = `ATD<number>;`, press while ringing = `ATA`, hang-up/reject = `AT+CHUP`. Connected on `VOICE CALL: BEGIN`; ended on `VOICE CALL: END`, `NO CARRIER`, `BUSY`, `NO ANSWER` or `MISSED_CALL`.
+- Numbers: `POST /api/v1/device/call-numbers` (emergency contacts in order, else `CAREGIVER_SMS_TO`) after pairing and every `BINDU_CALL_NUMBERS_REFRESH_S` (900 s); kept in NVS, cleared when unpaired. The watch dials the first one.
+- Incoming: caller ID (`AT+CLIP=1`) must match one of the numbers (last 10 digits); other or withheld callers are rejected with `AT+CHUP`. ALERT auto-answer applies to caregivers only.
+- The sync task owns the modem UART: it scans every modem line for these messages (also during HTTP requests) and checks for call requests every 200 ms. A request can still wait behind a running HTTP request or LTE bring-up.
+- Call audio uses the modem's own mic and speaker pins (M±/S±) for now; the watch speaker plays ring and ringback tones. Routing calls through the INMP441/MAX98357A needs the modem PCM pins (next step). No "tried to call you" SMS for modem calls.
 - Dialing or in a call: press = hang up.
 - While the assistant is talking: press = stop it and start a new question.
 
@@ -172,7 +179,7 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 **Kconfig**: menus *Bindu audio (I2S mic + amp)* (gain, volume, DMA) and *Bindu voice, AI assistant and calls* (record limits, gestures, timeouts, jitter, ducking, prompt refresh, wake word model/sensitivity).
 
 **Limitations**
-- LTE transport: assistant, calls and prompt download are Wi-Fi-only (logged at boot, error tone on use); cached prompts still play. LTE compile check: `-B build-lte -DSDKCONFIG=build-lte/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte"`.
+- LTE transport: assistant and prompt download are Wi-Fi-only (logged at boot, error tone on use); cached prompts still play. Calls use the modem (above). LTE compile check: `-B build-lte -DSDKCONFIG=build-lte/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte"`.
 - A ring arriving while the assistant waits for the backend is handled after the reply (no busy sent meanwhile).
 - No acoustic echo cancellation: half-duplex-ish ducking only. Speaker volume / mic gain are first guesses.
 - The recording buffer (480 KB) and replies (max 1 MB) live in PSRAM.

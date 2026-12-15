@@ -9,17 +9,24 @@
 // AT+CEREG?/AT+CREG? registered -> AT+CGACT=1,1 -> network time via AT+CCLK?.
 // POST:     AT+HTTPINIT, HTTPPARA URL/CONTENT/USERDATA, AT+HTTPDATA + body,
 //           AT+HTTPACTION=1 -> +HTTPACTION: 1,<status>,<len>, AT+HTTPREAD, AT+HTTPTERM.
+//
+// Voice calls (CONFIG_BINDU_CALL_ENABLE, see modem_call.h): every byte read from the modem also
+// goes through a line scanner for unsolicited results (RING, +CLIP, VOICE CALL: BEGIN/END,
+// NO CARRIER, BUSY, NO ANSWER, MISSED_CALL), also while an HTTP request is waiting. Dial / answer
+// / hang-up requests from the voice task are queued and run by uplink_transport_poll().
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "uplink_transport.h"
+#include "modem_call.h"
 #include "gps.h"
 
 static const char *TAG = "uplink_lte";
@@ -30,6 +37,23 @@ static const char *TAG = "uplink_lte";
 
 static char s_rx[512];
 static bool s_ready;
+static bool s_registered;   // network registration seen (voice calls need no data session)
+
+#ifdef CONFIG_BINDU_CALL_ENABLE
+static void urc_feed(const char *buf, size_t n);
+#else
+static inline void urc_feed(const char *buf, size_t n) { (void)buf; (void)n; }
+#endif
+
+// Reads what the modem sent since the last command (stale replies, URCs) without waiting.
+static void drain_input(void)
+{
+    char buf[64];
+    int r;
+    while ((r = uart_read_bytes(LTE_UART, buf, sizeof(buf), 0)) > 0) {
+        urc_feed(buf, (size_t)r);
+    }
+}
 
 // ---- AT helpers ----
 
@@ -44,6 +68,7 @@ static esp_err_t at_wait(const char *expect, int timeout_ms)
         if (r <= 0) {
             continue;
         }
+        urc_feed(s_rx + n, (size_t)r);
         n += r;
         s_rx[n] = '\0';
         const char *p = strstr(s_rx, expect);
@@ -63,7 +88,7 @@ static esp_err_t at_wait(const char *expect, int timeout_ms)
 
 static esp_err_t at_cmd(const char *cmd, const char *expect, int timeout_ms)
 {
-    uart_flush_input(LTE_UART);
+    drain_input();   // drop stale bytes, but still see a RING that arrived in between
     uart_write_bytes(LTE_UART, cmd, strlen(cmd));
     uart_write_bytes(LTE_UART, "\r\n", 2);
     esp_err_t err = at_wait(expect, timeout_ms);
@@ -143,6 +168,9 @@ static bool bring_up(void)
         return false;
     }
     at_cmd("AT+CTZU=1", "OK", 1000);   // let the network update the modem clock
+#ifdef CONFIG_BINDU_CALL_ENABLE
+    at_cmd("AT+CLIP=1", "OK", 1000);   // caller ID (+CLIP) after each RING: only caregivers ring
+#endif
 
     char cmd[96];
     snprintf(cmd, sizeof(cmd), "AT+CGDCONT=1,\"IP\",\"%s\"", CONFIG_BINDU_LTE_APN);
@@ -159,6 +187,7 @@ static bool bring_up(void)
         }
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
+    s_registered = true;
 
     at_cmd("AT+CGACT=1,1", "OK", 30000);   // ERROR is fine if already active; checked next
     if (at_cmd("AT+CGACT?", "OK", 2000) != ESP_OK || !strstr(s_rx, "+CGACT: 1,1")) {
@@ -250,7 +279,7 @@ static bool parse_cgnssinfo(char *line, double *lat, double *lon, uint8_t *sats,
     return true;
 }
 
-void uplink_transport_poll(void)
+static void gnss_poll(void)
 {
     int64_t now = esp_timer_get_time();
     if (now < s_next_poll_us) {
@@ -263,7 +292,7 @@ void uplink_transport_poll(void)
             ESP_LOGD(TAG, "GNSS: modem not answering yet");
             return;
         }
-        // "+CGNSSPWR: READY!" URC follows later; it is dropped by the next uart_flush_input.
+        // "+CGNSSPWR: READY!" URC follows later; the next drain_input() drops it.
         if (at_cmd("AT+CGNSSPWR=1", "OK", 3000) != ESP_OK) {
             ESP_LOGW(TAG, "GNSS power on failed [%s]", s_rx);
             return;
@@ -288,11 +317,250 @@ void uplink_transport_poll(void)
 
 #else
 
-void uplink_transport_poll(void)
+static void gnss_poll(void)
 {
 }
 
 #endif
+
+// ---- voice calls ----
+
+#ifdef CONFIG_BINDU_CALL_ENABLE
+
+typedef enum { CS_IDLE, CS_RINGING, CS_DIALING, CS_ACTIVE } call_state_t;
+
+static call_state_t s_cs;
+static modem_call_cb_t s_call_cb;
+static QueueHandle_t s_call_q;        // modem_call_req_t (as uint8_t), in request order
+static char s_nums[MODEM_CALL_MAX_NUMBERS][MODEM_CALL_NUMBER_LEN];
+static volatile int s_nnum;
+static bool s_reject;                 // unknown caller: AT+CHUP at the next poll
+static int s_rings_no_id;             // RINGs without caller ID while idle
+static char s_line[96];
+static size_t s_line_n;
+
+static void call_event(modem_call_evt_t e)
+{
+    static const char *const names[] = { "ring", "active", "end" };
+    ESP_LOGI(TAG, "call: %s", names[e]);
+    if (s_call_cb) {
+        s_call_cb(e);
+    }
+}
+
+// Last up to 10 digits of a number ("+91 98..." and "098..." compare equal). false = < 7 digits.
+static bool last_digits(const char *s, char out[11])
+{
+    char d[24];
+    size_t n = 0;
+    for (; *s && n < sizeof(d) - 1; s++) {
+        if (*s >= '0' && *s <= '9') {
+            d[n++] = *s;
+        }
+    }
+    if (n < 7) {
+        return false;
+    }
+    size_t k = n > 10 ? 10 : n;
+    memcpy(out, d + n - k, k);
+    out[k] = '\0';
+    return true;
+}
+
+static bool number_allowed(const char *num)
+{
+    char a[11], b[11];
+    if (!last_digits(num, a)) {
+        return false;
+    }
+    for (int i = 0; i < s_nnum; i++) {
+        if (last_digits(s_nums[i], b) && strcmp(a, b) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void call_ended(void)
+{
+    s_rings_no_id = 0;
+    if (s_cs != CS_IDLE) {
+        s_cs = CS_IDLE;
+        call_event(MODEM_CALL_EVT_END);
+    }
+}
+
+static void urc_line(const char *l)
+{
+    if (strcmp(l, "RING") == 0) {
+        // +CLIP normally follows each RING; two RINGs without one = caller ID unavailable.
+        if (s_cs == CS_IDLE && ++s_rings_no_id >= 2) {
+            ESP_LOGW(TAG, "incoming call without caller ID - rejected");
+            s_rings_no_id = 0;
+            s_reject = true;
+        }
+    } else if (strncmp(l, "+CLIP:", 6) == 0) {
+        if (s_cs != CS_IDLE) {
+            return;   // repeated while ringing
+        }
+        s_rings_no_id = 0;
+        char num[MODEM_CALL_NUMBER_LEN] = "";
+        const char *q = strchr(l, '"');
+        if (q) {
+            size_t k = strcspn(q + 1, "\"");
+            if (k >= sizeof(num)) {
+                k = sizeof(num) - 1;
+            }
+            memcpy(num, q + 1, k);
+            num[k] = '\0';
+        }
+        if (number_allowed(num)) {
+            s_cs = CS_RINGING;
+            call_event(MODEM_CALL_EVT_RING);
+        } else {
+            size_t k = strlen(num);   // log only the last 4 digits
+            ESP_LOGW(TAG, "incoming call from ...%s is not a caregiver number - rejected",
+                     k > 4 ? num + k - 4 : (k ? num : "(withheld)"));
+            s_reject = true;
+        }
+    } else if (strncmp(l, "VOICE CALL: BEGIN", 17) == 0) {
+        if (s_cs == CS_DIALING || s_cs == CS_RINGING) {
+            s_cs = CS_ACTIVE;
+            call_event(MODEM_CALL_EVT_ACTIVE);
+        }
+    } else if (strncmp(l, "VOICE CALL: END", 15) == 0 || strcmp(l, "NO CARRIER") == 0 ||
+               strcmp(l, "BUSY") == 0 || strcmp(l, "NO ANSWER") == 0 ||
+               strncmp(l, "MISSED_CALL", 11) == 0) {
+        call_ended();
+    }
+}
+
+static void urc_feed(const char *buf, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        char c = buf[i];
+        if (c == '\r' || c == '\n') {
+            if (s_line_n > 0) {
+                s_line[s_line_n] = '\0';
+                urc_line(s_line);
+                s_line_n = 0;
+            }
+        } else if (s_line_n < sizeof(s_line) - 1) {
+            s_line[s_line_n++] = c;
+        }
+    }
+}
+
+static void call_poll(void)
+{
+    if (s_reject) {
+        s_reject = false;
+        at_cmd("AT+CHUP", "OK", 5000);
+    }
+    uint8_t r;
+    while (s_call_q && xQueueReceive(s_call_q, &r, 0) == pdTRUE) {
+        switch ((modem_call_req_t)r) {
+        case MODEM_CALL_DIAL: {
+            if (s_cs != CS_IDLE || s_nnum == 0) {
+                call_event(MODEM_CALL_EVT_END);
+                break;
+            }
+            char cmd[40];
+            snprintf(cmd, sizeof(cmd), "ATD%s;", s_nums[0]);
+            s_cs = CS_DIALING;
+            ESP_LOGW(TAG, "dialing caregiver");
+            if (at_cmd(cmd, "OK", 10000) != ESP_OK && s_cs == CS_DIALING) {
+                ESP_LOGW(TAG, "dial failed [%s]", s_rx);
+                call_ended();
+            }
+            break;
+        }
+        case MODEM_CALL_ANSWER:
+            if (s_cs == CS_RINGING && at_cmd("ATA", "OK", 5000) != ESP_OK && s_cs == CS_RINGING) {
+                ESP_LOGW(TAG, "answer failed [%s]", s_rx);
+                call_ended();
+            }
+            break;
+        case MODEM_CALL_HANGUP:
+            s_cs = CS_IDLE;   // the voice task already ended the call locally: no END event
+            at_cmd("AT+CHUP", "OK", 5000);
+            break;
+        }
+    }
+}
+
+void modem_call_set_handler(modem_call_cb_t cb)
+{
+    s_call_cb = cb;
+}
+
+bool modem_call_available(void)
+{
+    return s_registered && s_nnum > 0;
+}
+
+bool modem_call_request(modem_call_req_t req)
+{
+    if (s_call_q == NULL || (req != MODEM_CALL_HANGUP && !s_registered) ||
+        (req == MODEM_CALL_DIAL && s_nnum == 0)) {
+        return false;
+    }
+    uint8_t r = (uint8_t)req;
+    if (xQueueSend(s_call_q, &r, 0) != pdTRUE) {
+        return false;
+    }
+    sync_wake();
+    return true;
+}
+
+void modem_call_set_numbers(char nums[][MODEM_CALL_NUMBER_LEN], int n)
+{
+    if (n > MODEM_CALL_MAX_NUMBERS) {
+        n = MODEM_CALL_MAX_NUMBERS;
+    }
+    for (int i = 0; i < n; i++) {
+        strlcpy(s_nums[i], nums[i], MODEM_CALL_NUMBER_LEN);
+    }
+    s_nnum = n;
+}
+
+static esp_err_t call_init(void)
+{
+    s_call_q = xQueueCreate(4, sizeof(uint8_t));
+    return s_call_q ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+bool uplink_transport_has_work(void)
+{
+    size_t len = 0;
+    uart_get_buffered_data_len(LTE_UART, &len);
+    return len > 0 || s_reject || (s_call_q && uxQueueMessagesWaiting(s_call_q) > 0);
+}
+
+#else
+
+static void call_poll(void)
+{
+}
+
+static esp_err_t call_init(void)
+{
+    return ESP_OK;
+}
+
+bool uplink_transport_has_work(void)
+{
+    return false;
+}
+
+#endif
+
+void uplink_transport_poll(void)
+{
+    drain_input();
+    call_poll();
+    gnss_poll();
+}
 
 // ---- transport interface ----
 
@@ -315,7 +583,10 @@ esp_err_t uplink_transport_init(void)
                            UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     }
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "A7670C on UART%d TX GPIO%d RX GPIO%d @ %d", CONFIG_BINDU_LTE_UART_NUM,
+        err = call_init();
+    }
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "A76xx modem on UART%d TX GPIO%d RX GPIO%d @ %d", CONFIG_BINDU_LTE_UART_NUM,
                  CONFIG_BINDU_LTE_TX_GPIO, CONFIG_BINDU_LTE_RX_GPIO, CONFIG_BINDU_LTE_BAUD);
     }
     return err;

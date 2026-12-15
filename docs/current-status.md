@@ -15,8 +15,9 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
   - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - missed-call cue and voice prompt on the watch
+  - modem calls in LTE builds (16 Dec, compile-only): dial the first emergency contact, answer, hang up, incoming calls ring only from caregiver numbers (caller ID); numbers from `POST /api/v1/device/call-numbers`. Audio on the modem's own mic/speaker pins for now
   - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
-- **Backend** (tests 119/119 pass; deployed to pocket-k3s, https://bindu.rayududev.live, FCM enabled 13 Dec): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, FCM push (firebase-admin) for SOS/FALL/STRAP_OPEN/BATTERY_LOW/MISSED_CALL to owner + caregivers (SMS stays primary; dead tokens removed), deploy files in [backend/deploy](../backend/deploy/README.md).
+- **Backend** (tests 120/120 pass; deployed to pocket-k3s, https://bindu.rayududev.live, FCM enabled 13 Dec): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, FCM push (firebase-admin) for SOS/FALL/STRAP_OPEN/BATTERY_LOW/MISSED_CALL to owner + caregivers (SMS stays primary; dead tokens removed), deploy files in [backend/deploy](../backend/deploy/README.md).
 - **Accounts and pairing (12 Dec, in progress):** caregiver sign-up, password reset by email (SMTP optional), Add watch by 6-digit pairing code, up to 5 emergency contacts per watch (SMS to each; `CAREGIVER_SMS_TO` is fallback), sharing a watch by invite. Firmware pairing is code written, untested on hardware.
 - **BLE setup (13 Dec, code only):** app (Android/iOS) finds `BINDU_xxxxxx`, takes the 8-char setup code from serial/sticker, sends Wi-Fi over ESP-IDF BLE provisioning (Security 1), then claims the watch with the pairing code it returns. 6-digit code entry stays as fallback (web, LTE). Untested on hardware and phones; LTE builds have no BLE yet.
 - **MCP integrations:** caregivers connect remote MCP servers per watch (Settings → Integrations); the voice assistant uses the enabled tools. Read-only tools run directly, action tools need a spoken "yes", SOS always wins. Needs `MCP_SECRET_KEY`; SSRF guard. Tested against an in-process server only. See [backend/README](../backend/README.md).
@@ -43,7 +44,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - The LTE data path and phone apps remain unverified. Verify back-pad GPIOs, fall/obstacle thresholds and main firmware audio levels on hardware.
 - No real OpenRouter, httpSMS or third-party MCP calls. FCM is live on the server but no push confirmed on a phone yet.
 - APK built, not yet installed on a phone; iOS untouched.
-- Voice and calls are Wi-Fi only (not over LTE); no echo cancellation, only ducking.
+- AI voice is Wi-Fi only. LTE calls are code only, and their audio needs a separate mic and speaker on the modem until the PCM bridge to the INMP441/MAX98357A is built. Wi-Fi calls: no echo cancellation, only ducking.
 - SOS GPIO2 read LOW in 20 of 20 idle samples with the internal pull-up enabled; buzzer loudness and motor feel unconfirmed.
 
 ## Still needed from the user

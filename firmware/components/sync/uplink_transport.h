@@ -34,3 +34,10 @@ void uplink_transport_poll(void);
 
 // Non-blocking: true while the link is up (Wi-Fi has an IP / LTE data session ready).
 bool uplink_transport_is_up(void);
+
+// True when uplink_transport_poll() has something to do now (LTE: modem bytes waiting or a
+// queued call request), so the sync task should not sleep through a backoff.
+bool uplink_transport_has_work(void);
+
+// sync.c: wakes the sync task early (e.g. a call request was queued). Any task.
+void sync_wake(void);

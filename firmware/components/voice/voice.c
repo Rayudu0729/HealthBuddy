@@ -432,10 +432,6 @@ static void call_session_audio(bool on)
 
 static void start_dial(void)
 {
-    if (lte_build_says_no("Calling")) {
-        error_cue();
-        return;
-    }
 #ifndef CONFIG_BINDU_CALL_ENABLE
     ESP_LOGW(TAG, "calls disabled in menuconfig");
     error_cue();
@@ -446,7 +442,7 @@ static void start_dial(void)
         return;
     }
     if (call_send_ctrl("call") != ESP_OK) {
-        ESP_LOGW(TAG, "call socket not connected - cannot call caregiver");
+        ESP_LOGW(TAG, "call link not ready - cannot call caregiver");
         error_cue();
         return;
     }
@@ -808,7 +804,8 @@ esp_err_t voice_init(void)
     }
 
 #ifdef CONFIG_BINDU_UPLINK_LTE
-    ESP_LOGW(TAG, "LTE transport: AI assistant, prompt download and calls are Wi-Fi-only (disabled)");
+    ESP_LOGW(TAG, "LTE transport: AI assistant and prompt download are Wi-Fi-only (disabled); "
+                  "calls go through the modem");
 #endif
 
     ESP_ERROR_CHECK(prompts_init());

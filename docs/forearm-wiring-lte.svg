@@ -401,9 +401,9 @@
 <path d="M1640 938 L1660 938" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="1660" y="927" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
 <text x="1700" y="942.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
-<text x="1666" y="669" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">optional: own mic +</text>
-<text x="1666" y="684" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">speaker for native</text>
-<text x="1666" y="699" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">calls (no firmware yet)</text>
+<text x="1666" y="669" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">call mic + speaker</text>
+<text x="1666" y="684" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(modem calls; PCM to</text>
+<text x="1666" y="699" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">XIAO mic/amp is next)</text>
 <text x="1700" y="832" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">← modem I²C,</text>
 <text x="1700" y="846" font-size="10.5" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NOT XIAO bus</text>
 <text x="1260" y="1030" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pin order read from your photo; verify against the silkscreen before soldering.</text>
@@ -474,8 +474,8 @@
 <text x="1216" y="1159" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Firmware never pulses PWRKEY: board must power on by itself</text>
 <text x="1228" y="1180" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(NETLIGHT LED blinking). RST left open.</text>
 <text x="1216" y="1201" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Fit both antennas before registering; SIM in before power.</text>
-<text x="1216" y="1222" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• AI voice + caregiver calls are Wi-Fi only today (XIAO I²S).</text>
-<text x="1228" y="1243" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LTE carries alerts and GNSS.</text>
+<text x="1216" y="1222" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• AI voice is Wi-Fi only. LTE calls use the modem (code untested).</text>
+<text x="1228" y="1243" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LTE also carries alerts and GNSS.</text>
 <text x="1216" y="1264" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Edge contacts are tiny: thin wire, little heat, check for bridges.</text>
 <text x="1216" y="1285" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Last bench: OLED seen at 0x3C, other I²C parts not found.</text>
 <text x="1228" y="1306" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Measure the 3V3 rail before connecting the rest.</text>

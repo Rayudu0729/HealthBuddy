@@ -273,6 +273,16 @@ describe('emergency contacts and SMS fan-out', () => {
     expect(alerts[0].sms).toMatchObject({ status: 'sent', sent: 2, total: 2, attempts: 1 });
   });
 
+  it('watch call numbers: contacts in order, else fallback; device token required', async () => {
+    const numbers = (t: string) => request(c.app).post('/api/v1/device/call-numbers').set(bearer(t)).send({});
+    expect((await numbers(tokenA)).body).toEqual({ numbers: ['+15550001111'] });
+    const owner = await login('a@x.io');
+    await owner.put('/api/v1/devices/dev-a/contacts').send({ contacts: [two[1], two[0]] });
+    expect((await numbers(tokenA)).body).toEqual({ numbers: ['+919800000002', '+919800000001'] });
+    expect((await numbers('nope')).status).toBe(401);
+    expect((await request(c.app).post('/api/v1/device/call-numbers').send({})).status).toBe(401);
+  });
+
   it('no contacts -> CAREGIVER_SMS_TO fallback; none at all -> status none', async () => {
     const r = await postEvent(tokenA, ev('FALL'));
     expect(r.body.alert.sms).toMatchObject({ status: 'pending', total: 1 });
