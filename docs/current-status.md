@@ -16,7 +16,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - on-demand location (16 Dec, code only, not compiled here): polls `/api/v1/device/location/poll` every `BINDU_LOCATE_POLL_S` (30 s) while the link is up; answers "Locate now" and uploads the last fix every 15 s during tracking; reports "no fix" / "disabled" without GPS
   - missed-call cue and voice prompt on the watch
-  - modem calls in LTE builds (16 Dec, compile-only): dial the first emergency contact, answer, hang up, incoming calls ring only from caregiver numbers (caller ID); numbers from `POST /api/v1/device/call-numbers`. Audio on the modem's own mic/speaker pins for now
+  - modem calls in LTE builds (16 Dec, compile-only): dial the first emergency contact, answer, hang up, incoming calls ring only from caregiver numbers (caller ID); numbers from `POST /api/v1/device/call-numbers`. Audio on the modem's own mic/speaker pins, or (overlay `tools/sdkconfig.lte-bridge`, compile-only) through the watch mic/amp with an analog bridge: the A7672S has no PCM
+  - 16 Dec: commit 0e81aa4 Wi-Fi, LTE and LTE+GNSS builds pass (ESP-IDF 5.5.6, run on the other PC)
   - pins in Kconfig, listed in [firmware/README.md](../firmware/README.md)
 - **Backend** (tests 128/128 pass; deployed to pocket-k3s, https://bindu.rayududev.live, FCM enabled 13 Dec): events, voice assistant, live-call WebSocket relay, location + maps link in SMS, on-demand location (Locate now, tracking sessions 15 s / max 15 min, SSE `location` / `location_state`), MISSED_CALL both ways (SMS when the wearer's call is unanswered), native bearer-token auth, FCM push (firebase-admin) for SOS/FALL/STRAP_OPEN/BATTERY_LOW/MISSED_CALL to owner + caregivers (SMS stays primary; dead tokens removed), deploy files in [backend/deploy](../backend/deploy/README.md).
 - **Accounts and pairing (12 Dec, in progress):** caregiver sign-up, password reset by email (SMTP optional), Add watch by 6-digit pairing code, up to 5 emergency contacts per watch (SMS to each; `CAREGIVER_SMS_TO` is fallback), sharing a watch by invite. Firmware pairing is code written, untested on hardware.
@@ -45,7 +46,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - The LTE data path and phone apps remain unverified. Verify back-pad GPIOs, fall/obstacle thresholds and main firmware audio levels on hardware.
 - No real OpenRouter, httpSMS or third-party MCP calls. FCM is live on the server but no push confirmed on a phone yet.
 - APK built, not yet installed on a phone; iOS untouched.
-- AI voice is Wi-Fi only. LTE calls are code only, and their audio needs a separate mic and speaker on the modem until the PCM bridge to the INMP441/MAX98357A is built. Wi-Fi calls: no echo cancellation, only ducking.
+- AI voice is Wi-Fi only. LTE calls are code only; the analog call bridge is unbuilt and untested (component values are first guesses). Wi-Fi calls: no echo cancellation, only ducking.
 - SOS GPIO2 read LOW in 20 of 20 idle samples with the internal pull-up enabled; buzzer loudness and motor feel unconfirmed.
 
 ## Still needed from the user

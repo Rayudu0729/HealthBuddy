@@ -259,9 +259,9 @@ esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
 
 #elif defined(CONFIG_BINDU_CALL_ENABLE) && defined(CONFIG_BINDU_UPLINK_LTE)
 
-// LTE: the same call states, carried by modem AT commands (modem_call.h, sync task). Call audio
-// uses the modem's own mic/speaker pins for now, so no PCM goes through the watch here; the
-// watch speaker still plays the ring and ringback tones. UNTESTED on hardware.
+// LTE: the same call states, carried by modem AT commands (modem_call.h, sync task). Call audio:
+// with BINDU_CALL_BRIDGE through the watch mic/amp (call_bridge.c), otherwise on a mic/speaker
+// wired to the modem's own pins. The watch speaker plays ring and ringback tones. UNTESTED.
 
 #include "modem_call.h"
 
@@ -285,6 +285,13 @@ static void on_modem(modem_call_evt_t e)
 esp_err_t call_init(void)
 {
     modem_call_set_handler(on_modem);
+#ifdef CONFIG_BINDU_CALL_BRIDGE
+    esp_err_t err = bridge_init();
+    if (err != ESP_OK) {
+        // Calls still connect; audio then needs a mic/speaker on the modem pins.
+        ESP_LOGE(TAG, "call audio bridge unavailable: %s", esp_err_to_name(err));
+    }
+#endif
     return ESP_OK;
 }
 
@@ -315,9 +322,32 @@ esp_err_t call_send_ctrl(const char *type)
     return ESP_OK;
 }
 
+#ifdef CONFIG_BINDU_CALL_BRIDGE
+// Analog bridge (call_bridge.c): the call states above drive it like the Wi-Fi jitter buffer.
+esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
+{
+    bridge_tx_frame(pcm, samples);
+    return ESP_OK;
+}
+
+void call_audio_reset(bool accept_frames)
+{
+    if (accept_frames) {
+        bridge_start();
+    } else {
+        bridge_stop();
+    }
+}
+
+bool call_pop_frame(int16_t *out)
+{
+    return bridge_rx_frame(out);
+}
+#else
 esp_err_t call_send_audio(const int16_t *pcm, size_t samples) { return ESP_ERR_NOT_SUPPORTED; }
 void call_audio_reset(bool accept_frames) {}
 bool call_pop_frame(int16_t *out) { return false; }
+#endif
 
 #else  // calls disabled
 

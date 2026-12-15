@@ -41,6 +41,10 @@ static const pin_t PINS[] = {
     { "modem DTR", BINDU_PIN_LTE_DTR },
     { "modem RI", BINDU_PIN_LTE_RI },
 #endif
+#ifdef CONFIG_BINDU_CALL_BRIDGE
+    { "call bridge ADC", BINDU_PIN_CALL_ADC },
+    { "call bridge DAC", BINDU_PIN_CALL_DAC },
+#endif
 };
 
 void pins_check(void)

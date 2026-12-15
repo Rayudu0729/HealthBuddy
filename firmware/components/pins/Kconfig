@@ -31,9 +31,27 @@ menu "Bindu pin allocation"
     config BINDU_PIN_BUZZER
         int "Buzzer (active-high, LEDC tone)"
         range 0 48
+        default 42 if BINDU_CALL_BRIDGE
         default 1
         help
-            D0 = GPIO1.
+            D0 = GPIO1. With the LTE call bridge: GPIO42 (MTMS back pad), because D0 becomes
+            the bridge ADC input.
+
+    config BINDU_PIN_CALL_ADC
+        int "Call bridge: modem SPK+ in (ADC1 only)"
+        depends on BINDU_CALL_BRIDGE
+        range 1 10
+        default 1
+        help
+            D0 = GPIO1. Modem SPK+ through 1 uF, biased by 100k/100k to mid-supply.
+
+    config BINDU_PIN_CALL_DAC
+        int "Call bridge: sigma-delta out to modem MIC+ (via RC filter)"
+        depends on BINDU_CALL_BRIDGE
+        range 0 48
+        default 41
+        help
+            GPIO41 = MTDI back pad.
 
     config BINDU_PIN_SOS
         int "SOS button (to GND, internal pull-up)"

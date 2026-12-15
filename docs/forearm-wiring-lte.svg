@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1350" viewBox="0 0 1800 1350" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1450" viewBox="0 0 1800 1450" role="img" aria-labelledby="t d">
 <title id="t">Bindu forearm demo: full wiring with A7672S LTE modem</title>
 <desc id="d">XIAO ESP32-S3 Plus wired to SSD1306 OLED, MPU-6050, MAX30102, VL53L1X, DRV2605L with coin motor, buzzer, SOS/CANCEL/CALL buttons, strap reed, INMP441 mic, MAX98357A amp and speaker, and the KTRON SIM A7672S LTE+GNSS board, powered from a 1S LiPo through BMS, switch and 5 V boost.</desc>
-<rect x="0" y="0" width="1800" height="1350" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1800" height="1450" rx="0" fill="#eef3f8" stroke="none" stroke-width="1.5"/>
 <text x="30" y="46" font-size="28" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Bindu forearm demo — full wiring (XIAO ESP32-S3 Plus + A7672S LTE)</text>
 <text x="30" y="74" font-size="14" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pins follow firmware/README.md (Kconfig defaults). Same-name tags are joined. Untested as a whole: bench-check each block before connecting the next.</text>
 <path d="M30 104 L58 104" fill="none" stroke="#d62839" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -401,9 +401,9 @@
 <path d="M1640 938 L1660 938" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="1660" y="927" width="80" height="22" rx="11" fill="#e8590c" stroke="#e8590c" stroke-width="1"/>
 <text x="1700" y="942.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">5V_BOOST</text>
-<text x="1666" y="669" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">call mic + speaker</text>
-<text x="1666" y="684" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">(modem calls; PCM to</text>
-<text x="1666" y="699" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">XIAO mic/amp is next)</text>
+<text x="1666" y="669" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">no bridge: own mic +</text>
+<text x="1666" y="684" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">speaker here. Bridge:</text>
+<text x="1666" y="699" font-size="11" font-weight="bold" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S+ → D0, M+ ← GPIO41</text>
 <text x="1700" y="832" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">← modem I²C,</text>
 <text x="1700" y="846" font-size="10.5" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">NOT XIAO bus</text>
 <text x="1260" y="1030" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Pin order read from your photo; verify against the silkscreen before soldering.</text>
@@ -480,4 +480,58 @@
 <text x="1216" y="1285" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Last bench: OLED seen at 0x3C, other I²C parts not found.</text>
 <text x="1228" y="1306" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Measure the 3V3 rail before connecting the rest.</text>
 <text x="1216" y="1327" font-size="12.5" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">• Nothing on this sheet has been tested together on hardware.</text>
+<rect x="30" y="1280" width="1160" height="150" rx="10" fill="#ffffff" stroke="#c2255c" stroke-width="1.5"/>
+<text x="46" y="1304" font-size="13" font-weight="bold" fill="#c2255c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">LTE CALL AUDIO BRIDGE — only with tools/sdkconfig.lte-bridge (A7672S has analog audio only). Values are starting points, untested.</text>
+<text x="46" y="1346" font-size="12" font-weight="bold" fill="#0c8599" text-anchor="start" font-family="Arial,Helvetica,sans-serif">caregiver →</text>
+<rect x="140" y="1331" width="80" height="22" rx="11" fill="#495057" stroke="#495057" stroke-width="1"/>
+<text x="180" y="1346.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">modem S+</text>
+<path d="M226 1342 L300 1342" fill="none" stroke="#0c8599" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 1333 L300 1351" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M306 1333 L306 1351" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="303" y="1364" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">1 µF</text>
+<path d="M306 1342 L400 1342" fill="none" stroke="#0c8599" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="400" cy="1342" r="5" fill="#0c8599"/>
+<path d="M400 1342 L400 1320 L430 1320" fill="none" stroke="#0c8599" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="430" y="1312" width="34" height="16" rx="2" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="447" y="1342" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif"></text>
+<text x="500" y="1324" font-size="11" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">100k → 3V3</text>
+<path d="M400 1342 L400 1364 L430 1364" fill="none" stroke="#0c8599" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="430" y="1356" width="34" height="16" rx="2" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="447" y="1386" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif"></text>
+<text x="500" y="1368" font-size="11" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">100k → GND</text>
+<path d="M400 1342 L600 1342" fill="none" stroke="#0c8599" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="600" y="1334" width="34" height="16" rx="2" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="617" y="1364" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">1k</text>
+<path d="M634 1342 L700 1342" fill="none" stroke="#0c8599" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="700" y="1331" width="128" height="22" rx="11" fill="#0c8599" stroke="#0c8599" stroke-width="1"/>
+<text x="764" y="1346.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">D0 GPIO1 (ADC)</text>
+<text x="860" y="1346" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S− open. Then ADC → MAX98357A speaker.</text>
+<text x="46" y="1402" font-size="12" font-weight="bold" fill="#2b8a3e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">wearer →</text>
+<rect x="120" y="1387" width="152" height="22" rx="11" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="1"/>
+<text x="196" y="1402.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GPIO41 (MTDI pad)</text>
+<path d="M280 1398 L320 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="320" y="1390" width="34" height="16" rx="2" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="337" y="1420" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">4.7k</text>
+<path d="M354 1398 L420 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="420" cy="1398" r="5" fill="#2b8a3e"/>
+<text x="428" y="1386" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">10 nF → GND</text>
+<path d="M470 1389 L470 1407" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476 1389 L476 1407" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="473" y="1420" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">1 µF</text>
+<path d="M420 1398 L470 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476 1398 L520 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="1390" width="34" height="16" rx="2" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="537" y="1420" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">47k</text>
+<path d="M554 1398 L620 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="620" cy="1398" r="5" fill="#2b8a3e"/>
+<text x="628" y="1386" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">1k → GND</text>
+<path d="M620 1398 L680 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M680 1389 L680 1407" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M686 1389 L686 1407" fill="none" stroke="#16263a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="683" y="1420" font-size="10.5" font-weight="bold" fill="#16263a" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">1 µF</text>
+<path d="M686 1398 L740 1398" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="740" y="1387" width="80" height="22" rx="11" fill="#495057" stroke="#495057" stroke-width="1"/>
+<text x="780" y="1402.5" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">modem M+</text>
+<text x="830" y="1402" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">M− → GND. INMP441 → sigma-delta (16 kHz) → this filter.</text>
+<text x="860" y="1366" font-size="11.5" font-weight="bold" fill="#d62839" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Buzzer moves D0 → GPIO42 (MTMS pad) in this build.</text>
 </svg>

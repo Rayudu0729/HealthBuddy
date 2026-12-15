@@ -73,5 +73,12 @@ esp_err_t call_send_audio(const int16_t *pcm, size_t samples);
 void call_audio_reset(bool accept_frames);   // clear the jitter buffer, start/stop taking frames
 bool call_pop_frame(int16_t *out);           // one 20 ms frame after prefill, false = none
 
+// ---- call_bridge.c (CONFIG_BINDU_CALL_BRIDGE): modem analog audio <-> watch mic/amp ----
+esp_err_t bridge_init(void);
+void bridge_start(void);
+void bridge_stop(void);
+bool bridge_rx_frame(int16_t *out);                          // AUDIO_FRAME_SAMPLES, false = none
+void bridge_tx_frame(const int16_t *pcm, size_t samples);
+
 // ---- voice_ww.c (CONFIG_BINDU_WAKEWORD_ENABLE) ----
 esp_err_t ww_init(void);

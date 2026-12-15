@@ -101,6 +101,7 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | Call / AI button | 11 (back pad D11) | buttons -> voice |
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
+| Call bridge ADC / sigma-delta out (`BINDU_CALL_BRIDGE` only; buzzer then GPIO42) | 1 (D0) / 41 (MTDI pad) | LTE bridge build |
 | GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default; modem GNSS needs no XIAO pins (only the modem GNSS antenna) |
 
 Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 (flash/PSRAM). GPIO3 is only a JTAG strapping pin at reset (fine for the button). The Plus's back pads D11+ are free GPIOs; the ADC1 battery pin must be GPIO1-10 (Wi-Fi owns ADC2). Verify back-pad numbers against your board revision before soldering. Mic and amp share BCLK/WS (one I2S bus, full duplex).
@@ -163,7 +164,8 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 - Numbers: `POST /api/v1/device/call-numbers` (emergency contacts in order, else `CAREGIVER_SMS_TO`) after pairing and every `BINDU_CALL_NUMBERS_REFRESH_S` (900 s); kept in NVS, cleared when unpaired. The watch dials the first one.
 - Incoming: caller ID (`AT+CLIP=1`) must match one of the numbers (last 10 digits); other or withheld callers are rejected with `AT+CHUP`. ALERT auto-answer applies to caregivers only.
 - The sync task owns the modem UART: it scans every modem line for these messages (also during HTTP requests) and checks for call requests every 200 ms. A request can still wait behind a running HTTP request or LTE bring-up.
-- Call audio uses the modem's own mic and speaker pins (M±/S±) for now; the watch speaker plays ring and ringback tones. Routing calls through the INMP441/MAX98357A needs the modem PCM pins (next step). No "tried to call you" SMS for modem calls.
+- Call audio: the A7672S has no PCM/I²S (hardware design: analog MIC and SPK only; the board's CLK/CS/MOSI/MISO are 1.8 V SPI). Default: a mic and speaker on the modem's M±/S±. The watch speaker plays ring and ringback tones. No "tried to call you" SMS for modem calls.
+- **Analog bridge** (`BINDU_CALL_BRIDGE`, overlay `tools/sdkconfig.lte-bridge`, compile-only, untested): calls use the INMP441 and MAX98357A. Modem S+ → 1 µF → node biased by 100k to 3V3 and 100k to GND → 1k → D0/GPIO1 (ADC1, 16 kHz DMA, DC removed). INMP441 → sigma-delta on GPIO41 (MTDI pad, 16 kHz from a gptimer) → 4.7k → node with 10 nF to GND → 1 µF → 47k → node with 1k to GND → 1 µF → modem M+; M− to GND, S− open. The buzzer moves to GPIO42 (MTMS pad). Gains: `BINDU_CALL_BRIDGE_RX_GAIN_PCT` / `_TX_GAIN_PCT`; the existing mic ducking limits echo. During a bridged call ADC1 runs in continuous mode, so battery % is skipped. Component values are starting points: check levels with a scope or by ear.
 - Dialing or in a call: press = hang up.
 - While the assistant is talking: press = stop it and start a new question.
 

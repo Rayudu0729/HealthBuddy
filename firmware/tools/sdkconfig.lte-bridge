@@ -1,0 +1,6 @@
+# Overlay: LTE modem calls with audio through the watch mic/amp (analog bridge, untested).
+#   idf.py -B build-lte-bridge -DSDKCONFIG=build-lte-bridge/sdkconfig
+#     -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte;tools/sdkconfig.lte-bridge" build
+# Pins: bridge ADC = D0/GPIO1 (modem SPK+), sigma-delta out = GPIO41 (MTDI pad, to modem MIC+),
+# buzzer moves to GPIO42 (MTMS pad). Wiring: firmware/README.md "Modem calls".
+CONFIG_BINDU_CALL_BRIDGE=y

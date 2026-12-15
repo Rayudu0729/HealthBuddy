@@ -119,6 +119,29 @@ menu "Bindu voice, AI assistant and calls"
             help
                 Safety net only: the server ends unanswered calls after 30 s.
 
+        config BINDU_CALL_BRIDGE
+            bool "LTE: modem call audio through the watch mic and amp (analog bridge)"
+            depends on BINDU_CALL_ENABLE && BINDU_UPLINK_LTE
+            default n
+            help
+                The A7672S has only analog call audio. With this on, modem SPK+ is sampled on
+                BINDU_PIN_CALL_ADC (ADC1) and played on the MAX98357A, and the INMP441 drives
+                modem MIC+ through a sigma-delta pin (BINDU_PIN_CALL_DAC) and an RC filter.
+                Needs the bridge parts (firmware README). Moves the buzzer to GPIO42 by default.
+                Untested on hardware. Overlay: tools/sdkconfig.lte-bridge.
+
+        config BINDU_CALL_BRIDGE_RX_GAIN_PCT
+            int "Bridge: caregiver voice gain, modem SPK -> watch speaker (%)"
+            depends on BINDU_CALL_BRIDGE
+            range 10 3200
+            default 100
+
+        config BINDU_CALL_BRIDGE_TX_GAIN_PCT
+            int "Bridge: wearer voice gain, watch mic -> modem MIC (%)"
+            depends on BINDU_CALL_BRIDGE
+            range 10 3200
+            default 100
+
     endmenu
 
     menu "Spoken prompts"
