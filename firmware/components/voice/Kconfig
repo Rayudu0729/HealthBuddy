@@ -73,13 +73,22 @@ menu "Bindu voice, AI assistant and calls"
             int "Jitter buffer prefill (20 ms frames)"
             depends on BINDU_CALL_ENABLE
             range 1 20
-            default 3
+            default 6
 
         config BINDU_CALL_JITTER_MAX_FRAMES
             int "Jitter buffer size (20 ms frames); oldest dropped when full"
             depends on BINDU_CALL_ENABLE
             range 4 50
-            default 12
+            default 25
+
+        config BINDU_CALL_RX_GAIN_PCT
+            int "Caregiver voice gain on the watch speaker (%), clipped; untested value"
+            depends on BINDU_CALL_ENABLE && BINDU_UPLINK_WIFI
+            range 10 1600
+            default 300
+            help
+                Browser speech arrives at a low level for the small speaker. Applied before
+                the speaker volume. Too high distorts loud speech (samples are clipped).
 
         config BINDU_CALL_DUCK_THRESHOLD
             int "Echo suppression: far-end level that ducks the mic (RMS)"

@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
 #include "audio.h"
@@ -46,6 +48,30 @@ static bool s_jplaying;          // prefill reached
 static volatile bool s_jaccept;  // call active: keep incoming frames
 static uint32_t s_jdropped;
 static portMUX_TYPE s_jmux = portMUX_INITIALIZER_UNLOCKED;
+
+// Mic frames go out from their own task so a slow send drops a frame instead of stalling the
+// voice task (and the speaker). s_send_lock keeps call_poll from destroying the client mid-send.
+#define TXQ_FRAMES 8
+static QueueHandle_t s_txq;
+static SemaphoreHandle_t s_send_lock;
+static volatile uint32_t s_tx_dropped;
+
+static void sender_task(void *arg)
+{
+    static int16_t frame[AUDIO_FRAME_SAMPLES];
+    for (;;) {
+        if (xQueueReceive(s_txq, frame, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        xSemaphoreTake(s_send_lock, portMAX_DELAY);
+        if (s_client != NULL && s_connected &&
+            esp_websocket_client_send_bin(s_client, (const char *)frame, FRAME_BYTES,
+                                          pdMS_TO_TICKS(AUDIO_SEND_TIMEOUT_MS)) != FRAME_BYTES) {
+            s_tx_dropped++;
+        }
+        xSemaphoreGive(s_send_lock);
+    }
+}
 
 // Wi-Fi power save is off during a call (modem sleep delays sends); the previous mode comes back after.
 static bool s_ps_saved;
@@ -94,6 +120,12 @@ bool call_pop_frame(int16_t *out)
         }
     }
     taskEXIT_CRITICAL(&s_jmux);
+    if (ok) {
+        for (int i = 0; i < AUDIO_FRAME_SAMPLES; i++) {
+            int32_t v = (int32_t)out[i] * CONFIG_BINDU_CALL_RX_GAIN_PCT / 100;
+            out[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+        }
+    }
     return ok;
 }
 
@@ -105,9 +137,14 @@ void call_audio_reset(bool accept_frames)
     s_jaccept = accept_frames;
     taskEXIT_CRITICAL(&s_jmux);
     call_power_save(accept_frames);
-    if (s_jdropped) {
-        ESP_LOGI(TAG, "jitter buffer dropped %u frames", (unsigned)s_jdropped);
+    if (s_txq != NULL) {
+        xQueueReset(s_txq);
+    }
+    if (s_jdropped || s_tx_dropped) {
+        ESP_LOGI(TAG, "jitter buffer dropped %u frames, mic dropped %u frames",
+                 (unsigned)s_jdropped, (unsigned)s_tx_dropped);
         s_jdropped = 0;
+        s_tx_dropped = 0;
     }
 }
 
@@ -193,6 +230,18 @@ esp_err_t call_init(void)
         n--;
     }
     snprintf(s_uri, sizeof(s_uri), "%s%.*s/api/v1/call/ws", scheme, (int)n, rest);
+    s_txq = xQueueCreate(TXQ_FRAMES, FRAME_BYTES);
+    s_send_lock = xSemaphoreCreateMutex();
+    if (s_txq == NULL || s_send_lock == NULL ||
+        xTaskCreatePinnedToCore(sender_task, "call_tx", 3072, NULL, BINDU_PRIO_VOICE - 1, NULL,
+                                BINDU_CORE_NET) != pdPASS) {
+        // Not fatal (call_init is ESP_ERROR_CHECKed at boot): the watch keeps running, calls send no mic audio.
+        ESP_LOGE(TAG, "call sender task failed - calls will have no mic audio");
+        if (s_txq != NULL) {
+            vQueueDelete(s_txq);
+            s_txq = NULL;
+        }
+    }
     return ESP_OK;
 }
 
@@ -209,8 +258,14 @@ void call_poll(void)
             return;
         }
         ESP_LOGW(TAG, "device token changed - closing the call socket");
+        if (s_send_lock != NULL) {
+            xSemaphoreTake(s_send_lock, portMAX_DELAY);
+        }
         esp_websocket_client_destroy(s_client);
         s_client = NULL;
+        if (s_send_lock != NULL) {
+            xSemaphoreGive(s_send_lock);
+        }
         if (s_connected) {
             s_connected = false;
             voice_post(VMSG_WS_DOWN);
@@ -273,9 +328,14 @@ esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
     if (!call_connected()) {
         return ESP_ERR_INVALID_STATE;
     }
-    int len = (int)(samples * 2);
-    return esp_websocket_client_send_bin(s_client, (const char *)pcm, len, pdMS_TO_TICKS(AUDIO_SEND_TIMEOUT_MS)) == len
-           ? ESP_OK : ESP_FAIL;
+    if (s_txq == NULL || samples != AUDIO_FRAME_SAMPLES) {
+        return s_txq == NULL ? ESP_ERR_INVALID_STATE : ESP_ERR_INVALID_SIZE;
+    }
+    if (xQueueSend(s_txq, pcm, 0) != pdTRUE) {   // sender behind: drop, never block the voice task
+        s_tx_dropped++;
+        return ESP_FAIL;
+    }
+    return ESP_OK;
 }
 
 #elif defined(CONFIG_BINDU_CALL_ENABLE) && defined(CONFIG_BINDU_UPLINK_LTE)
