@@ -10,8 +10,8 @@ Updated 16 December 2026. Overview: [current-status.md](current-status.md). Orde
 | A7670C and LiPo involved in reverse-polarity incident | Out of service. Replacement modem pending |
 | 1.3" SH1106 I2C OLED, white, ×2 (clock display) | To order later ([order list](order-list-2026-12-04.md)) |
 | SIM A7672S LTE + GNSS dev board (KTRON, ₹1,530), replacement modem with calling + GPS | Received 16 Dec, not tested (no boost: LiPo feeds the 2-hole BAT pad by L1 = module VBAT; needs LTE/GNSS antennas; [order list](order-list-2026-12-04.md)) |
-| LTE antenna, u.FL/IPEX (skip if it came with the KTRON board); micro-SIM (or nano + adapter) with voice + data | To buy locally |
-| LTE call-audio bridge passives ([README](../firmware/README.md), "Modem calls"): 100kΩ ×2, 1kΩ ×2, 4.7kΩ ×1, 47kΩ ×1, 1 µF ×3 (ceramic 105 or 16 V electrolytic), 10 nF ×1 (103); buy 2–3 spares each, ~₹50. Optional perfboard | To buy locally. Only needed for LTE calls through the watch mic/speaker |
+| LTE antenna, u.FL/IPEX (skip if it came with the KTRON board); micro-SIM (or nano + adapter) with voice + data | Bought (user, 17 Dec), not tested |
+| LTE call-audio bridge passives ([README](../firmware/README.md), "Modem calls"): 100kΩ ×2, 1kΩ ×2, 4.7kΩ ×1, 47kΩ ×1, 1 µF ×3 (ceramic 105 or 16 V electrolytic), 10 nF ×1 (103); buy 2–3 spares each, ~₹50. Optional perfboard | Bought (user, 17 Dec). Only needed for LTE calls through the watch mic/speaker. The battery divider on GPIO10 needs its own 100kΩ ×2 |
 | OpenRouter key | Needed from user |
 | Android httpSMS gateway phone + SIM | Needed from user |
 | NEO-6M GPS | Optional |
