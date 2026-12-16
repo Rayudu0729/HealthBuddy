@@ -8,7 +8,7 @@ resources:
 images:
   - name: ghcr.io/OWNER/bindu-backend
     newName: mrrayudu/bindu-backend
-    newTag: push-12131700
+    newTag: push-12162228
 patches:
   - target: {kind: Service, name: backend}
     patch: |-
@@ -29,7 +29,7 @@ patches:
     patch: |-
       - op: replace
         path: /data/VOICE_LIVE_PROVIDER
-        value: sarvam
+        value: gemini
       - op: replace
         path: /data/DASHBOARD_ORIGIN
         value: https://bindu.rayududev.live
