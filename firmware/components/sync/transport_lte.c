@@ -257,7 +257,7 @@ static esp_err_t at_cmd(const char *cmd, const char *expect, int timeout_ms)
     uart_write_bytes(LTE_UART, "\r\n", 2);
     esp_err_t err = at_wait(expect, timeout_ms);
     if (err != ESP_OK) {
-        ESP_LOGD(TAG, "%s -> %s [%s]", cmd, esp_err_to_name(err), s_rx);
+        ESP_LOGD(TAG, "%.4s... -> %s [%s]", cmd, esp_err_to_name(err), s_rx);   // ATD<number>: never log the number
     }
     return err;
 }
