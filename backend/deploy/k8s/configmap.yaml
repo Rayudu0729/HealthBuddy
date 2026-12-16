@@ -22,7 +22,8 @@ data:
   VOICE_TTS_FORMAT: wav
   VOICE_RT_MODEL: qwen/qwen-audio-3.1-realtime-flash
   VOICE_RT_URL: wss://openrouter.ai/api/alpha/realtime
-  # Other optional names: VOICE_LANGUAGE, VOICE_RT_VOICE, VOICE_RT_TRANSCRIBE_MODEL, NATIVE_ORIGINS
+  # Other optional names: VOICE_LANGUAGE, VOICE_RT_VOICE, VOICE_RT_TRANSCRIBE_MODEL, VOICE_LIVE_PROVIDER,
+  #   GEMINI_LIVE_MODEL, GEMINI_LIVE_VOICE, GEMINI_LIVE_URL, NATIVE_ORIGINS
   HTTPSMS_FROM: ""
   # Fallback SMS number, used only for watches that have no emergency contacts.
   CAREGIVER_SMS_TO: ""

@@ -30,7 +30,7 @@ const server = http.createServer(app);
 const calls = attachCallServer(server, { db, bus, sessionMiddleware: app.locals.sessionMiddleware, dashboardOrigin: config.dashboardOrigin, nativeOrigins: config.nativeOrigins, caregiverSmsTo: config.caregiverSmsTo });
 const live = attachLiveVoiceServer(server, {
   db, bus, apiKey: config.voice.apiKey, live: config.voiceLive, mcp: app.locals.mcp, timeZone: config.voice.timeZone,
-  provider: config.voiceLiveProvider, sarvam: config.sarvam, voice: config.voice,
+  provider: config.voiceLiveProvider, sarvam: config.sarvam, voice: config.voice, gemini: config.gemini,
 });
 server.listen(config.port, () => {
   console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'fake'}, voice: ${config.voice.apiKey ? 'OpenRouter' : 'disabled'}, live voice: ${config.voiceLiveProvider}, mail: ${config.smtp.host ? 'SMTP' : 'log only'})`);

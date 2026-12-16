@@ -48,7 +48,11 @@ Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER
 | `VOICE_RT_URL` | `wss://openrouter.ai/api/alpha/realtime` | Realtime WebSocket URL (`?model=` is added) |
 | `VOICE_RT_VOICE` | (empty) | Realtime voice id (empty = provider default) |
 | `VOICE_RT_TRANSCRIBE_MODEL` | (empty) | Input transcription model for user transcripts and the SOS keyword check (empty = provider default; unverified) |
-| `VOICE_LIVE_PROVIDER` | `openrouter` | `/voice/live` provider: `openrouter` (realtime model above) or `sarvam` (see below) |
+| `VOICE_LIVE_PROVIDER` | `openrouter` | `/voice/live` provider: `openrouter` (realtime model above), `sarvam` or `gemini` (see below) |
+| `GEMINI_API_KEY` | (empty) | Google AI Studio key (server-side only, sent as `x-goog-api-key`); required when the provider is `gemini` |
+| `GEMINI_LIVE_MODEL` | `models/gemini-4-live` | Gemini Live model |
+| `GEMINI_LIVE_VOICE` | `Kore` | Prebuilt voice name (Bindu's female voice) |
+| `GEMINI_LIVE_URL` | `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` | Gemini Live endpoint (tests point it at a fake) |
 | `SARVAM_API_KEY` | (empty) | Sarvam key (server-side only, sent as `Api-Subscription-Key`); required when the provider is `sarvam` |
 | `SARVAM_STT_MODEL` | `saaras:v4` | Sarvam streaming STT model |
 | `SARVAM_TTS_MODEL` | `bulbul:v4-flash` | Sarvam streaming TTS model |
@@ -65,6 +69,12 @@ For a non-Gemini TTS model set `VOICE_TTS_FORMAT=pcm` and the provider's PCM rat
 `VOICE_LIVE_PROVIDER=sarvam` runs `/voice/live` as a streamed cascade (`src/liveSarvam.ts`), same device protocol: Sarvam streaming STT over WebSocket (16 kHz PCM, no resampling, Sarvam VAD `START_SPEECH`/`END_SPEECH` -> `speech_started`/`speech_stopped`, language `en-IN`/`hi-IN`/`te-IN` from the device) -> on each final transcript the emergency keyword check first (strong hit: action `sos`, pending MCP action dropped, fixed SOS reply, no chat call), else the `/voice/ask` chat step via OpenRouter (`VOICE_CHAT_MODEL`, same prompt, context, structured action and MCP tool loop with spoken confirmation) -> Sarvam Bulbul streaming TTS over WebSocket (`linear16`, 16 kHz) in 640-byte frames, then `turn_done`. Barge-in (speech during the reply) stops the audio and closes the TTS socket. Needs both `SARVAM_API_KEY` and `OPENROUTER_API_KEY`.
 
 **Untested against the live Sarvam API.** Built from docs.sarvam.ai (12 Dec 2026); unverified: the STT audio message for raw PCM (`encoding: "audio/wav"` with `input_audio_codec=pcm_s16le`, `sample_rate` as a string), the exact STT `data`/`events` wire JSON (docs give schemas only) and the default speaker ids. Cost (Sarvam pay-as-you-go pricing page, Dec 2026; check current pricing): STT ₹0.49 per minute of audio streamed (the whole session is streamed, not only speech), Bulbul v4 Flash about ₹2 per 1,000 characters, plus the OpenRouter chat tokens.
+
+### Gemini live provider
+
+`VOICE_LIVE_PROVIDER=gemini` relays `/voice/live` to the Google AI Studio Gemini Live API (`src/liveGemini.ts`), same device protocol: 16 kHz mic audio in, 24 kHz model audio resampled to 16 kHz, input/output transcription for transcripts, the keyword SOS check and the voice log; `interrupted` -> `speech_started`. Tools: `raise_sos`, `measure_vitals` and **all** enabled MCP tools. Read-only tools run at once. An action tool is never run when the model calls it: it becomes the device's pending action and the model asks the wearer. In a later turn the model calls `confirm_action`, and the backend runs the action only if that turn's own transcript is a plain yes (same `confirmIntent` as `/voice/ask`, waits up to 1.5 s for the transcript); anything else cancels it. SOS drops the pending action and blocks tools. Needs only `GEMINI_API_KEY` (no OpenRouter key).
+
+**Partly checked against the live Gemini API (16 Dec 2026, `models/gemini-4-live`, text input from a scratch script, not through the backend or the watch):** header auth, the setup message with sanitised MCP schemas, tool calls, the weather -> "Shall I set a reminder ...?" -> "yes" -> `confirm_action` flow, and spoken replies (24 kHz audio, about 3–4 s from tool call to end of reply). The API sends `turnComplete` right after each `toolCall`; the provider keeps the turn open until the spoken answer. Unverified: mic audio input and input transcription timing, Hindi/Telugu, barge-in, and the full watch -> backend -> Gemini relay.
 
 ## Accounts, watch pairing and sharing
 

@@ -197,7 +197,17 @@ function ago(ms: number): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
-const SOS_WHEN = 'when the user asks for help in an emergency, says they fell, are hurt, have chest pain, cannot breathe or feel very unwell, or calls for help in any language (for example "help", "bachao", "madad karo", "kapadandi", "sahayam"). The watch then alerts their family automatically, so the reply must say that help is being called and their family is being alerted, and ask them to stay calm.';
+/** Bindu's persona (all providers): a caring companion, like a warm granddaughter. */
+export const BINDU_PERSONA = [
+  'You are Bindu, a caring companion and voice assistant on the safety watch worn by an elderly person.',
+  'Speak like a warm, respectful granddaughter: calm, patient, gently cheerful and never in a hurry.',
+  'Address the user respectfully (in Hindi add "ji", in Telugu add "garu"); never talk down to them or scold them.',
+  'Listen first, acknowledge how they feel, and reassure them when they sound worried or lonely.',
+  'In Hindi and Telugu use feminine forms when you speak about yourself.',
+  'If asked who you are, say you are Bindu, their watch companion who is always there to help. Never claim to be a human, a doctor or a nurse.',
+];
+
+const SOS_WHEN ='when the user asks for help in an emergency, says they fell, are hurt, have chest pain, cannot breathe or feel very unwell, or calls for help in any language (for example "help", "bachao", "madad karo", "kapadandi", "sahayam"). The watch then alerts their family automatically, so the reply must say that help is being called and their family is being alerted, and ask them to stay calm.';
 const VITALS_WHEN = 'when the user asks to measure or check their heart rate, pulse or oxygen now. The reply then asks them to keep the arm still for about 30 seconds while the watch measures, and to ask again afterwards.';
 
 /**
@@ -211,10 +221,10 @@ export function buildSystemPrompt(ctx: AssistantContext, timeZone = 'Asia/Kolkat
     catch { return d.toISOString(); }
   };
   const lines = [
-    'You are Bindu, a friendly voice assistant on a wrist watch worn by an elderly person.',
+    ...BINDU_PERSONA,
     `Always reply in ${LANG_NAME[ctx.language]}, whatever language the user speaks.`,
     'Reply in 1 to 3 short, simple sentences. The reply is spoken aloud: plain words only, no markdown, lists, emojis, symbols or digits-heavy text.',
-    'Be warm, patient and clear. Never give a medical diagnosis.',
+    'Never give a medical diagnosis.',
     ...(mode === 'json' ? [
       'Answer as JSON {"reply": string, "action": "none" | "sos" | "measure_vitals"}.',
       `Use action "sos" ${SOS_WHEN}`,

@@ -6,6 +6,7 @@ import type { Bus } from './bus';
 import type { Db } from './db';
 import type { McpService } from './mcp';
 import * as repo from './repo';
+import { geminiToolsPrompt, startGemini, type GeminiConfig } from './liveGemini';
 import { startSarvam, type LiveBridge, type LiveUpstream, type SarvamConfig } from './liveSarvam';
 import { bytesToInt16, int16ToBytes, LinearResampler } from './resample';
 import {
@@ -27,13 +28,14 @@ import {
  * Safety: emergency always wins. raise_sos / measure_vitals are function tools; independently every user transcript
  * runs the /voice/ask keyword check (strong hit -> {"type":"action","action":"sos"} at once and the pending MCP action is
  * dropped; weak hit -> sos only if the upstream fails before answering). The backend never creates the alert itself.
- * MCP: only read-only tools are offered in live mode (action tools need the spoken-yes flow of /voice/ask).
+ * MCP: the OpenRouter path offers only read-only tools (action tools need the spoken-yes flow of /voice/ask).
  * State is in memory (single API process).
  *
- * Provider: `provider: 'sarvam'` (VOICE_LIVE_PROVIDER) swaps the upstream for liveSarvam.ts (Sarvam STT -> /voice/ask
- * chat -> Sarvam TTS) behind the same device protocol; this file keeps the device side and the OpenRouter path.
+ * Provider (VOICE_LIVE_PROVIDER): 'sarvam' swaps the upstream for liveSarvam.ts (Sarvam STT -> /voice/ask chat ->
+ * Sarvam TTS), 'gemini' for liveGemini.ts (Google AI Studio Live API, all MCP tools; action tools need a spoken yes),
+ * behind the same device protocol; this file keeps the device side and the OpenRouter path.
  */
-export type LiveProvider = 'openrouter' | 'sarvam';
+export type LiveProvider = 'openrouter' | 'sarvam' | 'gemini';
 export const LIVE_PATH = '/api/v1/voice/live';
 export const DEVICE_RATE = 16000;
 export const UPSTREAM_RATE = 24000;
@@ -56,6 +58,8 @@ export interface LiveOptions {
   sarvam?: SarvamConfig;
   /** /voice/ask config for the sarvam chat step (required for provider 'sarvam') */
   voice?: VoiceConfig;
+  /** required for provider 'gemini'; empty apiKey = sessions refused (OPENROUTER_API_KEY is not needed) */
+  gemini?: GeminiConfig;
   fetch?: FetchFn;
   mcp?: McpService | null;
   timeZone?: string;
@@ -158,7 +162,8 @@ export function attachLiveVoiceServer(server: Server, o: LiveOptions) {
   const maxSessionMs = o.maxSessionMs ?? 180_000;
   const readyTimeoutMs = o.readyTimeoutMs ?? 10_000;
   const provider: LiveProvider = o.provider ?? 'openrouter';
-  const missingKey = !o.apiKey ? 'OPENROUTER_API_KEY'
+  const missingKey = provider === 'gemini' ? (o.gemini?.apiKey ? '' : 'GEMINI_API_KEY')
+    : !o.apiKey ? 'OPENROUTER_API_KEY'
     : provider === 'sarvam' && !o.sarvam?.apiKey ? 'SARVAM_API_KEY'
       : provider === 'sarvam' && !o.voice ? 'voice config'
         : '';
@@ -384,8 +389,9 @@ export function attachLiveVoiceServer(server: Server, o: LiveOptions) {
       bus.publish({ kind: 'device', deviceId: s.deviceId, data: device });
       ctx = { language: device.language, vitals: device.vitals, battery: device.battery, battery_at: device.battery_at };
       s.host = o.mcp ? await o.mcp.voiceHost(s.deviceId).catch((e) => { console.warn('[mcp] tools unavailable:', (e as Error).message); return null; }) : null;
-      s.tools = (s.host?.tools ?? []).filter((t) => !t.isAction);
-      instructions = buildSystemPrompt(ctx, o.timeZone, 'live') + (s.tools.length ? `\n${LIVE_TOOLS_PROMPT}` : '');
+      s.tools = (s.host?.tools ?? []).filter((t) => provider === 'gemini' || !t.isAction);
+      const toolsPrompt = provider === 'gemini' ? geminiToolsPrompt(s.tools) : LIVE_TOOLS_PROMPT;
+      instructions = buildSystemPrompt(ctx, o.timeZone, 'live') + (s.tools.length ? `\n${toolsPrompt}` : '');
     } catch (e) {
       console.error('[live] start', e);
       return fail(s, 'Internal error', 'internal_error');
@@ -394,6 +400,10 @@ export function attachLiveVoiceServer(server: Server, o: LiveOptions) {
     if (provider === 'sarvam') {
       // Cascade: the /voice/ask chat step with all MCP tools (action tools via spoken confirmation).
       s.ext = startSarvam(bridge(s), { cfg: o.sarvam!, voice: o.voice!, fetch: o.fetch ?? fetch, ctx, host: s.host });
+      return;
+    }
+    if (provider === 'gemini') {
+      s.ext = startGemini(bridge(s), { cfg: o.gemini!, instructions, host: s.host, tools: s.tools });
       return;
     }
     const up = new WebSocket(upstreamUrl(o.live), { headers: { Authorization: `Bearer ${o.apiKey}` }, maxPayload: 16 * 1024 * 1024 });

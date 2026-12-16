@@ -55,8 +55,16 @@ export const config = {
     /** Optional input transcription model; empty = provider default. User transcripts drive the SOS keyword fallback. */
     transcribeModel: e.VOICE_RT_TRANSCRIBE_MODEL || '',
   },
-  /** /voice/live provider: 'openrouter' (realtime model above) or 'sarvam' (Sarvam STT -> OpenRouter chat -> Sarvam TTS). */
-  voiceLiveProvider: (e.VOICE_LIVE_PROVIDER === 'sarvam' ? 'sarvam' : 'openrouter') as 'openrouter' | 'sarvam',
+  /** /voice/live provider: 'openrouter' (realtime model above), 'sarvam' (Sarvam STT -> OpenRouter chat -> Sarvam TTS) or 'gemini' (Google AI Studio Live API). */
+  voiceLiveProvider: (e.VOICE_LIVE_PROVIDER === 'sarvam' || e.VOICE_LIVE_PROVIDER === 'gemini' ? e.VOICE_LIVE_PROVIDER : 'openrouter') as 'openrouter' | 'sarvam' | 'gemini',
+  /** Google AI Studio Gemini Live API (liveGemini.ts). Key is server-side only; empty = gemini live sessions refused. */
+  gemini: {
+    apiKey: e.GEMINI_API_KEY || '',
+    url: e.GEMINI_LIVE_URL || 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
+    model: e.GEMINI_LIVE_MODEL || 'models/gemini-4-live',
+    /** Prebuilt voice name; Kore = Bindu's female voice (same as VOICE_TTS_VOICE). */
+    voice: e.GEMINI_LIVE_VOICE || 'Kore',
+  },
   /** Sarvam AI (docs.sarvam.ai). Key is server-side only; empty = sarvam live sessions refused. */
   sarvam: {
     apiKey: e.SARVAM_API_KEY || '',

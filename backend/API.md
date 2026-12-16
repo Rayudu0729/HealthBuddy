@@ -79,16 +79,16 @@ Live call (watch <-> caregiver dashboard), WebSocket:
     "incoming": caregiver's call ended while ringing by the 30 s timeout or a hangup (caregiver gave up / watch local timeout). No alert, no SMS. (The watch's own "busy"/"reject" is not a missed call.)
     "outgoing": wearer's call ended while ringing by the 30 s timeout or a caregiver "reject"/"busy" (not when the wearer cancels). Also opens an alert type MISSED_CALL (state "open") and queues the SMS "Bindu (<device name>) tried to call you" + ". Last known location: <maps link> (<ISO time>)" when any event had a location.
 
-Live voice assistant (device), WebSocket — hands-free real-time conversation. Two server-side providers behind the same protocol (VOICE_LIVE_PROVIDER): "openrouter" (default; realtime model, UNTESTED against the live OpenRouter realtime API, built on the OpenAI Realtime GA schema) or "sarvam" (Sarvam STT -> /voice/ask chat -> Sarvam TTS; UNTESTED against the live Sarvam API). The watch does not need to know which one runs. POST /voice/ask stays the fallback.
+Live voice assistant (device), WebSocket — hands-free real-time conversation. Three server-side providers behind the same protocol (VOICE_LIVE_PROVIDER): "openrouter" (default; realtime model, UNTESTED against the live OpenRouter realtime API, built on the OpenAI Realtime GA schema), "sarvam" (Sarvam STT -> /voice/ask chat -> Sarvam TTS; UNTESTED against the live Sarvam API) or "gemini" (Google AI Studio Gemini Live API; UNTESTED against the live Gemini API). The watch does not need to know which one runs. POST /voice/ask stays the fallback.
 - URL: ws(s)://<host>/api/v1/voice/live  (same host/port as the REST API)
 - Auth: header "Authorization: Bearer <device token>" on the upgrade. Bad/revoked token -> HTTP 401, no upgrade. One session per device: a newer connection replaces the older (old gets {"type":"end","reason":"replaced"}, closed with code 4000). Server pings every 25 s (answer with pong).
-- If OPENROUTER_API_KEY is unset (or, for provider sarvam, SARVAM_API_KEY): {"type":"error","message":"Voice assistant not configured ..."} then close 1011.
+- If OPENROUTER_API_KEY is unset (or, for provider sarvam, SARVAM_API_KEY; for provider gemini only GEMINI_API_KEY counts): {"type":"error","message":"Voice assistant not configured ..."} then close 1011.
 - Device -> server:
     {"type":"start"}   open the session; wait for {"type":"ready"} before streaming (audio before ready is dropped)
     binary             mic PCM s16le, 16000 Hz, mono, 20 ms = 640 bytes per frame, one every 20 ms (frames > 6400 bytes dropped). Stream continuously; the server-side VAD finds turns.
     {"type":"stop"}    end the session -> {"type":"end","reason":"stopped"}, socket closed 1000
 - Server -> device:
-    {"type":"ready","provider":"openrouter"|"sarvam"}   session open, start streaming (provider is informational; ignore it)
+    {"type":"ready","provider":"openrouter"|"sarvam"|"gemini"}   session open, start streaming (provider is informational; ignore it)
     {"type":"speech_started"} / {"type":"speech_stopped"}   VAD; on speech_started stop playing any reply (barge-in)
     binary                                         reply PCM s16le 16000 Hz mono, frames <= 640 bytes; play as received
     {"type":"transcript","role":"user"|"assistant","text":"..."}
@@ -98,7 +98,7 @@ Live voice assistant (device), WebSocket — hands-free real-time conversation. 
     {"type":"end","reason":"stopped"|"idle"|"max_duration"|"replaced"|"upstream_error"|"upstream_closed"|"upstream_timeout"|"internal_error"|"server_shutdown"}   then the socket closes
 - Limits: ends after 20 s with no user speech ("idle"), 3 min max per session ("max_duration"); the provider must answer within 10 s ("upstream_timeout"). One session per socket: reconnect for the next one.
 - Safety: emergency wins. The model can call raise_sos / measure_vitals; independently every user transcript runs the /voice/ask keyword check: a strong keyword ("bachao", "madad karo", ...) sends action sos at once; a weak one ("help") sends sos if the provider fails before answering. At most one sos per turn.
-- Same context as /voice/ask (device language en/hi/te, latest vitals with age, battery). Each completed turn is stored as a voice exchange (SSE `voice`). MCP: provider openrouter offers only read-only tools (action tools need /voice/ask's spoken confirmation); provider sarvam runs the /voice/ask chat step, so it offers all enabled tools with the same spoken "yes" confirmation. Calls are logged as MCP_TOOL_CALL. Sarvam: a final user transcript that arrives before the previous one was answered is merged into it (one reply).
+- Same context as /voice/ask (device language en/hi/te, latest vitals with age, battery). Each completed turn is stored as a voice exchange (SSE `voice`). MCP: provider openrouter offers only read-only tools (action tools need /voice/ask's spoken confirmation); provider sarvam runs the /voice/ask chat step, so it offers all enabled tools with the same spoken "yes" confirmation; provider gemini offers all enabled tools plus confirm_action: an action tool call is not run but stored as the pending action (the model asks), and confirm_action runs it only when a later turn's user transcript is a plain yes (anything else cancels it). Calls are logged as MCP_TOOL_CALL. Sarvam: a final user transcript that arrives before the previous one was answered is merged into it (one reply).
 
 Caregiver:
 - POST /api/v1/auth/login {email,password,client?:"web"|"native"} -> 200 {caregiver:{id,email,name}} | 401
