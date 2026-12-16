@@ -20,6 +20,7 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_websocket_client.h"
+#include "esp_wifi.h"
 #include "binduos.h"
 
 static const char *TAG = "call_ws";
@@ -28,6 +29,9 @@ static const char *TAG = "call_ws";
 #define JMAX            CONFIG_BINDU_CALL_JITTER_MAX_FRAMES
 #define BACKOFF_MIN_MS  1000
 #define BACKOFF_MAX_MS  30000
+// esp_websocket_client aborts the whole connection when a send times out with nothing written,
+// so a short Wi-Fi stall must delay a frame, not end the call. Untested value.
+#define AUDIO_SEND_TIMEOUT_MS 200
 
 static esp_websocket_client_handle_t s_client;
 static volatile bool s_connected;
@@ -42,6 +46,22 @@ static bool s_jplaying;          // prefill reached
 static volatile bool s_jaccept;  // call active: keep incoming frames
 static uint32_t s_jdropped;
 static portMUX_TYPE s_jmux = portMUX_INITIALIZER_UNLOCKED;
+
+// Wi-Fi power save is off during a call (modem sleep delays sends); the previous mode comes back after.
+static bool s_ps_saved;
+static wifi_ps_type_t s_ps_prev;
+
+static void call_power_save(bool in_call)
+{
+    if (in_call && !s_ps_saved) {
+        if (esp_wifi_get_ps(&s_ps_prev) == ESP_OK && esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK) {
+            s_ps_saved = true;
+        }
+    } else if (!in_call && s_ps_saved) {
+        esp_wifi_set_ps(s_ps_prev);
+        s_ps_saved = false;
+    }
+}
 
 static void jitter_push(const void *frame)
 {
@@ -84,6 +104,7 @@ void call_audio_reset(bool accept_frames)
     s_jplaying = false;
     s_jaccept = accept_frames;
     taskEXIT_CRITICAL(&s_jmux);
+    call_power_save(accept_frames);
     if (s_jdropped) {
         ESP_LOGI(TAG, "jitter buffer dropped %u frames", (unsigned)s_jdropped);
         s_jdropped = 0;
@@ -253,7 +274,7 @@ esp_err_t call_send_audio(const int16_t *pcm, size_t samples)
         return ESP_ERR_INVALID_STATE;
     }
     int len = (int)(samples * 2);
-    return esp_websocket_client_send_bin(s_client, (const char *)pcm, len, pdMS_TO_TICKS(20)) == len
+    return esp_websocket_client_send_bin(s_client, (const char *)pcm, len, pdMS_TO_TICKS(AUDIO_SEND_TIMEOUT_MS)) == len
            ? ESP_OK : ESP_FAIL;
 }
 

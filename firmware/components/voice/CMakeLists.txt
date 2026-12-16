@@ -11,5 +11,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES binduos
     PRIV_REQUIRES audio sync vitals feedback display esp_http_client mbedtls fatfs wear_levelling json
-                  esp_timer esp_event esp_adc esp_driver_sdm esp_driver_gptimer pins
+                  esp_timer esp_event esp_wifi esp_adc esp_driver_sdm esp_driver_gptimer pins
 )
