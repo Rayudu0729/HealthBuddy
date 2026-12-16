@@ -45,6 +45,9 @@ const send = (p: Peer | null | undefined, msg: object) => {
   if (p && p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(msg));
 };
 
+/** Log label for a peer, e.g. "device bindu-001" or "caregiver 12". */
+const who = (p: Peer) => (p.role === 'device' ? `device ${p.deviceId}` : `caregiver ${p.caregiverId ?? '?'}`);
+
 function reject(socket: Duplex, status: number, text: string) {
   socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   socket.destroy();
@@ -114,10 +117,15 @@ export function attachCallServer(server: Server, o: CallOptions) {
     } catch (e) { console.error('[call] log missed call', e); }
   };
 
-  /** `missed`: the call ended while still ringing because nobody answered (timeout / reject / ...). */
-  function endCall(call: Call, notify: Peer[], missed = false) {
+  /**
+   * `missed`: the call ended while still ringing because nobody answered (timeout / reject / ...).
+   * `why`: what ended it, for the log.
+   */
+  function endCall(call: Call, notify: Peer[], missed: boolean, why: string) {
     if (calls.get(call.deviceId) !== call) return;
     calls.delete(call.deviceId);
+    const age = call.state === 'active' ? `, active ${Date.now() - call.startedAt} ms` : '';
+    console.log(`[call] ${call.deviceId} ended (${call.initiator} call, was ${call.state}${age}): ${why}`);
     if (call.timer) clearTimeout(call.timer);
     for (const p of notify) send(p, { type: 'hangup' });
     if (call.state === 'active') void logEvent(call.deviceId, 'CALL_ENDED', Math.round((Date.now() - call.startedAt) / 1000));
@@ -127,7 +135,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
 
   function startRinging(call: Call) {
     calls.set(call.deviceId, call);
-    call.timer = setTimeout(() => endCall(call, parties(call), true), ringTimeoutMs);
+    call.timer = setTimeout(() => endCall(call, parties(call), true, 'ring timeout'), ringTimeoutMs);
     publishState(call.deviceId, 'ringing', call.initiator);
   }
 
@@ -149,6 +157,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
   function onControl(p: Peer, msg: { type?: unknown }) {
     const call = calls.get(p.deviceId);
     const device = devices.get(p.deviceId);
+    if (typeof msg.type === 'string') console.log(`[call] ${p.deviceId} <- ${msg.type.slice(0, 20)} from ${who(p)} (call: ${call?.state ?? 'none'})`);
     switch (msg.type) {
       case 'call': {
         if (call) return send(p, { type: 'busy' });
@@ -168,7 +177,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
         if (!call || call.state !== 'ringing') return send(p, { type: 'error', message: 'No call to accept' });
         if (call.initiator === p.role) return send(p, { type: 'error', message: 'Caller cannot accept' });
         if (p.role === 'caregiver') {
-          if (!device) { endCall(call, [p]); return; }
+          if (!device) { endCall(call, [p], false, 'device offline on accept'); return; }
           call.caregiver = p;
           activate(call);
           send(device, { type: 'accept' });
@@ -185,7 +194,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
         const to = p.role === 'device' ? call.caregiver : device;
         send(to, { type: msg.type });
         // Caregiver declined the wearer's call = missed outgoing call; a busy watch is not a missed call.
-        endCall(call, [], p.role === 'caregiver');
+        endCall(call, [], p.role === 'caregiver', `${msg.type} from ${who(p)}`);
         return;
       }
       case 'hangup': {
@@ -194,7 +203,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
         if (p.role === 'caregiver' && call.caregiver !== p && !(call.state === 'ringing' && call.initiator === 'device')) return;
         // Caregiver's call stopped ringing on the watch without an answer (caregiver gave up / watch
         // timed out locally) = missed incoming call. The wearer cancelling their own call is not missed.
-        endCall(call, parties(call, p), call.initiator === 'caregiver');
+        endCall(call, parties(call, p), call.initiator === 'caregiver', `hangup from ${who(p)}`);
         return;
       }
       default:
@@ -202,21 +211,24 @@ export function attachCallServer(server: Server, o: CallOptions) {
     }
   }
 
-  function onClose(p: Peer) {
+  function onClose(p: Peer, code: number, reason: string) {
     peers.delete(p.ws);
     const call = calls.get(p.deviceId);
+    const why = `${who(p)} socket closed (code ${code}${reason ? `, ${reason.slice(0, 80)}` : ''})`;
+    console.log(`[call] ${p.deviceId} ${why}`);
     if (p.role === 'device') {
       if (devices.get(p.deviceId) !== p) return; // an older, replaced connection
-      if (call) endCall(call, parties(call, p));
+      if (call) endCall(call, parties(call, p), false, why);
       devices.delete(p.deviceId);
     } else {
       caregivers.get(p.deviceId)?.delete(p);
-      if (call && call.caregiver === p) endCall(call, parties(call, p));
+      if (call && call.caregiver === p) endCall(call, parties(call, p), false, why);
     }
   }
 
   wss.on('connection', (ws: WebSocket, p: Peer) => {
     peers.set(ws, p);
+    console.log(`[call] ${p.deviceId} ${who(p)} connected`);
     ws.on('pong', () => { p.alive = true; });
     ws.on('message', (data: RawData, isBinary: boolean) => {
       p.alive = true;
@@ -233,7 +245,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
       if (!msg || typeof msg !== 'object') return send(p, { type: 'error', message: 'Invalid message' });
       onControl(p, msg);
     });
-    ws.on('close', () => onClose(p));
+    ws.on('close', (code: number, reason: Buffer) => onClose(p, code, reason.toString()));
     ws.on('error', () => {});
 
     if (p.role === 'device') {
@@ -297,7 +309,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
   // Keepalive: ping every 25 s, drop peers that did not answer the previous ping.
   const ping = setInterval(() => {
     for (const [ws, p] of peers) {
-      if (!p.alive) { ws.terminate(); continue; }
+      if (!p.alive) { console.log(`[call] ${p.deviceId} ${who(p)} missed keepalive, terminating`); ws.terminate(); continue; }
       p.alive = false;
       ws.ping();
     }
