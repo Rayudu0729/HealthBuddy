@@ -98,7 +98,7 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | I2S BCLK / WS | 7 (D8) / 8 (D9) | audio (I2S0, full duplex) |
 | I2S mic DIN (INMP441) | 9 (D10) | audio (mic) |
 | I2S amp DOUT (MAX98357A) | 38 (back pad) | audio (speaker) |
-| Call / AI button | 11 (back pad D11) | buttons -> voice |
+| Call / AI button | 11 (back pad D19 on XIAO ESP32-S3 Plus) | buttons -> voice |
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
 | Call bridge ADC / sigma-delta out (`BINDU_CALL_BRIDGE` only; buzzer then GPIO42) | 1 (D0) / 41 (MTDI pad) | LTE bridge build |

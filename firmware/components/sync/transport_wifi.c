@@ -27,13 +27,16 @@ static bool s_started;
 
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
-    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         if (xEventGroupGetBits(s_events) & GOT_IP_BIT) {
             ESP_LOGW(TAG, "Wi-Fi lost - reconnecting");
         }
         xEventGroupClearBits(s_events, GOT_IP_BIT);
+#if CONFIG_BINDU_BLE_SETUP
+        if (ble_setup_owns_wifi()) {
+            return;
+        }
+#endif
         esp_wifi_connect();   // the driver paces retries; the sync task just waits
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *ev = data;
@@ -109,11 +112,15 @@ esp_err_t uplink_transport_init(void)
     ble_setup_log_code();
     if (!have_creds || !sync_is_paired()) {
         esp_err_t e = ble_setup_start();
-        if (e != ESP_OK) {
-            ESP_LOGE(TAG, "BLE setup did not start (%s)", esp_err_to_name(e));
+        if (e == ESP_OK) {
+            return ESP_OK;   // Provisioning starts Wi-Fi after it configures the station.
         }
+        ESP_LOGE(TAG, "BLE setup did not start (%s)", esp_err_to_name(e));
     }
 #endif
+    if (have_creds) {
+        esp_wifi_connect();
+    }
     return ESP_OK;
 }
 

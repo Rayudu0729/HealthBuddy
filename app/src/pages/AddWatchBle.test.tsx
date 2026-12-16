@@ -13,7 +13,7 @@ vi.mock('../lib/platform', async (orig) => ({
   isNative: true,
 }))
 const ble = vi.hoisted(() => ({
-  scanWatches: vi.fn(async () => {}),
+  scanWatches: vi.fn<typeof import('../lib/bleProv').scanWatches>(async () => {}),
   stopScan: vi.fn(async () => {}),
   connectWatch: vi.fn(),
 }))
@@ -46,4 +46,28 @@ it('offers Bluetooth setup in the native app, asks for the wearer first, and kee
   await user.click(screen.getAllByRole('button', { name: 'Use a pairing code instead' })[0])
   expect(screen.getByLabelText('Pairing code')).toBeInTheDocument()
   expect(screen.getByLabelText("Wearer's name")).toHaveValue('Amma') // details carried over
+})
+
+it('shows the alphanumeric setup form as soon as a discovered watch is selected', async () => {
+  const user = userEvent.setup()
+  ble.scanWatches.mockImplementationOnce(async (found) => {
+    found({ deviceId: 'watch-1', name: 'BINDU_123456' })
+  })
+  render(
+    <MemoryRouter initialEntries={['/watches/add']}>
+      <Routes>
+        <Route path="/watches/add" element={<AddWatchPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Set up with Bluetooth' }))
+  await user.type(screen.getByLabelText("Wearer's name"), 'Amma')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await user.click(await screen.findByRole('button', { name: 'BINDU_123456' }))
+
+  const setupCode = screen.getByRole('textbox', { name: 'Setup code' })
+  expect(setupCode).toBeVisible()
+  await user.type(setupCode, 'AB2CD3EF')
+  expect(setupCode).toHaveValue('AB2CD3EF')
+  expect(ble.connectWatch).not.toHaveBeenCalled()
 })

@@ -10,6 +10,7 @@ Status: MPU6050 and VL53L1X work; VL53L1X accuracy unresolved, calibration on ho
 
 ## Findings
 
+- 15 Dec OLED bench on COM17: SSD1306 at 0x3C initialized at 400 kHz and 100 kHz with SDA GPIO5 and SCL GPIO6. Neither boot detected the MPU6050, MAX30102, DRV2605L or VL53L1X. Sensor wiring and power need a bench check.
 - Readings are short and the error grows with distance (scale error, ~32 % short in the 22 Nov run). Long-mode medians: 10 cm → 67 mm, 30 cm → 204 mm. Short mode did not fix it; ROI change did not fix it.
 - Offset and xtalk read 0 after init. ST's offset calibration needs a 17 % gray target at 140 mm; the user has none, so it was not run.
 - A two-point correction (gain 1.460, +2 mm) was flashed (20 cm read 21.5 cm). A three-point fit (gain 1.449, −1 mm) is in `main.c` but not flashed. Valid only for 10–30 cm, not the 1.5 m obstacle range.

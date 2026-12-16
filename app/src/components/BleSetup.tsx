@@ -1,5 +1,5 @@
 import { Bluetooth, CheckCircle2, KeyRound, Lock, RefreshCw, Watch, Wifi, WifiOff } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { connectWatch, scanWatches, stopScan, BleSetupError, type FoundWatch, type WatchLink } from '../lib/bleProv'
@@ -18,7 +18,7 @@ import {
 import type { Device } from '../types'
 import { Field, FormError, INPUT } from './AuthForms'
 import { Spinner } from './brand/Loader'
-import { btn, Card, CardTitle, EASE_OUT, Pill } from './ui'
+import { btn, Card, CardTitle, Pill } from './ui'
 
 type Step =
   | { s: 'scan' }
@@ -278,247 +278,234 @@ export function BleSetup({
   )
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={step.s}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.24, ease: EASE_OUT },
-        }}
-        exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
-      >
-        <Card as="div">
-          {step.s === 'scan' && (
-            <>
-              <CardTitle
-                icon={Bluetooth}
-                right={
-                  <button type="button" className={btn('secondary')} onClick={() => void scan()} disabled={scanning}>
-                    {scanning ? <Spinner /> : <RefreshCw className="size-5" aria-hidden />}
-                    {scanning ? t('ble.scanning') : t('ble.scanAgain')}
-                  </button>
-                }
-              >
-                {t('ble.scanTitle')}
-              </CardTitle>
-              <p className="text-muted">{t('ble.scanHelp')}</p>
-              <FormError message={err} />
-              <ul className="mt-4 flex flex-col gap-2" aria-live="polite">
-                {found.map((w) => (
-                  <motion.li key={w.deviceId} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-                    <button type="button" onClick={() => pick(w)} className={btn('secondary', 'min-h-14 w-full justify-between text-left')}>
-                      <span className="flex items-center gap-3">
-                        <Watch className="size-5 text-primary" aria-hidden />
-                        <span className="font-mono tracking-wide">{w.name}</span>
-                      </span>
-                      {w.rssi != null && <SignalBars rssi={w.rssi} />}
-                    </button>
-                  </motion.li>
-                ))}
-              </ul>
-              {!scanning && !found.length && !err && <p className="mt-4 rounded-xl bg-sunken px-4 py-3 text-muted">{t('ble.noneFound')}</p>}
-              {useCodeLink}
-            </>
-          )}
-
-          {step.s === 'pop' && (
-            <>
-              <CardTitle icon={KeyRound} right={<Pill tone="primary">{step.watch.name}</Pill>}>
-                {t('ble.popTitle')}
-              </CardTitle>
-              <form onSubmit={connect} noValidate>
-                <Field label={t('ble.popLabel')} hint={t('ble.popHint')} error={popErr} className="mt-0">
-                  {(p) => (
-                    <input
-                      {...p}
-                      className={`${INPUT} font-mono text-2xl tracking-[0.3em] uppercase`}
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      maxLength={POP_LENGTH}
-                      value={pop}
-                      onChange={(e) => setPop(normalizePop(e.target.value))}
-                    />
-                  )}
-                </Field>
-                <FormError message={err} />
-                <button type="submit" disabled={busy} className={btn('primary', 'mt-6 min-h-13 w-full text-lg')}>
-                  {busy && <Spinner />}
-                  {busy ? t('ble.connecting') : t('ble.connect')}
+    <Card as="div">
+      {step.s === 'scan' && (
+        <>
+          <CardTitle
+            icon={Bluetooth}
+            right={
+              <button type="button" className={btn('secondary')} onClick={() => void scan()} disabled={scanning}>
+                {scanning ? <Spinner /> : <RefreshCw className="size-5" aria-hidden />}
+                {scanning ? t('ble.scanning') : t('ble.scanAgain')}
+              </button>
+            }
+          >
+            {t('ble.scanTitle')}
+          </CardTitle>
+          <p className="text-muted">{t('ble.scanHelp')}</p>
+          <FormError message={err} />
+          <ul className="mt-4 flex flex-col gap-2" aria-live="polite">
+            {found.map((w) => (
+              <motion.li key={w.deviceId} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+                <button type="button" onClick={() => pick(w)} className={btn('secondary', 'min-h-14 w-full justify-between text-left')}>
+                  <span className="flex items-center gap-3">
+                    <Watch className="size-5 text-primary" aria-hidden />
+                    <span className="font-mono tracking-wide">{w.name}</span>
+                  </span>
+                  {w.rssi != null && <SignalBars rssi={w.rssi} />}
                 </button>
-              </form>
-              <div className="flex flex-wrap gap-x-6">
-                <button
-                  type="button"
-                  onClick={startOver}
-                  className="mt-4 min-h-11 font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                  {t('ble.startOver')}
-                </button>
-                {useCodeLink}
-              </div>
-            </>
-          )}
+              </motion.li>
+            ))}
+          </ul>
+          {!scanning && !found.length && !err && <p className="mt-4 rounded-xl bg-sunken px-4 py-3 text-muted">{t('ble.noneFound')}</p>}
+          {useCodeLink}
+        </>
+      )}
 
-          {step.s === 'wifi' && (
-            <>
-              <CardTitle
-                icon={Wifi}
-                right={
-                  <button type="button" className={btn('secondary')} onClick={() => void scanWifi()} disabled={networks === null}>
-                    {networks === null ? <Spinner /> : <RefreshCw className="size-5" aria-hidden />}
-                    {t('ble.scanAgain')}
-                  </button>
-                }
-              >
-                {t('ble.wifiTitle')}
-              </CardTitle>
-              <p className="text-muted">{t('ble.wifiHelp')}</p>
-              <FormError message={err} />
-              {networks === null ? (
-                <p className="mt-4 flex items-center gap-2 text-muted" role="status">
-                  <Spinner /> {t('ble.wifiScanning')}
-                </p>
-              ) : networks.length ? (
-                <ul className="mt-4 flex flex-col gap-2">
-                  {networks.map((n) => (
-                    <li key={n.ssid}>
-                      <button
-                        type="button"
-                        onClick={() => chooseNetwork(n.ssid, n.auth === AUTH_OPEN)}
-                        className={btn('secondary', 'min-h-13 w-full justify-between text-left')}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          {n.auth === AUTH_OPEN ? (
-                            <Wifi className="size-5 shrink-0 text-muted" aria-label={t('ble.openNetwork')} />
-                          ) : (
-                            <Lock className="size-5 shrink-0 text-muted" aria-hidden />
-                          )}
-                          <span className="truncate">{n.ssid}</span>
-                        </span>
-                        <SignalBars rssi={n.rssi} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-4 flex items-center gap-2 rounded-xl bg-sunken px-4 py-3 text-muted">
-                  <WifiOff className="size-5" aria-hidden /> {t('ble.wifiNone')}
-                </p>
+      {step.s === 'pop' && (
+        <>
+          <CardTitle icon={KeyRound} right={<Pill tone="primary">{step.watch.name}</Pill>}>
+            {t('ble.popTitle')}
+          </CardTitle>
+          <form onSubmit={connect} noValidate>
+            <Field label={t('ble.popLabel')} hint={t('ble.popHint')} error={popErr} className="mt-0">
+              {(p) => (
+                <input
+                  {...p}
+                  className={`${INPUT} font-mono text-2xl tracking-[0.3em] uppercase`}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={POP_LENGTH}
+                  value={pop}
+                  onChange={(e) => setPop(normalizePop(e.target.value))}
+                />
               )}
-              <form onSubmit={chooseManual} noValidate className="mt-2">
-                <Field label={t('ble.wifiOther')} error={ssidErr}>
-                  {(p) => (
-                    <input
-                      {...p}
-                      className={INPUT}
-                      autoComplete="off"
-                      autoCapitalize="off"
-                      maxLength={32}
-                      placeholder={t('ble.ssid')}
-                      value={manual}
-                      onChange={(e) => setManual(e.target.value)}
-                    />
-                  )}
-                </Field>
-                <button type="submit" className={btn('secondary', 'mt-3')}>
-                  {t('ble.next')}
-                </button>
-              </form>
-            </>
-          )}
+            </Field>
+            <FormError message={err} />
+            <button type="submit" disabled={busy} className={btn('primary', 'mt-6 min-h-13 w-full text-lg')}>
+              {busy && <Spinner />}
+              {busy ? t('ble.connecting') : t('ble.connect')}
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-x-6">
+            <button
+              type="button"
+              onClick={startOver}
+              className="mt-4 min-h-11 font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {t('ble.startOver')}
+            </button>
+            {useCodeLink}
+          </div>
+        </>
+      )}
 
-          {step.s === 'password' && (
-            <>
-              <CardTitle icon={Lock} right={<Pill tone="primary">{step.ssid}</Pill>}>
-                {t('ble.password')}
-              </CardTitle>
-              <form onSubmit={join} noValidate>
-                <Field label={t('ble.password')} hint={step.open ? t('ble.openNetwork') : t('ble.passwordHint')} className="mt-0">
-                  {(p) => (
-                    <input
-                      {...p}
-                      type="password"
-                      className={INPUT}
-                      autoComplete="off"
-                      maxLength={64}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  )}
-                </Field>
-                <FormError message={err} />
-                <button type="submit" className={btn('primary', 'mt-6 min-h-13 w-full text-lg')}>
-                  {t('ble.join')}
-                </button>
-              </form>
-              <button
-                type="button"
-                onClick={() => setStep({ s: 'wifi', watch: step.watch })}
-                className="mt-4 min-h-11 font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                {t('ble.changeNetwork')}
+      {step.s === 'wifi' && (
+        <>
+          <CardTitle
+            icon={Wifi}
+            right={
+              <button type="button" className={btn('secondary')} onClick={() => void scanWifi()} disabled={networks === null}>
+                {networks === null ? <Spinner /> : <RefreshCw className="size-5" aria-hidden />}
+                {t('ble.scanAgain')}
               </button>
-            </>
+            }
+          >
+            {t('ble.wifiTitle')}
+          </CardTitle>
+          <p className="text-muted">{t('ble.wifiHelp')}</p>
+          <FormError message={err} />
+          {networks === null ? (
+            <p className="mt-4 flex items-center gap-2 text-muted" role="status">
+              <Spinner /> {t('ble.wifiScanning')}
+            </p>
+          ) : networks.length ? (
+            <ul className="mt-4 flex flex-col gap-2">
+              {networks.map((n) => (
+                <li key={n.ssid}>
+                  <button
+                    type="button"
+                    onClick={() => chooseNetwork(n.ssid, n.auth === AUTH_OPEN)}
+                    className={btn('secondary', 'min-h-13 w-full justify-between text-left')}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      {n.auth === AUTH_OPEN ? (
+                        <Wifi className="size-5 shrink-0 text-muted" aria-label={t('ble.openNetwork')} />
+                      ) : (
+                        <Lock className="size-5 shrink-0 text-muted" aria-hidden />
+                      )}
+                      <span className="truncate">{n.ssid}</span>
+                    </span>
+                    <SignalBars rssi={n.rssi} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 flex items-center gap-2 rounded-xl bg-sunken px-4 py-3 text-muted">
+              <WifiOff className="size-5" aria-hidden /> {t('ble.wifiNone')}
+            </p>
           )}
+          <form onSubmit={chooseManual} noValidate className="mt-2">
+            <Field label={t('ble.wifiOther')} error={ssidErr}>
+              {(p) => (
+                <input
+                  {...p}
+                  className={INPUT}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  maxLength={32}
+                  placeholder={t('ble.ssid')}
+                  value={manual}
+                  onChange={(e) => setManual(e.target.value)}
+                />
+              )}
+            </Field>
+            <button type="submit" className={btn('secondary', 'mt-3')}>
+              {t('ble.next')}
+            </button>
+          </form>
+        </>
+      )}
 
-          {(step.s === 'joining' || step.s === 'pairing') && (
-            <div className="flex flex-col items-center gap-4 py-6 text-center" role="status">
-              <motion.span
-                className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-primary-soft to-ok-soft text-primary-ink ring-1 ring-primary/10"
-                animate={{ scale: [1, 1.06, 1] }}
-                transition={{
-                  duration: 1.6,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-              >
-                {step.s === 'joining' ? <Wifi className="size-7" aria-hidden /> : <Watch className="size-7" aria-hidden />}
-              </motion.span>
-              <p className="text-lg font-semibold">{step.s === 'joining' ? t('ble.joining', { ssid: step.ssid }) : t('ble.pairing')}</p>
-              {step.s === 'pairing' && step.code && <Pill tone="ok">{t('ble.pairingCode', { code: step.code })}</Pill>}
-              <Spinner />
-            </div>
-          )}
+      {step.s === 'password' && (
+        <>
+          <CardTitle icon={Lock} right={<Pill tone="primary">{step.ssid}</Pill>}>
+            {t('ble.password')}
+          </CardTitle>
+          <form onSubmit={join} noValidate>
+            <Field label={t('ble.password')} hint={step.open ? t('ble.openNetwork') : t('ble.passwordHint')} className="mt-0">
+              {(p) => (
+                <input
+                  {...p}
+                  type="password"
+                  className={INPUT}
+                  autoComplete="off"
+                  maxLength={64}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              )}
+            </Field>
+            <FormError message={err} />
+            <button type="submit" className={btn('primary', 'mt-6 min-h-13 w-full text-lg')}>
+              {t('ble.join')}
+            </button>
+          </form>
+          <button
+            type="button"
+            onClick={() => setStep({ s: 'wifi', watch: step.watch })}
+            className="mt-4 min-h-11 font-semibold text-primary underline-offset-4 hover:underline"
+          >
+            {t('ble.changeNetwork')}
+          </button>
+        </>
+      )}
 
-          {step.s === 'done' && (
-            <div className="flex flex-col items-center gap-3 py-4 text-center">
-              <motion.span
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-              >
-                <CheckCircle2 className="size-16 text-ok" aria-hidden />
-              </motion.span>
-              <h3 className="text-xl font-bold">{t('ble.doneTitle')}</h3>
-              <p className="text-muted" role="status">
-                {step.confirmed ? t('ble.done', { name: step.device.name }) : t('ble.doneUnconfirmed')}
-              </p>
-              <button type="button" onClick={() => onOpen(step.device)} className={btn('primary', 'mt-3 min-h-13 w-full text-lg')}>
-                {t('ble.openWatch')}
-              </button>
-            </div>
-          )}
+      {(step.s === 'joining' || step.s === 'pairing') && (
+        <div className="flex flex-col items-center gap-4 py-6 text-center" role="status">
+          <motion.span
+            className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-primary-soft to-ok-soft text-primary-ink ring-1 ring-primary/10"
+            animate={{ scale: [1, 1.06, 1] }}
+            transition={{
+              duration: 1.6,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+          >
+            {step.s === 'joining' ? <Wifi className="size-7" aria-hidden /> : <Watch className="size-7" aria-hidden />}
+          </motion.span>
+          <p className="text-lg font-semibold">{step.s === 'joining' ? t('ble.joining', { ssid: step.ssid }) : t('ble.pairing')}</p>
+          {step.s === 'pairing' && step.code && <Pill tone="ok">{t('ble.pairingCode', { code: step.code })}</Pill>}
+          <Spinner />
+        </div>
+      )}
 
-          {step.s === 'failed' && (
-            <>
-              <FormError message={step.message} />
-              <div className="mt-5 flex flex-wrap gap-3">
-                <button type="button" onClick={onUseCode} className={btn('primary')}>
-                  {t('ble.useCode')}
-                </button>
-                <button type="button" onClick={startOver} className={btn('secondary')}>
-                  {t('ble.startOver')}
-                </button>
-              </div>
-            </>
-          )}
-        </Card>
-      </motion.div>
-    </AnimatePresence>
+      {step.s === 'done' && (
+        <div className="flex flex-col items-center gap-3 py-4 text-center">
+          <motion.span
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+          >
+            <CheckCircle2 className="size-16 text-ok" aria-hidden />
+          </motion.span>
+          <h3 className="text-xl font-bold">{t('ble.doneTitle')}</h3>
+          <p className="text-muted" role="status">
+            {step.confirmed ? t('ble.done', { name: step.device.name }) : t('ble.doneUnconfirmed')}
+          </p>
+          <button type="button" onClick={() => onOpen(step.device)} className={btn('primary', 'mt-3 min-h-13 w-full text-lg')}>
+            {t('ble.openWatch')}
+          </button>
+        </div>
+      )}
+
+      {step.s === 'failed' && (
+        <>
+          <FormError message={step.message} />
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" onClick={onUseCode} className={btn('primary')}>
+              {t('ble.useCode')}
+            </button>
+            <button type="button" onClick={startOver} className={btn('secondary')}>
+              {t('ble.startOver')}
+            </button>
+          </div>
+        </>
+      )}
+    </Card>
   )
 }
 

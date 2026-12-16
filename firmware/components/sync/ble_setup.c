@@ -204,9 +204,20 @@ static void setup_task(void *arg)
             taskENTER_CRITICAL(&s_mux);
             s_state = BS_RELEASED;
             taskEXIT_CRITICAL(&s_mux);
+            if (s_have_creds && !uplink_transport_is_up()) {
+                esp_wifi_connect();
+            }
             vTaskDelete(NULL);
         }
     }
+}
+
+bool ble_setup_owns_wifi(void)
+{
+    taskENTER_CRITICAL(&s_mux);
+    bool active = s_state == BS_ACTIVE || s_state == BS_STOPPING;
+    taskEXIT_CRITICAL(&s_mux);
+    return active;
 }
 
 esp_err_t ble_setup_start(void)
@@ -230,6 +241,7 @@ esp_err_t ble_setup_start(void)
     wifi_prov_mgr_config_t cfg = {
         .scheme = wifi_prov_scheme_ble,
         .scheme_event_handler = WIFI_PROV_SCHEME_BLE_EVENT_HANDLER_FREE_BTDM,
+        .wifi_prov_conn_cfg = { .wifi_conn_attempts = 3 },
     };
     esp_err_t err = wifi_prov_mgr_init(cfg);
     if (err != ESP_OK) {
@@ -259,6 +271,11 @@ esp_err_t ble_setup_start(void)
     }
     wifi_prov_mgr_endpoint_register(EP_NAME, pair_ep_handler, NULL);
 
+    taskENTER_CRITICAL(&s_mux);
+    s_deadline_us = deadline;
+    s_state = BS_ACTIVE;
+    taskEXIT_CRITICAL(&s_mux);
+
     s_cred_fail = false;
     s_have_creds = old.sta.ssid[0] != '\0';
     if (s_have_creds) {
@@ -267,10 +284,6 @@ esp_err_t ble_setup_start(void)
         esp_wifi_connect();
     }
 
-    taskENTER_CRITICAL(&s_mux);
-    s_deadline_us = deadline;
-    s_state = BS_ACTIVE;
-    taskEXIT_CRITICAL(&s_mux);
     if (xTaskCreate(setup_task, "blesetup", 3072, NULL, 3, NULL) != pdPASS) {
         ESP_LOGE(TAG, "no memory for the setup task - BLE setup stays on until reboot");
     }

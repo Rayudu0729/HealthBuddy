@@ -12,3 +12,6 @@ void ble_setup_log_code(void);
 // Starts BLE setup (Wi-Fi must be initialised and started). Already running: restarts the
 // timeout. Returns ESP_ERR_NOT_SUPPORTED once the BT memory was freed (needs a reboot).
 esp_err_t ble_setup_start(void);
+
+// While BLE setup is active, the provisioning manager owns Wi-Fi connection attempts.
+bool ble_setup_owns_wifi(void);
