@@ -250,6 +250,10 @@ export function attachCallServer(server: Server, o: CallOptions) {
 
     if (p.role === 'device') {
       const old = devices.get(p.deviceId);
+      // A watch that reconnects has already dropped its call locally (socket lost), so end it here
+      // too instead of leaving the caregiver in a silent "active" call on the new socket.
+      const call = calls.get(p.deviceId);
+      if (old && call) endCall(call, parties(call, old), false, 'device reconnected during the call');
       devices.set(p.deviceId, p);
       if (old) old.ws.close(4000, 'replaced by a newer connection');
     } else {

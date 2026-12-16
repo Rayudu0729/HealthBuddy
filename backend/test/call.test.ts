@@ -243,4 +243,20 @@ describe('call flow', () => {
     expect(await g.next()).toEqual({ type: 'hangup' });
     expect(calls.state('dev-a')).toBe('idle');
   });
+
+  it('a watch reconnecting mid-call (old socket silently dead) ends the call', async () => {
+    const d = await device();
+    const g = await caregiver();
+    g.send({ type: 'call' });
+    await d.next();
+    d.send({ type: 'accept' });
+    await g.next();
+    const d2 = await device();
+    expect(await g.next()).toEqual({ type: 'hangup' });
+    expect(calls.state('dev-a')).toBe('idle');
+    expect(d2.pending()).toBe(0);
+    await tick();
+    const ended = (await c.q("SELECT value FROM events WHERE type = 'CALL_ENDED'")).rows;
+    expect(ended).toHaveLength(1);
+  });
 });
