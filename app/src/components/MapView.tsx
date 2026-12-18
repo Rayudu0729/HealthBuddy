@@ -44,7 +44,9 @@ export function MapView({ points, label, fallback, className = '' }: Props) {
     }
   }, [hasPoints, first])
 
-  // Move the pin, redraw the trail, keep it in view.
+  // Move the pin, redraw the trail, keep it in view. Only when the positions change: the page renders
+  // every second and refitting each time costs memory and undoes the user's own pan / zoom.
+  const path = points.map((p) => `${p.lat},${p.lon}`).join(' ')
   useEffect(() => {
     const o = objs.current
     if (status !== 'ready' || !o || !points.length) return
@@ -58,7 +60,8 @@ export function MapView({ points, label, fallback, className = '' }: Props) {
     } else {
       o.map.panTo(last)
     }
-  }, [points, status])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- path stands for points
+  }, [path, status])
 
   if (!hasPoints || status === 'failed' || !mapsApiKey()) return <>{fallback}</>
   return (

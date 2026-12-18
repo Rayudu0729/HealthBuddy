@@ -1,4 +1,4 @@
-import { BatteryCharging, ChevronLeft, Clock, History, Languages, ListTree, MapPin, MessageCircle, Phone, Siren } from 'lucide-react'
+import { BatteryCharging, ChevronLeft, Clock, History, Languages, ListTree, MapPin, MessageCircle, Phone, ShieldCheck, Siren } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { LanguageSelect } from '../components/LanguageSelect'
 import { LiveLocation } from '../components/LiveLocation'
 import { Location, LocationPreview } from '../components/Location'
 import { VitalsPanel, VitalsSkeleton } from '../components/VitalsPanel'
+import { Zones } from '../components/Zones'
 import { WatchSettings } from '../components/WatchSettings'
 import { HistoryFilter } from '../components/HistoryFilter'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
@@ -35,6 +36,7 @@ function eventLabel(e: DeviceEvent, t: TFunction): string {
     const d = e.detail as ToolCallDetail
     return `${label}: ${d.server} · ${d.tool} (${t(d.ok ? 'event.toolOk' : 'event.toolFailed')})`
   }
+  if (e.detail && 'zone' in e.detail) return `${label}: ${String(e.detail.zone)}`
   if (e.type !== 'MISSED_CALL' || !e.direction) return label
   return `${label} (${t(e.direction === 'incoming' ? 'event.missedIncoming' : 'event.missedOutgoing')})`
 }
@@ -42,7 +44,7 @@ function eventLabel(e: DeviceEvent, t: TFunction): string {
 /** Timeline dot colour: red only for emergencies, amber for warnings. */
 function eventTone(type: string): string {
   if (type === 'SOS' || type === 'FALL') return 'bg-alert'
-  if (['STRAP_OPEN', 'BATTERY_LOW', 'STANDUP_WARNING', 'MISSED_CALL'].includes(type)) return 'bg-warn'
+  if (['STRAP_OPEN', 'BATTERY_LOW', 'STANDUP_WARNING', 'MISSED_CALL', 'ZONE_LEFT', 'ZONE_UNSAFE'].includes(type)) return 'bg-warn'
   if (type === 'HEARTBEAT') return 'bg-muted'
   return 'bg-primary'
 }
@@ -311,6 +313,13 @@ export default function DevicePage() {
                     />
                   )}
                 </Card>
+
+                {!wearer && (
+                  <Card className="order-5 lg:order-none">
+                    <CardTitle icon={ShieldCheck}>{t('zones.title')}</CardTitle>
+                    <Zones key={device.id} deviceId={device.id} fix={devFixes.find((f) => f.status === 'fix')} />
+                  </Card>
+                )}
 
                 {!wearer && (
                   <Card className="order-8 lg:order-none">

@@ -1,4 +1,4 @@
-import { Check, PhoneMissed, Phone, Siren, Watch } from 'lucide-react'
+import { Check, MapPinOff, PhoneMissed, Phone, Siren, Watch } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -65,7 +65,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
     }
   }
 
-  const title = t(`alertType.${alert.type}`, { defaultValue: alert.type })
+  const title = t(`alertType.${alert.type}`, { defaultValue: alert.type }) + (alert.zone ? `: ${alert.zone}` : '')
   const ackLabel = busy ? t('alert.acknowledging') : t('alert.acknowledge')
   const spoken = alertSpeech(t, alert, deviceName ?? alert.device_id)
 
@@ -112,7 +112,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
     )
   }
 
-  const Icon = alert.type === 'MISSED_CALL' ? PhoneMissed : Watch
+  const Icon = alert.type === 'MISSED_CALL' ? PhoneMissed : alert.type === 'ZONE_LEFT' || alert.type === 'ZONE_UNSAFE' ? MapPinOff : Watch
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-card border border-warn/50 bg-warn-soft p-4 text-warn-ink shadow-card" role="alert">
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-warn/15">

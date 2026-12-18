@@ -1,5 +1,5 @@
 // GPS: keeps the last valid fix. Source is the NEO-6M on UART2 (NMEA, parsed here) or the
-// A7672S modem GNSS (the LTE transport polls AT+CGNSSINFO and calls gps_set_fix()).
+// A7672S modem GNSS (AT+CGNSSINFO): polled by the LTE transport, or by the task here on Wi-Fi builds.
 // Parses $GPRMC/$GNRMC (status A = valid) and $GPGGA/$GNGGA (quality > 0, sats, HDOP).
 // Untested on hardware: the module is not fitted yet.
 
@@ -8,6 +8,7 @@
 #include "sdkconfig.h"
 #include "esp_log.h"
 #include "gps.h"
+#include "gnss_info.h"
 
 #ifdef CONFIG_BINDU_GPS_ENABLE
 
@@ -217,12 +218,110 @@ static esp_err_t neo6m_init(void)
 
 #endif  // CONFIG_BINDU_GPS_SOURCE_NEO6M
 
+#if defined(CONFIG_BINDU_GPS_SOURCE_MODEM) && !defined(CONFIG_BINDU_UPLINK_LTE)
+#define MODEM_GPS_TASK 1   // Wi-Fi uplink: the modem is only a GPS receiver and nothing else uses its UART
+
+#define MODEM_UART    ((uart_port_t)CONFIG_BINDU_LTE_UART_NUM)
+
+// Sends one command and collects the reply in buf until OK / ERROR / timeout. true = OK.
+static bool modem_cmd(const char *cmd, char *buf, size_t size, int timeout_ms)
+{
+    size_t n = 0;
+    buf[0] = '\0';
+    uart_flush_input(MODEM_UART);
+    uart_write_bytes(MODEM_UART, cmd, strlen(cmd));
+    uart_write_bytes(MODEM_UART, "\r\n", 2);
+    int64_t end = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+    while (esp_timer_get_time() < end && n < size - 1) {
+        int r = uart_read_bytes(MODEM_UART, buf + n, size - 1 - n, pdMS_TO_TICKS(50));
+        if (r <= 0) {
+            continue;
+        }
+        n += (size_t)r;
+        buf[n] = '\0';
+        if (strstr(buf, "\r\nOK\r\n")) {
+            return true;
+        }
+        if (strstr(buf, "ERROR")) {
+            return false;
+        }
+    }
+    return false;
+}
+
+static void modem_gps_task(void *arg)
+{
+    static char rx[256];
+    bool on = false;
+    for (;;) {
+        if (!on) {
+            if (!modem_cmd("AT", rx, sizeof(rx), 500)) {
+                ESP_LOGW(TAG, "modem not answering (check power, TX/RX, GND)");
+            } else if (!modem_cmd("AT+CGNSSPWR=1", rx, sizeof(rx), 3000) &&
+                       // still on from before a watch reset?
+                       !(modem_cmd("AT+CGNSSPWR?", rx, sizeof(rx), 1000) && strstr(rx, "+CGNSSPWR: 1"))) {
+                ESP_LOGW(TAG, "GNSS power on failed (module without GNSS?)");
+            } else {
+                on = true;
+                ESP_LOGI(TAG, "modem GNSS on, waiting for a fix (needs its antenna and open sky)");
+            }
+        } else if (!modem_cmd("AT+CGNSSINFO", rx, sizeof(rx), 2000)) {
+            on = false;   // modem may have restarted; power GNSS on again next time
+        } else {
+            double lat, lon;
+            uint8_t sats;
+            float hdop;
+            if (gnss_parse_info(rx, &lat, &lon, &sats, &hdop)) {
+                gps_set_fix(lat, lon, sats, hdop);
+            } else {
+                ESP_LOGI(TAG, "no fix yet");
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(CONFIG_BINDU_GPS_MODEM_POLL_S * 1000));
+    }
+}
+
+static esp_err_t modem_gps_init(void)
+{
+    uart_config_t cfg = {
+        .baud_rate = CONFIG_BINDU_LTE_BAUD,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    esp_err_t err = uart_driver_install(MODEM_UART, 1024, 0, 0, NULL, 0);
+    if (err == ESP_OK) {
+        err = uart_param_config(MODEM_UART, &cfg);
+    }
+    if (err == ESP_OK) {
+        err = uart_set_pin(MODEM_UART, BINDU_PIN_LTE_TX, BINDU_PIN_LTE_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    }
+    if (err != ESP_OK) {
+        // GPS is optional: alerts still go out without a location.
+        ESP_LOGE(TAG, "modem UART setup failed (%s) - no location", esp_err_to_name(err));
+        return ESP_OK;
+    }
+    if (xTaskCreatePinnedToCore(modem_gps_task, "gps", 3072, NULL, BINDU_PRIO_GPS, NULL,
+                                BINDU_CORE_NET) != pdPASS) {
+        ESP_LOGE(TAG, "task create failed - no location");
+        return ESP_OK;
+    }
+    ESP_LOGI(TAG, "A7672S modem GNSS on UART%d TX=GPIO%d RX=GPIO%d, every %d s", CONFIG_BINDU_LTE_UART_NUM,
+             BINDU_PIN_LTE_TX, BINDU_PIN_LTE_RX, CONFIG_BINDU_GPS_MODEM_POLL_S);
+    return ESP_OK;
+}
+#endif
+
 esp_err_t gps_init(void)
 {
 #ifdef CONFIG_BINDU_GPS_SOURCE_NEO6M
     return neo6m_init();
+#elif defined(MODEM_GPS_TASK)
+    return modem_gps_init();
 #else
-    // Modem source: no UART or task here; the sync task feeds gps_set_fix().
+    // Modem source with LTE uplink: no UART or task here; the sync task feeds gps_set_fix().
     ESP_LOGI(TAG, "source: A7672S modem GNSS (polled by the LTE transport)");
     return ESP_OK;
 #endif

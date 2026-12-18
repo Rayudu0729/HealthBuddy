@@ -6,7 +6,7 @@ import type { mapAlert } from './repo';
 type Alert = ReturnType<typeof mapAlert>;
 
 /** Alert types that get an FCM push to the owner's and every caregiver's phone. */
-export const PUSH_TYPES = new Set(['SOS', 'FALL', 'STRAP_OPEN', 'MISSED_CALL']);
+export const PUSH_TYPES = new Set(['SOS', 'FALL', 'STRAP_OPEN', 'MISSED_CALL', 'ZONE_LEFT', 'ZONE_UNSAFE']);
 /** Plain events (not alerts) that also push. */
 export const PUSH_EVENT_TYPES = new Set(['BATTERY_LOW']);
 /** Android notification channel the app creates. */
@@ -64,16 +64,18 @@ export async function createFcmSender(serviceAccountFile: string): Promise<PushS
   };
 }
 
-const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', STRAP_OPEN: 'Watch removed', BATTERY_LOW: 'Low battery', MISSED_CALL: 'Missed call' };
+const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', STRAP_OPEN: 'Watch removed', BATTERY_LOW: 'Low battery', MISSED_CALL: 'Missed call', ZONE_LEFT: 'Left safe zone', ZONE_UNSAFE: 'Entered unsafe zone' };
 
 /** Alert row or a plain event (BATTERY_LOW); alert_id is set only for alerts. */
-export interface PushSource { id: number; device_id: string; event_id?: string; type: string; value?: number | null }
+export interface PushSource { id: number; device_id: string; event_id?: string; type: string; value?: number | null; zone?: string | null }
 
 export function pushMessageFor(src: PushSource | Alert, deviceName: string, isAlert = true): PushMessage {
   const body = src.type === 'MISSED_CALL' ? `${deviceName} tried to call you`
     : src.type === 'FALL' ? `${deviceName}: possible fall detected. Please check now.`
     : src.type === 'STRAP_OPEN' ? `${deviceName}: watch strap opened / watch removed. Please check.`
     : src.type === 'BATTERY_LOW' ? `${deviceName}: battery low${src.value != null ? ` (${src.value}%)` : ''}. Please charge the watch.`
+    : src.type === 'ZONE_LEFT' ? `${deviceName} left the safe zone "${src.zone ?? ''}". Please check now.`
+    : src.type === 'ZONE_UNSAFE' ? `${deviceName} entered the unsafe zone "${src.zone ?? ''}". Please check now.`
     : `${deviceName} pressed SOS. Please check now.`;
   const data: Record<string, string> = { device_id: src.device_id, deviceId: src.device_id, type: src.type };
   if (src.event_id) data.eventId = src.event_id;

@@ -61,7 +61,7 @@ export interface Alert {
   id: number
   device_id: string
   event_id: string
-  type: 'SOS' | 'FALL' | 'STRAP_OPEN' | 'MISSED_CALL'
+  type: 'SOS' | 'FALL' | 'STRAP_OPEN' | 'MISSED_CALL' | 'ZONE_LEFT' | 'ZONE_UNSAFE'
   value: number | null
   source: 'device' | 'simulated' | 'app'
   state: 'open' | 'acknowledged' | 'cancelled'
@@ -71,6 +71,8 @@ export interface Alert {
   lat?: number | null
   lon?: number | null
   fix_age_s?: number | null
+  /** ZONE_LEFT / ZONE_UNSAFE only: zone name */
+  zone?: string | null
   sms: {
     status: 'pending' | 'sent' | 'failed' | 'none'
     attempts: number
@@ -118,6 +120,20 @@ export interface LocationFix {
   sats: number | null
   hdop: number | null
   received_at: string
+}
+
+/** Safe / unsafe circle of a watch; the server alerts on leaving a safe or entering an unsafe one. */
+export interface Zone {
+  id: number
+  device_id: string
+  name: string
+  kind: 'safe' | 'unsafe'
+  lat: number
+  lon: number
+  radius_m: number
+  /** null = no GPS fix checked yet */
+  inside: boolean | null
+  checked_at: string | null
 }
 
 /** SSE `call` event payload */

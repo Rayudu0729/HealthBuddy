@@ -34,6 +34,7 @@
 #include "uplink_transport.h"
 #include "modem_call.h"
 #include "gps.h"
+#include "gnss_info.h"
 #ifdef CONFIG_BINDU_LTE_PPP
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
@@ -470,81 +471,8 @@ static bool bring_up(void)
 
 #ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
 
-#define GNSS_FIELDS 16
-
 static bool s_gnss_on;
 static int64_t s_next_poll_us;
-
-// Number of SV fields counted (GPS, GLONASS, BEIDOU); "" counts as 0.
-static int field_int(const char *s)
-{
-    return s[0] ? atoi(s) : 0;
-}
-
-// ddmm.mmmm (or decimal degrees) + hemisphere -> signed degrees. `limit` is 90 or 180.
-static bool gnss_coord(const char *v, const char *hemi, double limit, double *out)
-{
-    if (v[0] == '\0' || hemi[0] == '\0') {
-        return false;
-    }
-    double d = atof(v);
-    if (d < 0) {
-        return false;
-    }
-    if (d > limit) {   // NMEA ddmm.mmmm
-        int deg = (int)(d / 100);
-        d = deg + (d - deg * 100) / 60.0;
-    }
-    if (hemi[0] == 'S' || hemi[0] == 'W') {
-        d = -d;
-    }
-    if (d < -limit || d > limit) {
-        return false;
-    }
-    *out = d;
-    return true;
-}
-
-// Parses "+CGNSSINFO: mode,gpsSV,gloSV,bdSV,lat,N/S,lon,E/W,date,utc,alt,speed,course,pdop,hdop,vdop".
-// Returns true only for a usable fix. Empty fields (",,,,") mean no fix. Modifies `line`.
-static bool parse_cgnssinfo(char *line, double *lat, double *lon, uint8_t *sats, float *hdop)
-{
-    char *p = strstr(line, "+CGNSSINFO:");
-    if (!p) {
-        return false;
-    }
-    p += strlen("+CGNSSINFO:");
-    while (*p == ' ') {
-        p++;
-    }
-    char *e = p + strcspn(p, "\r\n");
-    *e = '\0';
-    char *f[GNSS_FIELDS];
-    int n = 0;
-    f[n++] = p;
-    for (; *p && n < GNSS_FIELDS; p++) {
-        if (*p == ',') {
-            *p = '\0';
-            f[n++] = p + 1;
-        }
-    }
-    if (n < 8) {
-        return false;
-    }
-    double la, lo;
-    if (!gnss_coord(f[4], f[5], 90.0, &la) || !gnss_coord(f[6], f[7], 180.0, &lo)) {
-        return false;
-    }
-    if (la == 0.0 && lo == 0.0) {
-        return false;
-    }
-    int s = field_int(f[1]) + field_int(f[2]) + field_int(f[3]);
-    *lat = la;
-    *lon = lo;
-    *sats = (uint8_t)(s > 255 ? 255 : s);
-    *hdop = n > 14 && f[14][0] ? (float)atof(f[14]) : 0.0f;
-    return true;
-}
 
 static void gnss_poll(void)
 {
@@ -560,7 +488,9 @@ static void gnss_poll(void)
             return;
         }
         // "+CGNSSPWR: READY!" URC follows later; the next drain_input() drops it.
-        if (at_cmd("AT+CGNSSPWR=1", "OK", 3000) != ESP_OK) {
+        if (at_cmd("AT+CGNSSPWR=1", "OK", 3000) != ESP_OK &&
+            // still on from before a watch reset?
+            (at_cmd("AT+CGNSSPWR?", "OK", 1000) != ESP_OK || !strstr(s_rx, "+CGNSSPWR: 1"))) {
             ESP_LOGW(TAG, "GNSS power on failed [%s]", s_rx);
             return;
         }
@@ -577,7 +507,7 @@ static void gnss_poll(void)
     double lat, lon;
     uint8_t sats;
     float hdop;
-    if (parse_cgnssinfo(s_rx, &lat, &lon, &sats, &hdop)) {
+    if (gnss_parse_info(s_rx, &lat, &lon, &sats, &hdop)) {
         gps_set_fix(lat, lon, sats, hdop);
     }
 }

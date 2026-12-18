@@ -20,8 +20,13 @@ export interface GMap {
   setZoom(z: number): void
   panTo(c: GLatLng): void
   fitBounds(b: unknown, padding?: number): void
+  addListener(event: 'click', fn: (e: { latLng?: { lat(): number; lng(): number } }) => void): void
 }
-export interface GMarker {
+/** Something drawn on a map; setMap(null) removes it. */
+export interface Removable {
+  setMap(m: GMap | null): void
+}
+export interface GMarker extends Removable {
   setPosition(c: GLatLng): void
   setTitle(t: string): void
 }
@@ -35,6 +40,7 @@ export interface MapsApi {
   Map: new (el: HTMLElement, opts: Record<string, unknown>) => GMap
   Marker: new (opts: Record<string, unknown>) => GMarker
   Polyline: new (opts: Record<string, unknown>) => GPolyline
+  Circle: new (opts: Record<string, unknown>) => Removable
   LatLngBounds: new () => GBounds
 }
 
@@ -83,7 +89,7 @@ export function loadMaps(key = mapsApiKey()): Promise<MapsApi> {
       if (!lib) return reject(new Error('Maps API missing importLibrary'))
       Promise.all([lib('core'), lib('maps'), lib('marker')]).then(
         ([core, maps, marker]) =>
-          resolve({ Map: maps.Map, Polyline: maps.Polyline, Marker: marker.Marker, LatLngBounds: core.LatLngBounds } as MapsApi),
+          resolve({ Map: maps.Map, Polyline: maps.Polyline, Circle: maps.Circle, Marker: marker.Marker, LatLngBounds: core.LatLngBounds } as MapsApi),
         reject,
       )
     }

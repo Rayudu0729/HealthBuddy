@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { Bus } from './bus';
 import type { Config } from './config';
 import { tx, type Db } from './db';
+import * as geo from './geofence';
 import * as loc from './location';
 import { LogMailer, type Mailer } from './mail';
 import { McpError, McpService, serverBody, serverPatch, toolPatch, type McpConfig } from './mcp';
@@ -602,6 +603,28 @@ export function createApp(deps: AppDeps) {
     res.json({ state: await publishLocState(device.id) });
   });
 
+  // ---- safe / unsafe zones ----
+  api.get('/devices/:deviceId/zones', caregiverAuth, VIEW, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    res.json({ zones: await geo.listZones(q, device.id) });
+  });
+  api.post('/devices/:deviceId/zones', caregiverAuth, CARE, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const p = geo.zoneBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    if ((await geo.listZones(q, device.id)).length >= geo.MAX_ZONES) throw new HttpError(409, `At most ${geo.MAX_ZONES} zones per watch`);
+    const zone = await geo.createZone(q, device.id, p.data, now());
+    await audit(req, res, 'zone.create', { deviceId: device.id, target: `zone ${zone.id} (${zone.kind})` });
+    res.status(201).json({ zone });
+  });
+  api.delete('/devices/:deviceId/zones/:zoneId', caregiverAuth, CARE, async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const id = Number(req.params.zoneId);
+    if (!Number.isInteger(id) || !(await geo.deleteZone(q, device.id, id))) throw new HttpError(404, 'Zone not found');
+    await audit(req, res, 'zone.remove', { deviceId: device.id, target: `zone ${id}` });
+    res.status(204).end();
+  });
+
   api.patch('/devices/:deviceId', caregiverAuth, CARE, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = patchDeviceBody.safeParse(req.body);
@@ -830,9 +853,39 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---- on-demand location (device): command poll + fix upload ----
+  /** Event (and alert + SMS for leaving a safe / entering an unsafe zone) for one zone change. */
+  const raiseZoneChange = async (deviceId: string, c: geo.ZoneChange, fix: loc.LocationFix, source: string) => {
+    const t = now();
+    const r = await tx(db, async (tq) => {
+      const eventId = crypto.randomUUID();
+      const at = [t, fix.lat, fix.lon, fix.fix_age_s];
+      const ev = await tq(
+        `INSERT INTO events (device_id, event_id, type, source, device_ts, received_at, lat, lon, fix_age_s, detail)
+         VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9) RETURNING *`,
+        [deviceId, eventId, c.type, source, ...at, JSON.stringify({ zone: c.zone.name })],
+      );
+      const event = repo.mapEvent(ev.rows[0]);
+      if (c.type === 'ZONE_BACK') return { event, alertId: null };
+      const a = await tq(
+        `INSERT INTO alerts (device_id, event_id, type, source, state, created_at, lat, lon, fix_age_s, zone)
+         VALUES ($1,$2,$3,$4,'open',$5,$6,$7,$8,$9) RETURNING id`,
+        [deviceId, eventId, c.type, source, ...at, c.zone.name],
+      );
+      const d = await tq('SELECT name FROM devices WHERE id = $1', [deviceId]);
+      const what = c.type === 'ZONE_LEFT' ? 'left the safe zone' : 'entered the unsafe zone';
+      await repo.queueAlertSms(tq, a.rows[0].id, deviceId,
+        `Bindu: ${d.rows[0]?.name || deviceId} ${what} "${c.zone.name}". Location: ${mapsLink(fix.lat!, fix.lon!)}`, config.caregiverSmsTo);
+      return { event, alertId: a.rows[0].id as number };
+    });
+    bus.publish({ kind: 'event', deviceId, data: r.event });
+    if (r.alertId !== null) bus.publish({ kind: 'alert', deviceId, data: await repo.getAlert(q, r.alertId) });
+    bus.publish({ kind: 'device', deviceId, data: await repo.getDevice(q, deviceId) });
+  };
+  const zoneInterval = async (deviceId: string) => ((await geo.hasZones(q, deviceId)) ? geo.ZONE_INTERVAL_S : null);
+
   api.post('/device/location/poll', deviceAuth, async (req, res) => {
     const t = now();
-    res.json(loc.commands(await loc.getState(q, req.deviceId!, t), t));
+    res.json(loc.commands(await loc.getState(q, req.deviceId!, t), t, await zoneInterval(req.deviceId!)));
   });
   api.post('/device/location', deviceAuth, async (req, res) => {
     const p = loc.fixBody.safeParse(req.body);
@@ -840,19 +893,26 @@ export function createApp(deps: AppDeps) {
     const deviceId = req.deviceId!;
     const t = now();
     const before = await loc.getState(q, deviceId, t);
-    // Stored only while the matching request is active (a late upload after "Stop" is dropped).
-    const wanted = p.data.reason === 'locate' ? before.locate_pending : before.tracking;
+    const zones = await zoneInterval(deviceId);
+    // Stored only while the matching request is active (a late upload after "Stop" is dropped) or the watch has zones.
+    let wanted = p.data.reason === 'locate' ? before.locate_pending : before.tracking || zones !== null;
+    if (wanted && p.data.reason === 'track' && !before.tracking && p.data.status !== 'fix') {
+      // Zone tracking never ends: keep only the first of a run of "no fix" answers.
+      wanted = (await loc.listFixes(q, deviceId, 1))[0]?.status !== p.data.status;
+    }
     let fix: loc.LocationFix | null = null;
     if (wanted) {
       fix = await loc.insertFix(q, deviceId, p.data, t);
       // Any stored upload answers a pending locate request.
       if (before.locate_pending) await loc.clearLocate(q, deviceId);
+      const changes = zones === null ? [] : await geo.checkFix(q, fix);
       bus.publish({ kind: 'location', deviceId, data: fix });
+      for (const c of changes) await raiseZoneChange(deviceId, c, fix, p.data.source ?? 'device');
     }
     const after = await loc.getState(q, deviceId, t);
     if (after.locate_pending !== before.locate_pending) bus.publish({ kind: 'location_state', deviceId, data: after });
     // Small reply (the watch reads it into a few hundred bytes): stored flag + commands.
-    res.status(fix ? 201 : 200).json({ stored: !!fix, ...loc.commands(after, t) });
+    res.status(fix ? 201 : 200).json({ stored: !!fix, ...loc.commands(after, t, zones) });
   });
 
   api.post('/pair/release', deviceAuth, async (req, res) => {

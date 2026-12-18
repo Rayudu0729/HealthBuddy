@@ -45,13 +45,17 @@
     "SOS": "SOS alert",
     "FALL": "Fall detected",
     "STRAP_OPEN": "Watch removed (strap opened)",
-    "MISSED_CALL": "Missed call from the watch"
+    "MISSED_CALL": "Missed call from the watch",
+    "ZONE_LEFT": "Left safe zone",
+    "ZONE_UNSAFE": "Entered unsafe zone"
   },
   "alertShort": {
     "SOS": "SOS",
     "FALL": "Fall",
     "STRAP_OPEN": "Strap open",
-    "MISSED_CALL": "Missed call"
+    "MISSED_CALL": "Missed call",
+    "ZONE_LEFT": "Left safe zone",
+    "ZONE_UNSAFE": "Entered unsafe zone"
   },
   "alert": {
     "acknowledge": "Acknowledge",
@@ -90,7 +94,10 @@
     "modeUnknown": "unknown",
     "MCP_TOOL_CALL": "Assistant tool",
     "toolOk": "done",
-    "toolFailed": "failed"
+    "toolFailed": "failed",
+    "ZONE_LEFT": "Left safe zone",
+    "ZONE_UNSAFE": "Entered unsafe zone",
+    "ZONE_BACK": "Back in safe zone"
   },
   "mode": {
     "DAY": "day",
@@ -282,7 +289,11 @@
     "sosTitle": "Bindu: SOS",
     "sosBody": "{{name}} pressed SOS. Please check now.",
     "channelName": "Bindu alerts",
-    "channelDesc": "SOS, fall and missed-call alerts"
+    "channelDesc": "SOS, fall and missed-call alerts",
+    "zoneLeftTitle": "Bindu: Left safe zone",
+    "zoneLeftBody": "{{name}} left {{zone}}. Please check now.",
+    "zoneUnsafeTitle": "Bindu: Entered unsafe zone",
+    "zoneUnsafeBody": "{{name}} entered {{zone}}. Please check now."
   },
   "signup": {
     "title": "Create account",
@@ -547,5 +558,31 @@
       "title": "Settings and help",
       "body": "Add emergency contacts and family in each watch’s settings. You can see this guide again from Settings."
     }
+  },
+  "zones": {
+    "title": "Safe and unsafe zones",
+    "help": "Tap the map to mark a place. You get an alert when the wearer leaves a safe zone or enters an unsafe one. While a zone is set, the watch shares its location all the time and uses more battery.",
+    "mapLabel": "Map of the zones",
+    "showMap": "Show zone map",
+    "noMap": "The map is not available. Type the coordinates below or use the watch’s position.",
+    "safe": "Safe",
+    "unsafe": "Unsafe",
+    "safeOption": "Safe: alert when leaving",
+    "unsafeOption": "Unsafe: alert when entering",
+    "inside": "Inside",
+    "outside": "Outside",
+    "unknown": "No GPS yet",
+    "name": "Zone name",
+    "kind": "Type",
+    "radius": "Radius",
+    "smallHint": "GPS can be wrong by 5 to 10 metres or more, so small zones are for testing.",
+    "metres": "{{count}} m",
+    "point": "Centre",
+    "pointHint": "Tap the map, or type latitude, longitude",
+    "pickFirst": "Tap the map to choose a place first.",
+    "useWatch": "Use the watch’s position",
+    "add": "Add zone",
+    "remove": "Remove {{name}}",
+    "confirmRemove": "Remove the zone {{name}}?"
   }
 }

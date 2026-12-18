@@ -22,6 +22,7 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Runs locally |
 | SMS to caregiver via httpSMS gateway phone | Backend done | No (gateway phone not set up) |
 | GPS location (NEO-6M or modem GNSS, optional) on SOS/FALL, maps link in SMS; caregiver "Locate now" and live tracking (15 s fixes, auto-stop after 10 min) on an embedded Google Map | Done | No (GPS not wired) |
+| Safe / unsafe zones on the map: alert on leaving a safe or entering an unsafe zone | Done | No (simulated locations only) |
 | Missed-call alert (both directions, SMS if wearer unanswered) | Done | No |
 | Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | No (no APK built or run) |
 | Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |
@@ -115,6 +116,8 @@ idf.py -B build-demo menuconfig   # Wi-Fi, backend URL, device token (kept in gi
 idf.py -B build-demo build
 idf.py -B build-demo -p COMx flash monitor
 ```
+
+Low on memory? Skip the Vite dev server: run `npm run build` in the repo root, set `APP_DIST=../app/dist` and `DASHBOARD_ORIGIN=http://localhost:3000` in `backend/.env`, then `npm start` in `backend/` and open http://localhost:3000.
 
 LTE and wake-word builds, and the full pin map, are in [firmware/README.md](firmware/README.md). Coding-agent rules and commands: [AGENTS.md](AGENTS.md).
 

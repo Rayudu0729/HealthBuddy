@@ -3,3 +3,5 @@
 CONFIG_BINDU_UPLINK_LTE=y
 CONFIG_BINDU_GPS_ENABLE=y
 CONFIG_BINDU_GPS_SOURCE_MODEM=y
+# Zones ignore fixes older than 60 s, so read the position often
+CONFIG_BINDU_GPS_MODEM_POLL_S=10

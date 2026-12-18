@@ -94,7 +94,7 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | Buzzer | 1 (D0) | in use |
 | SOS / CANCEL button | 2 (D1) / 3 (D2) | in use |
 | Strap reed | 4 (D3) | in use |
-| Modem UART TX / RX (LTE only) | 43 (D6) / 44 (D7) | in use (LTE) |
+| Modem UART TX / RX (LTE or modem GNSS) | 43 (D6) / 44 (D7) | in use (LTE / modem GNSS) |
 | I2S BCLK / WS | 7 (D8) / 8 (D9) | audio (I2S0, full duplex) |
 | I2S mic DIN (INMP441) | 9 (D10) | audio (mic) |
 | I2S amp DOUT (MAX98357A) | 38 (back pad) | audio (speaker) |
@@ -102,7 +102,7 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
 | Call bridge ADC / sigma-delta out (`BINDU_CALL_BRIDGE` only; buzzer then GPIO42) | 1 (D0) / 41 (MTDI pad) | LTE bridge build |
-| GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default; modem GNSS needs no XIAO pins (only the modem GNSS antenna) |
+| GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default; modem GNSS uses the modem UART (43 / 44) instead |
 
 Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 (flash/PSRAM). GPIO3 is only a JTAG strapping pin at reset (fine for the button). The Plus's back pads D11+ are free GPIOs; the ADC1 battery pin must be GPIO1-10 (Wi-Fi owns ADC2). Verify back-pad numbers against your board revision before soldering. Mic and amp share BCLK/WS (one I2S bus, full duplex).
 
@@ -112,7 +112,7 @@ Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 
 - Parses `$GPRMC/$GNRMC` (status A) and `$GPGGA/$GNGGA` (quality, satellites, HDOP) with checksum; `gps_get_last_fix()` returns the last valid fix and its age.
 - SOS and FALL events get `"lat"`, `"lon"`, `"fix_age_s"` when the fix is younger than `BINDU_GPS_MAX_FIX_AGE_S` (default 600 s). Location is fixed when the event is queued and stored in NVS (blob layout `SYN2`; older `SYN1` queues still restored). Untested on hardware.
 - On-demand location (`BINDU_LOCATE_POLL_S`, menu *Bindu alert uplink*, default 30 s, 0 = off): when no alert is queued and the link is already up, the sync task polls `POST /api/v1/device/location/poll`. "Locate now" -> one `POST /api/v1/device/location` with the last fix (`status` `fix` + `lat`/`lon`/`fix_age_s`/`sats`/`hdop`, else `no_fix`; `disabled` without `BINDU_GPS_ENABLE`). Tracking -> the same upload every `interval_s` (backend default 15 s) until the backend says stop or the session time is over (max 15 min). Never brings the link up or powers the GPS just for this. Uses the stored fix, so with modem GNSS it is at most `BINDU_GPS_MODEM_POLL_S` old. Wi-Fi and LTE; not compiled or tested on hardware yet.
-- Modem GNSS source (`BINDU_GPS_SOURCE_MODEM`, needs `BINDU_UPLINK_LTE`, overlay `tools/sdkconfig.lte-gnss`): the sync task powers the A7672S GNSS (`AT+CGNSSPWR=1`) and polls `AT+CGNSSINFO` every `BINDU_GPS_MODEM_POLL_S` (30 s), feeding `gps_set_fix()`. No XIAO pins, but the modem's GNSS antenna must be fitted. Compile-only, untested on hardware.
+- Modem GNSS source (`BINDU_GPS_SOURCE_MODEM`): powers the A7672S GNSS (`AT+CGNSSPWR=1`) and reads `AT+CGNSSINFO` every `BINDU_GPS_MODEM_POLL_S` (default 30 s, 10 s in the overlays because zones ignore fixes older than 60 s). Uses the modem UART (GPIO43/44); the modem's GNSS antenna must be fitted, with open sky. Two ways: overlay `tools/sdkconfig.lte-gnss` (LTE uplink, polled by the sync task) or `tools/sdkconfig.wifi-gnss` (Wi-Fi uplink, modem only as GPS, no SIM). Expected log: `modem GNSS on`, `no fix yet`, then `first fix <lat>,<lon>`. Untested on hardware.
 
 ## Obstacle warning (VL53L1X, component `obstacle`)
 - VL53L1X at 0x29 on the shared I2C bus (100 kHz), ST ULD v3.5.5 vendored in `components/obstacle/vl53l1x` with its licence. Long-distance mode, 8x8 SPAD ROI, ~14 Hz. Absent sensor: logged, task ends.

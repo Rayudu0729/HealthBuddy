@@ -864,7 +864,7 @@ static void sync_task(void *arg)
             }
         }
 #endif
-#ifdef CONFIG_BINDU_GPS_SOURCE_MODEM
+#if defined(CONFIG_BINDU_GPS_SOURCE_MODEM) && defined(CONFIG_BINDU_UPLINK_LTE)
         if (wait_ms > CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U) {
             wait_ms = CONFIG_BINDU_GPS_MODEM_POLL_S * 1000U;   // wake for the next GNSS poll
         }

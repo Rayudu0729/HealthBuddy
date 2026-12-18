@@ -21,11 +21,12 @@ menu "Bindu GPS"
 
         config BINDU_GPS_SOURCE_MODEM
             bool "A7672S modem GNSS"
-            depends on BINDU_UPLINK_LTE
             help
-                Uses the GNSS built into the A7672S modem (AT+CGNSSPWR / AT+CGNSSINFO),
-                polled by the LTE transport in the sync task. Needs no XIAO pins, but
-                needs the modem's GNSS antenna. Compile-checked only; untested on hardware.
+                Uses the GNSS built into the A7672S modem (AT+CGNSSPWR / AT+CGNSSINFO) on the
+                modem UART (pins in "Bindu alert uplink", default GPIO43 / 44). With the LTE
+                uplink the sync task polls it; with Wi-Fi the gps component does, and the modem
+                is used only as a GPS receiver (no SIM needed). Needs the modem's GNSS antenna.
+                Untested on hardware.
     endchoice
 
     config BINDU_GPS_MODEM_POLL_S

@@ -19,6 +19,7 @@ import type {
   SignupInput,
   Vitals,
   VoiceExchange,
+  Zone,
 } from '../types'
 
 export class ApiError extends Error {
@@ -116,6 +117,10 @@ export const api = {
   startTracking: (id: string) =>
     req<{ state: LocationState }>(`/devices/${encodeURIComponent(id)}/location/track`, { method: 'POST', body: '{}' }),
   stopTracking: (id: string) => req<{ state: LocationState }>(`/devices/${encodeURIComponent(id)}/location/track`, { method: 'DELETE' }),
+  zones: (id: string) => req<{ zones: Zone[] }>(`/devices/${encodeURIComponent(id)}/zones`),
+  addZone: (id: string, zone: Pick<Zone, 'name' | 'kind' | 'lat' | 'lon' | 'radius_m'>) =>
+    req<{ zone: Zone }>(`/devices/${encodeURIComponent(id)}/zones`, { method: 'POST', body: JSON.stringify(zone) }),
+  deleteZone: (id: string, zoneId: number) => req<void>(`/devices/${encodeURIComponent(id)}/zones/${zoneId}`, { method: 'DELETE' }),
   patchDevice: (id: string, patch: DevicePatch) =>
     req<{ device: Device }>(`/devices/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   pairDevice: (input: PairInput) => req<{ device: Device }>('/devices/pair', { method: 'POST', body: JSON.stringify(input) }),

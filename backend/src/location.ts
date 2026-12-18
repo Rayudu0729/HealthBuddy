@@ -28,6 +28,8 @@ export const fixBody = z.object({
   fix_age_s: z.number().int().min(0).max(86400).optional(),
   sats: z.number().int().min(0).max(99).optional(),
   hdop: z.number().finite().min(0).max(99.9).optional(),
+  /** npm run simulate -- LOCATION: zone alerts raised by this fix are marked simulated. */
+  source: z.enum(['simulated']).optional(),
 }).superRefine((b, ctx) => {
   const has = [b.lat, b.lon, b.fix_age_s].filter((v) => v !== undefined).length;
   if (b.status === 'fix' && has !== 3) {
@@ -83,8 +85,12 @@ export async function getState(q: Q, deviceId: string, now: Date): Promise<Locat
   };
 }
 
-/** What the watch should do now: {locate, track: {interval_s, remaining_s} | null}. */
-export function commands(s: LocationState, now: Date) {
+/**
+ * What the watch should do now: {locate, track: {interval_s, remaining_s} | null}. A watch with zones
+ * (zoneIntervalS set) keeps tracking without a session: every reply renews the full time.
+ */
+export function commands(s: LocationState, now: Date, zoneIntervalS: number | null = null) {
+  if (!s.tracking && zoneIntervalS) return { locate: s.locate_pending, track: { interval_s: zoneIntervalS, remaining_s: TRACK_MAX_DURATION_S } };
   return {
     locate: s.locate_pending,
     track: s.tracking

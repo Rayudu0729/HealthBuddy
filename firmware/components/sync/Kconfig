@@ -114,13 +114,13 @@ menu "Bindu alert uplink"
 
     config BINDU_LTE_UART_NUM
         int "Modem UART port"
-        depends on BINDU_UPLINK_LTE
+        depends on BINDU_UPLINK_LTE || BINDU_GPS_SOURCE_MODEM
         range 1 2
         default 1
 
     config BINDU_LTE_TX_GPIO
         int "Modem UART TX GPIO (ESP32 -> modem RXD)"
-        depends on BINDU_UPLINK_LTE
+        depends on BINDU_UPLINK_LTE || BINDU_GPS_SOURCE_MODEM
         range 0 48
         default 43
         help
@@ -130,7 +130,7 @@ menu "Bindu alert uplink"
 
     config BINDU_LTE_RX_GPIO
         int "Modem UART RX GPIO (modem TXD -> ESP32)"
-        depends on BINDU_UPLINK_LTE
+        depends on BINDU_UPLINK_LTE || BINDU_GPS_SOURCE_MODEM
         range 0 48
         default 44
         help
@@ -166,7 +166,7 @@ menu "Bindu alert uplink"
 
     config BINDU_LTE_BAUD
         int "Modem UART baud rate"
-        depends on BINDU_UPLINK_LTE
+        depends on BINDU_UPLINK_LTE || BINDU_GPS_SOURCE_MODEM
         default 115200
 
     config BINDU_LTE_PPP

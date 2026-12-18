@@ -9,7 +9,7 @@ import { Spinner } from './brand/Loader'
 import { btn } from './ui'
 
 /** Event types a caregiver can filter the history by (labels come from event.*). */
-export const HISTORY_TYPES = ['SOS', 'FALL', 'FALL_CANCELLED', 'STRAP_OPEN', 'STRAP_CLOSED', 'BATTERY_LOW', 'VITALS', 'STANDUP_WARNING', 'MISSED_CALL', 'HEARTBEAT'] as const
+export const HISTORY_TYPES = ['SOS', 'FALL', 'FALL_CANCELLED', 'STRAP_OPEN', 'STRAP_CLOSED', 'BATTERY_LOW', 'VITALS', 'STANDUP_WARNING', 'MISSED_CALL', 'ZONE_LEFT', 'ZONE_UNSAFE', 'ZONE_BACK', 'HEARTBEAT'] as const
 
 /**
  * R3: filter the watch's event history by type and date (server-side, up to 200 events).

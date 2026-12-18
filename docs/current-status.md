@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 18 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 19 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -15,7 +15,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - I2S audio, OpenRouter AI voice (hold = talk, triple-tap = talk until silence (17 Dec, code only), double-tap = call caregiver, press = accept/hang up), optional wake word
   - fall model (18 Dec, code only, not built with ESP-IDF, untested on hardware): random forest trained on public WEDA-FALL data replaces the impact-then-still rule. On unseen people it caught 92.6 % of acted falls with 3.1 % false alarms; the old rule got 76.9 % / 18.4 % ([ml/fall](../ml/fall/README.md)). The old rule still runs and is logged for comparison
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
-  - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
+  - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`), with LTE uplink (`tools/sdkconfig.lte-gnss`) or, since 19 Dec, Wi-Fi uplink with the modem used only as GPS (`tools/sdkconfig.wifi-gnss`, no SIM). The 19 Dec changes are checked on a PC only (parser samples, simulated modem), not compiled with ESP-IDF or run on hardware
   - on-demand location (16 Dec, code only, not compiled here): polls `/api/v1/device/location/poll` every `BINDU_LOCATE_POLL_S` (30 s) while the link is up; answers "Locate now" and uploads the last fix every 15 s during tracking; reports "no fix" / "disabled" without GPS
   - missed-call cue and voice prompt on the watch
   - modem calls in LTE builds (16 Dec, compile-only): dial the first emergency contact, answer, hang up, incoming calls ring only from caregiver numbers (caller ID); numbers from `POST /api/v1/device/call-numbers`. Audio on the modem's own mic/speaker pins, or (overlay `tools/sdkconfig.lte-bridge`, compile-only) through the watch mic/amp with an analog bridge: the A7672S has no PCM
@@ -29,6 +29,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - **Gemini Live provider (16 Dec, tests only):** `VOICE_LIVE_PROVIDER=gemini` runs hands-free `/voice/live` on Google AI Studio (`GEMINI_API_KEY`, model `models/gemini-4-live`) with all MCP tools; action tools run only after the wearer's spoken "yes" (`confirm_action`). Real API checked with text input only (16 Dec): tool calls, ask-then-yes flow and spoken replies work; mic audio, hi/te and the watch relay are untested.
 - **Dashboard** (tests 72/72, lint and build pass): Device page location card with Locate now / Start-Stop tracking and an embedded Google Map (pin + trail; `VITE_GOOGLE_MAPS_API_KEY`, plain links without it), static map previews on SOS/FALL rows; premium Tailwind v4 redesign with motion (reduced-motion safe), light/dark, responsive. UI in en/hi/te/mr/ta/kn with switcher; translations need native review. Screenshots in [docs/ui](ui/). See [app/README](../app/README.md).
 - **Phase-2 R4 roles and audit (18 Dec, deployed to pocket-k3s `push-12182108` with R3 + NFR):** caregiver / wearer / admin roles with 403 on a wrong role, 429 rate limits on the whole API, login and watch events, admin-only audit log of critical actions (no phones, coordinates or secrets), wearer SOS button in the app. See [API.md](../backend/API.md) and [Phase 3](../Phases/Phase%203/context.md).
+
+- **Zones:** Safe / unsafe zones (19 Dec, tests and simulated locations only, not deployed, no real GPS): caregiver taps the map to place a circle (5 m to 500 m, default 5 m for testing); leaving a safe or entering an unsafe zone raises an alert, SMS and push. The map itself is untested with a real Google key. GPS error is often larger than 5 to 10 m, so small zones will give false or late alerts. See [API.md](../backend/API.md).
 
 - **Phase-2 R3 + NFR (18 Dec):** history filter by type/date, worn / last-event status, end-to-end flow test, latency script (local Docker: alert on caregiver stream p95 44 ms, SMS ~3 s; [result](../data/samples/latency-2026-12-18-docker-local.json)), coverage (backend 95.5 % lines), one-command `docker compose up --build`. Not measured: 6 h battery runtime, latency from a real watch. Run steps: [README](../README.md#quick-start-one-command).
 

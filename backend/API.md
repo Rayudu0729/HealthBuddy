@@ -184,7 +184,7 @@ Roles, rate limits and audit (Phase-2 R4):
 - POST /api/v1/devices/:deviceId/wearer owner (10/h per caregiver) body {name 1..80, email, password 8..128} -> 201 {wearer:{id,name,email,role:"wearer"}}; 409 email registered or watch already has a wearer; 400; 403. Removing the wearer (DELETE /devices/:id/caregivers/:wearerId) or the watch deletes that login.
 - POST /api/v1/devices/:deviceId/sos wearer only (5/min) -> 201 {event, alert}: SOS with source "app", same alert/SMS/push path as the watch button.
 - GET /api/v1/admin/audit admin only, query limit 1..500 (100), action? (e.g. auth.login_failed), from?/to? ISO datetime -> 200 {entries:[{id, at, actor_id, actor_email, actor_role, action, device_id, target, outcome:"ok"|"denied"|"failed", ip}]} newest first. Entries never hold passwords, tokens, phone numbers or coordinates.
-- Audited actions: auth.login, auth.login_failed, auth.signup, auth.password_reset, access.denied, device.pair, device.update, device.remove, contacts.update, invite.create, invite.revoke, invite.accept, access.remove, access.leave, wearer.create, location.locate, location.track_start, location.track_stop, alert.acknowledge, sos.app, integration.add, integration.remove.
+- Audited actions: auth.login, auth.login_failed, auth.signup, auth.password_reset, access.denied, device.pair, device.update, device.remove, contacts.update, invite.create, invite.revoke, invite.accept, access.remove, access.leave, wearer.create, location.locate, location.track_start, location.track_stop, zone.create, zone.remove, alert.acknowledge, sos.app, integration.add, integration.remove.
 - Rate limits: every /api/v1 route RATE_LIMIT_PER_MIN per IP (default 300, 0 = off); POST /auth/login 20/15min per IP and 10/15min per email; POST /events 120/min per watch. Over -> 429 + Retry-After.
 - Logs: the fake SMS log masks the phone (+91******3210) and replaces map links/coordinates with [location].
 
@@ -223,3 +223,13 @@ Watch (Authorization: Bearer <device token>; POST because the LTE transport only
     -> 201 {stored: true, ...Commands} stored + SSE location (and location_state when it answered a locate request; any stored upload answers it);
     -> 200 {stored: false, ...Commands} when no matching request is active (locate expired / tracking stopped): not stored;
     400 invalid body; 401.
+
+Zones (safe / unsafe circles; checked on the server against every uploaded fix):
+- Zone = {id, device_id, name (1..40), kind: "safe"|"unsafe", lat, lon, radius_m: int 5..5000, inside: bool|null (null = no fix checked yet), checked_at: ISO|null}.
+- GET    /api/v1/devices/:deviceId/zones -> {zones: Zone[]} (caregiver or wearer)
+- POST   /api/v1/devices/:deviceId/zones {name, kind, lat, lon, radius_m} -> 201 {zone}; 400; 409 above 10 zones (caregiver only)
+- DELETE /api/v1/devices/:deviceId/zones/:zoneId -> 204; 404 (caregiver only)
+- While a watch has a zone, Commands.track is always {interval_s: 15, remaining_s: 900}, so it keeps uploading without a session (more battery use). Repeated "no_fix" / "disabled" answers are stored once.
+- Event + alert ZONE_LEFT: was inside a safe zone, now outside it and in no other safe zone. Needs 2 fixes in a row outside, or 1 fix more than 30 m beyond the edge. Event + alert ZONE_UNSAFE: entered an unsafe zone (1 fix). Both queue SMS and push; Alert.zone and event detail.zone hold the name. Event ZONE_BACK (no alert): inside the safe zone again; the open alert stays until acknowledged.
+- Fixes older than 60 s and repeats of the same GPS reading are not checked.
+- Test without GPS: `npm run simulate -- LOCATION --lat 17.385 --lon 78.4867` (alerts are marked SIMULATED).

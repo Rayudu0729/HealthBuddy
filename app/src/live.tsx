@@ -39,6 +39,16 @@ export function upsertById<T extends { id: number | string }>(list: T[], item: T
   return next
 }
 
+/** Most events / vitals kept per watch: the pages show 50, so a page left open for days must not keep them all. */
+export const MAX_PER_DEVICE = 200
+
+/** upsertById, then drops the oldest entries of that watch above MAX_PER_DEVICE (lists are newest first). */
+export function upsertCapped<T extends { id: number | string; device_id: string }>(list: T[], item: T): T[] {
+  const next = upsertById(list, item)
+  let n = 0
+  return next.filter((x) => x.device_id !== item.device_id || ++n <= MAX_PER_DEVICE)
+}
+
 function parse<T>(m: Event): T | null {
   try {
     return JSON.parse((m as MessageEvent).data as string) as T
@@ -124,7 +134,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     })
     es.addEventListener('event', (m) => {
       const e = parse<DeviceEvent>(m)
-      if (e) setEvents((l) => upsertById(l, e))
+      if (e) setEvents((l) => upsertCapped(l, e))
     })
     es.addEventListener('alert', (m) => {
       const a = parse<Alert>(m)
@@ -138,7 +148,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     })
     es.addEventListener('vitals', (m) => {
       const v = parse<Vitals>(m)
-      if (v) setVitals((l) => upsertById(l, v))
+      if (v) setVitals((l) => upsertCapped(l, v))
     })
     es.addEventListener('location', (m) => {
       const f = parse<LocationFix>(m)

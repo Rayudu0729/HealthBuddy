@@ -200,7 +200,7 @@ export function mapAlert(r: any, sms: Sms = NO_SMS) {
     id: r.id, device_id: r.device_id, event_id: r.event_id, type: r.type,
     value: r.value == null ? null : Number(r.value), source: r.source, state: r.state,
     created_at: iso(r.created_at), acknowledged_at: iso(r.acknowledged_at), acknowledged_by: r.acked_by_email ?? null,
-    ...location(r),
+    ...location(r), zone: (r.zone as string | null) ?? null,
     sms,
   };
 }

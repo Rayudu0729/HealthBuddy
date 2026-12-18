@@ -33,9 +33,11 @@ static const pin_t PINS[] = {
     { "GPS TX", BINDU_PIN_GPS_TX },
 #endif
 #endif
-#ifdef CONFIG_BINDU_UPLINK_LTE
+#if defined(CONFIG_BINDU_UPLINK_LTE) || defined(CONFIG_BINDU_GPS_SOURCE_MODEM)
     { "modem TX", BINDU_PIN_LTE_TX },
     { "modem RX", BINDU_PIN_LTE_RX },
+#endif
+#ifdef CONFIG_BINDU_UPLINK_LTE
     { "modem EN", BINDU_PIN_LTE_EN },
     { "modem PWRKEY", BINDU_PIN_LTE_PWRKEY },
     { "modem DTR", BINDU_PIN_LTE_DTR },

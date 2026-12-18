@@ -1,0 +1,7 @@
+# Overlay for the Wi-Fi uplink + A7672S modem used only as GPS (no SIM needed):
+#   idf.py -B build-wifignss -DSDKCONFIG=build-wifignss/sdkconfig
+#   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.wifi-gnss" build
+CONFIG_BINDU_GPS_ENABLE=y
+CONFIG_BINDU_GPS_SOURCE_MODEM=y
+# Zones ignore fixes older than 60 s, so read the position often
+CONFIG_BINDU_GPS_MODEM_POLL_S=10

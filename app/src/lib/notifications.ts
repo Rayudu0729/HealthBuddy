@@ -13,7 +13,7 @@ import { isNative } from './platform'
  *   (needs android/app/google-services.json; without it FirebaseMessaging crashes the app).
  * Tapping either opens that device's page.
  */
-export const NOTIFY_TYPES = new Set<Alert['type']>(['SOS', 'FALL', 'MISSED_CALL'])
+export const NOTIFY_TYPES = new Set<Alert['type']>(['SOS', 'FALL', 'MISSED_CALL', 'ZONE_LEFT', 'ZONE_UNSAFE'])
 /** Android notification channel (high importance, default sound); the backend's FCM pushes use it too. */
 export const CHANNEL_ID = 'bindu_alerts'
 const MAX_AGE_MS = 10 * 60_000
@@ -33,8 +33,10 @@ export function shouldNotify(a: Alert, seen: Set<number> = notified, now = Date.
 
 /** Notification text in the current UI language. */
 export function alertText(a: Alert, deviceName = a.device_id): { title: string; body: string } {
-  const t = (k: string) => i18n.t(k, { name: deviceName })
+  const t = (k: string) => i18n.t(k, { name: deviceName, zone: a.zone ?? '' })
   if (a.type === 'MISSED_CALL') return { title: t('notify.missedTitle'), body: t('notify.missedBody') }
+  if (a.type === 'ZONE_LEFT') return { title: t('notify.zoneLeftTitle'), body: t('notify.zoneLeftBody') }
+  if (a.type === 'ZONE_UNSAFE') return { title: t('notify.zoneUnsafeTitle'), body: t('notify.zoneUnsafeBody') }
   if (a.type === 'FALL') return { title: t('notify.fallTitle'), body: t('notify.fallBody') }
   return { title: t('notify.sosTitle'), body: t('notify.sosBody') }
 }
