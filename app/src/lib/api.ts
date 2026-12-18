@@ -59,7 +59,18 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+/** R5 read-aloud fallback: server TTS (WAV) for text the app already translated. */
+async function speakAudio(text: string, lang: string): Promise<Blob> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(apiUrl('/speak'), { method: 'POST', credentials: isNative ? 'omit' : 'include', headers, body: JSON.stringify({ text, lang }) })
+  if (!res.ok) throw new ApiError(res.status, i18n.t('common.requestFailed', { status: res.status }))
+  return res.blob()
+}
+
 export const api = {
+  speak: speakAudio,
   login: async (email: string, password: string) => {
     const body = isNative ? { email, password, client: 'native' } : { email, password }
     const r = await req<{ caregiver: Caregiver; token?: string }>('/auth/login', { method: 'POST', body: JSON.stringify(body) })

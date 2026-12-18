@@ -110,6 +110,7 @@ Caregiver:
 - GET  /api/v1/devices/:deviceId -> {device: Device} · Device includes `worn` (last STRAP_CLOSED = true / STRAP_OPEN = false, null if never) and `last_event` {type, at} (newest non-HEARTBEAT)
 - GET  /api/v1/devices/:deviceId/events?limit=50 -> {events: Event[]} newest first · R3 history filter: `type=SOS,FALL` (up to 10 types), `from`/`to` (ISO time, or YYYY-MM-DD = that UTC day start/end) on received time; bad values -> 400 "Invalid filter: …"
 - GET  /api/v1/devices/:deviceId/alerts?limit=50 -> {alerts: Alert[]} newest first
+- POST /api/v1/speak {text (1-400 chars), lang: en|hi|te|mr|ta|kn} -> audio/wav (R5 read-aloud fallback; caregiver or wearer; 20/min per account; cached per text+lang; 503 without a voice key, 502 on TTS failure)
 - PATCH /api/v1/devices/:deviceId {language?, name?, age?, notes?} -> {device: Device} (see Wearer profile; publishes SSE device)
 - GET  /api/v1/devices/:deviceId/voice?limit=20 -> {exchanges: VoiceExchange[]} newest first (limit 1..200, default 20)
 - GET  /api/v1/devices/:deviceId/vitals?limit=50 -> {vitals: Vitals[]} newest first

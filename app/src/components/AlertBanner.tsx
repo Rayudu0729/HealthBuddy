@@ -2,10 +2,11 @@ import { Check, PhoneMissed, Phone, Siren, Watch } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { fmtTime } from '../lib/time'
 import type { Alert } from '../types'
 import { Location, LocationPreview } from './Location'
+import { alertSpeech, SpeakButton } from './ReadAloud'
 import { SimulatedBadge } from './StatusBadge'
 import { btn, SPRING } from './ui'
 
@@ -58,7 +59,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
       const r = await api.acknowledge(alert.id)
       onAcknowledged?.(r.alert)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : t('alert.ackFailed'))
+      setErr(e instanceof ApiError && e.status === 0 ? e.message : t('alert.ackFailed'))
     } finally {
       setBusy(false)
     }
@@ -66,6 +67,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
 
   const title = t(`alertType.${alert.type}`, { defaultValue: alert.type })
   const ackLabel = busy ? t('alert.acknowledging') : t('alert.acknowledge')
+  const spoken = alertSpeech(t, alert, deviceName ?? alert.device_id)
 
   if (isCritical(alert)) {
     return (
@@ -104,6 +106,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
               {t('alert.callWatch')}
             </button>
           )}
+          <SpeakButton text={spoken} variant="ghostOnDark" btnClass="min-h-14 text-lg" />
         </div>
       </div>
     )
@@ -125,6 +128,7 @@ export function AlertBanner({ alert, onAcknowledged, onCall, callBusy = false, d
         </div>
         {err && <div className="font-semibold text-alert-ink">{err}</div>}
       </div>
+      <SpeakButton text={spoken} className="w-full sm:w-auto sm:self-center" />
       <button className={btn('secondary', 'w-full sm:w-auto sm:self-center')} onClick={ack} disabled={busy}>
         <Check className="size-5" aria-hidden />
         {ackLabel}

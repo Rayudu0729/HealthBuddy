@@ -66,11 +66,10 @@ export function BatteryGauge({ percent }: { percent: number | null }) {
       </div>
       <div
         className="mt-3 h-3 overflow-hidden rounded-full bg-sunken"
-        role="meter"
-        aria-label={t('battery.level')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent ?? undefined}
+        // unknown battery: no value to report, so the bar is decorative (the "—" above says it)
+        {...(percent == null
+          ? { 'aria-hidden': true }
+          : { role: 'meter', 'aria-label': t('battery.level'), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent })}
       >
         <motion.div
           className={`h-full origin-left rounded-full ${fill}`}

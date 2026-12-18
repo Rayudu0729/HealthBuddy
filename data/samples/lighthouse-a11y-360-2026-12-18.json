@@ -1,0 +1,28 @@
+{
+  "tool": "Lighthouse 12.8.2",
+  "category": "accessibility",
+  "viewport": "360x740 mobile, local Docker stack, signed in as demo caregiver (login page signed out)",
+  "at": "2026-12-18T15:59:50.632Z",
+  "pages": {
+    "/ (signed out)": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/devices/bindu-001": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/alerts": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/settings": {
+      "score": 100,
+      "failed_audits": []
+    }
+  }
+}

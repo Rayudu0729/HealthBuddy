@@ -187,3 +187,45 @@ describe('GET /api/v1/voice/prompt/:name', () => {
     expect((await c.q('SELECT * FROM voice_prompts')).rows).toHaveLength(0);
   });
 });
+
+describe('POST /api/v1/speak (R5 read-aloud fallback)', () => {
+  it('speaks text for a signed-in account, caches it, validates input and needs auth', async () => {
+    const f = mockProvider();
+    const c = await setup({ voice: testVoice, fetch: f as unknown as typeof fetch });
+    await c.addDevice('dev-a');
+    const a = await c.addCaregiver('a@x.io', ['dev-a']);
+    const agent = request.agent(c.app);
+    await agent.post('/api/v1/auth/login').send({ email: a.email, password: a.password });
+    const say = (body: object) => agent.post('/api/v1/speak').send(body).buffer(true).parse((res, cb) => {
+      const b: Buffer[] = [];
+      res.on('data', (d: Buffer) => b.push(d));
+      res.on('end', () => cb(null, Buffer.concat(b)));
+    });
+
+    const r = await say({ text: 'SOS అలర్ట్: వాచ్ dev-a', lang: 'te' });
+    expect(r.status).toBe(200);
+    expect(r.headers['content-type']).toBe('audio/wav');
+    expect(r.headers['content-language']).toBe('te');
+    expect(parseWav(r.body as Buffer).sampleRate).toBe(16000);
+    expect((await say({ text: 'SOS అలర్ట్: వాచ్ dev-a', lang: 'te' })).status).toBe(200);
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith('/audio/speech'))).toHaveLength(1); // second one cached
+
+    expect((await say({ text: '', lang: 'te' })).status).toBe(400);
+    expect((await say({ text: 'x'.repeat(401), lang: 'hi' })).status).toBe(400);
+    expect((await say({ text: 'hi', lang: 'fr' })).status).toBe(400);
+    expect((await request(c.app).post('/api/v1/speak').send({ text: 'hi', lang: 'en' })).status).toBe(401);
+  });
+
+  it('503 when no voice key, 502 when TTS fails', async () => {
+    for (const [voice, fetchFn, code] of [
+      [{ ...testVoice, apiKey: '' }, mockProvider(), 503],
+      [testVoice, mockProvider({ tts: () => new Response('x', { status: 500 }) }), 502],
+    ] as const) {
+      const c = await setup({ voice, fetch: fetchFn as unknown as typeof fetch });
+      const a = await c.addCaregiver('a@x.io', []);
+      const agent = request.agent(c.app);
+      await agent.post('/api/v1/auth/login').send({ email: a.email, password: a.password });
+      expect((await agent.post('/api/v1/speak').send({ text: 'hello', lang: 'en' })).status).toBe(code);
+    }
+  });
+});

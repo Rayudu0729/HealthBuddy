@@ -17,6 +17,7 @@ import { WatchSettings } from '../components/WatchSettings'
 import { HistoryFilter } from '../components/HistoryFilter'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
 import { LastEvent, WornPill } from '../components/WearStatus'
+import { SpeakButton, statusSpeech } from '../components/ReadAloud'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
 import { api } from '../lib/api'
@@ -200,6 +201,7 @@ export default function DevicePage() {
                 </span>
                 <LastEvent event={device.last_event} now={now} />
               </p>
+              <SpeakButton text={statusSpeech(t, device, now)} className="mt-3 w-full sm:w-auto sm:items-start" />
             </Reveal>
 
             {/* Phone: one column in `order`. Desktop: main column (2/3) + side column (1/3). */}

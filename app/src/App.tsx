@@ -4,6 +4,8 @@ import { CallProvider } from './call'
 import { CallPanel } from './components/CallPanel'
 import { Header } from './components/Header'
 import { NativeNotifications } from './components/NativeNotifications'
+import { Onboarding } from './components/Onboarding'
+import { AutoReadAlerts } from './components/ReadAloud'
 import { Sidebar, TabBar } from './components/Nav'
 import { AppSplash } from './components/brand/Loader'
 import { Stagger } from './components/ui'
@@ -58,6 +60,8 @@ function Shell() {
         </div>
         <TabBar />
         <NativeNotifications />
+        <AutoReadAlerts />
+        <Onboarding />
       </CallProvider>
     </LiveProvider>
   )

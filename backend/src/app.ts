@@ -156,6 +156,8 @@ const auditQuery = z.object({
   to: z.iso.datetime({ offset: true }).optional(),
 });
 const wearerBody = z.object({ name: z.string().trim().min(1).max(80), email, password });
+/** R5 read-aloud fallback: the app sends its own translated alert/status text (no device data looked up here). */
+const speakBody = z.object({ text: z.string().trim().min(1).max(400), lang: z.enum(['en', 'hi', 'te', 'mr', 'ta', 'kn']) });
 
 // Valid bcrypt hash used to keep login timing similar for unknown emails.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 8);
@@ -641,6 +643,31 @@ export function createApp(deps: AppDeps) {
     const r = await ingest(device.id, { event_id: crypto.randomUUID(), type: 'SOS', ts: now().toISOString() }, 'app');
     await audit(req, res, 'sos.app', { deviceId: device.id });
     res.status(r.status).json(r.body);
+  });
+
+  // ---- R5: read aloud (server TTS for phones without a Telugu/Hindi voice); cached per text + language ----
+  api.post('/speak', caregiverAuth, VIEW, limiter.limit('speak-cg', (_req, res) => String(cg(res).id), 20, 60_000), async (req, res) => {
+    const p = speakBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const { text, lang } = p.data;
+    const v = config.voice;
+    if (!v?.apiKey) throw new HttpError(503, 'Voice not configured (OPENROUTER_API_KEY or GEMINI_API_KEY unset)');
+    const etag = 'say-' + crypto.createHash('sha256').update([lang, text, v.ttsModel, v.ttsVoice].join('\n')).digest('hex').slice(0, 32);
+    const hit = await q('SELECT audio_b64 FROM voice_prompts WHERE etag = $1', [etag]);
+    let audio: Buffer;
+    if (hit.rows[0]) {
+      audio = Buffer.from(hit.rows[0].audio_b64, 'base64');
+    } else {
+      try {
+        audio = await synthesize(text, v, deps.fetch ?? fetch);
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e;
+        console.warn('[speak]', e.message);
+        return res.status(502).json({ error: 'Voice provider failed', stage: e.stage });
+      }
+      await q('INSERT INTO voice_prompts (etag, name, lang, audio_b64) VALUES ($1,$2,$3,$4) ON CONFLICT (etag) DO NOTHING', [etag, 'say', lang, audio.toString('base64')]);
+    }
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'private, max-age=86400', 'Content-Language': lang }).status(200).send(audio);
   });
 
   // ---- admin: audit log ----

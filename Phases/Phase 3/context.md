@@ -19,6 +19,8 @@ Status: implemented with tests; deployed to pocket-k3s (https://bindu.rayududev.
 
 - 18 Dec (Phase-2 R3 + NFR): event history filter by type and date (API `?type=&from=&to=`, app timeline filter); device status adds `worn` (last strap event) and `last_event`; end-to-end flow test; `npm run latency` (local Docker: alert on caregiver stream p95 44 ms, SMS marked sent ~3 s); coverage backend 95.5 % lines (threshold 60 %), app 55.7 %; `docker compose up --build` runs the whole stack seeded; root `npm test`. Tests: backend 153/153, app 77/77. Battery runtime and real-watch latency not measured.
 
+- 18 Dec (Phase-2 R5): Read aloud (phone voice, server TTS fallback `/speak`, cached, 20/min per account), auto-read of new SOS/fall alerts (Settings toggle), 5-step onboarding with replay, ack error translated, Lighthouse a11y 100 at 360 px on 5 screens. Tests: backend 155/155, app 83/83.
+
 ## Open
 
 - Session cookie needs `secure` behind HTTPS; SSE reconnect after API restart untested.

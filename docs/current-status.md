@@ -32,6 +32,8 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 - **Phase-2 R3 + NFR (18 Dec):** history filter by type/date, worn / last-event status, end-to-end flow test, latency script (local Docker: alert on caregiver stream p95 44 ms, SMS ~3 s; [result](../data/samples/latency-2026-12-18-docker-local.json)), coverage (backend 95.5 % lines), one-command `docker compose up --build`. Not measured: 6 h battery runtime, latency from a real watch. Run steps: [README](../README.md#quick-start-one-command).
 
+- **Phase-2 R5 (18 Dec, local only, not deployed):** app in en/hi/te (+mr/ta/kn) with language switch; Read aloud on alerts and watch status, new SOS/fall alerts read aloud by themselves (phone voice te-IN/hi-IN, else server TTS `POST /api/v1/speak`); 5-step onboarding with language choice, replay in Settings; Lighthouse accessibility 100 on login, watches, watch, alerts and settings at 360 px ([result](../data/samples/lighthouse-a11y-360-2026-12-18.json)). Server voice not heard yet (local Docker has no Gemini key); Telugu wording needs a native-speaker check.
+
 - **Mobile app:** Capacitor 9 Android/iOS projects in `app/`, app id `com.rayudu.bindu`; bearer-token login, local notifications, FCM push (Android, channel `bindu_alerts`). Debug APK builds (13 Dec) with JDK 21 (`C:\Program Files\Android\openjdk\jdk-21.0.8`) and `VITE_API_BASE` + `VITE_PUSH_ENABLED=true`. iOS needs a Mac; iOS push not done (needs APNs).
 - **Brand:** dot + pulse-ring logo in teal and gold, icons, splash, branded loaders. Guide: [brand.md](brand.md); images in [docs/brand](brand/).
 

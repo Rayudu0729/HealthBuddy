@@ -508,5 +508,44 @@
     "clear": "Clear filter",
     "showing": "Filtered: {{count}} events",
     "none": "No events match this filter."
+  },
+  "speak": {
+    "readAloud": "Read aloud",
+    "speaking": "Speaking…",
+    "failed": "Could not read aloud. Check the volume or try again.",
+    "alert": "{{type}} from {{device}} at {{time}}. Please check on them now.",
+    "battery": "Battery {{value}} percent",
+    "batteryUnknown": "Battery unknown",
+    "settingsTitle": "Voice and help",
+    "autoRead": "Read new SOS and fall alerts aloud",
+    "autoReadHelp": "Uses the phone voice for the app language; if the phone has none, the Bindu server voice."
+  },
+  "onboarding": {
+    "step": "Step {{n}} of {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Start",
+    "replay": "Show the guide again",
+    "welcome": {
+      "title": "Welcome to Bindu",
+      "body": "Bindu tells you when the person wearing the watch needs help. First, pick your language."
+    },
+    "alerts": {
+      "title": "Alerts come first",
+      "body": "An SOS or fall shows as a red card at the top, with their location. Tap Acknowledge when you are handling it, or call the watch."
+    },
+    "status": {
+      "title": "Check the watch",
+      "body": "Open a watch to see if it is online and worn, its battery and its last event. Use the filter to find past events by type and date."
+    },
+    "voice": {
+      "title": "Listen instead of reading",
+      "body": "Tap Read aloud on an alert or a watch to hear it in your language. New SOS and fall alerts are read aloud by themselves."
+    },
+    "settings": {
+      "title": "Settings and help",
+      "body": "Add emergency contacts and family in each watch’s settings. You can see this guide again from Settings."
+    }
   }
 }

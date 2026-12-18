@@ -1,4 +1,5 @@
-import { Check, ChevronRight, Info, Languages, LogOut, Plus, UserRound, Watch } from 'lucide-react'
+import { Check, ChevronRight, Info, Languages, LogOut, Plus, RotateCcw, UserRound, Volume2, Watch } from 'lucide-react'
+import { useState } from 'react'
 import { LayoutGroup, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -6,6 +7,8 @@ import { useAuth } from '../auth'
 import { ConnectionIndicator } from '../components/ConnectionIndicator'
 import { devicePath } from '../components/Nav'
 import { Integrations } from '../components/Integrations'
+import { replayOnboarding } from '../components/Onboarding'
+import { AUTO_READ_KEY, autoReadOn } from '../components/ReadAloud'
 import { btn, Card, CardTitle, PageTitle, SPRING } from '../components/ui'
 import i18n, { currentLanguage, NATIVE_NAME, UI_LANGUAGES, type UiLanguage } from '../i18n'
 import { useLive } from '../live'
@@ -63,6 +66,30 @@ function AppLanguage() {
   )
 }
 
+/** R5: read new SOS/fall alerts aloud (on by default) and replay the first-run guide. */
+function VoiceAndHelp() {
+  const { t } = useTranslation()
+  const [on, setOn] = useState(autoReadOn)
+  const toggle = (v: boolean) => {
+    localStorage.setItem(AUTO_READ_KEY, v ? 'on' : 'off')
+    setOn(v)
+  }
+  return (
+    <Card>
+      <CardTitle icon={Volume2}>{t('speak.settingsTitle')}</CardTitle>
+      <label className="flex min-h-12 cursor-pointer items-center gap-3">
+        <input type="checkbox" className="size-6 accent-primary" checked={on} onChange={(e) => toggle(e.target.checked)} />
+        <span className="text-lg">{t('speak.autoRead')}</span>
+      </label>
+      <p className="text-muted">{t('speak.autoReadHelp')}</p>
+      <button type="button" className={btn('secondary', 'mt-3')} onClick={replayOnboarding}>
+        <RotateCcw className="size-5" aria-hidden />
+        {t('onboarding.replay')}
+      </button>
+    </Card>
+  )
+}
+
 /** Account, app language, live connection and per-watch settings links (phone "Settings" tab). */
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -75,6 +102,7 @@ export default function SettingsPage() {
         <CardTitle icon={Languages}>{t('settings.language')}</CardTitle>
         <AppLanguage />
       </Card>
+      <VoiceAndHelp />
       <Card>
         <CardTitle icon={UserRound}>{t('settings.account')}</CardTitle>
         <p className="text-lg font-semibold">{caregiver?.name}</p>
