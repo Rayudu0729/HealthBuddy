@@ -1,5 +1,7 @@
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_timer.h"
 
 #include "binduos.h"
 #include "i2c_bus.h"
@@ -18,6 +20,23 @@
 #include "bindu_pins.h"
 
 static const char *TAG = "main";
+
+#define MEM_LOG_PERIOD_US (60LL * 1000000)
+#define MEM_LOW_KB        20   // a TLS connection or task start can fail below this (first guess)
+
+// Internal RAM is what runs out first (stacks, DMA, radio). "lowest" is the worst since boot.
+static void log_memory(void *arg)
+{
+    const uint32_t in = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    unsigned lowest = (unsigned)(heap_caps_get_minimum_free_size(in) / 1024);
+    ESP_LOGI(TAG, "memory: internal %u KB free, lowest %u, largest block %u; PSRAM %u KB free",
+             (unsigned)(heap_caps_get_free_size(in) / 1024), lowest,
+             (unsigned)(heap_caps_get_largest_free_block(in) / 1024),
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+    if (lowest < MEM_LOW_KB) {
+        ESP_LOGW(TAG, "internal RAM was nearly full");
+    }
+}
 
 void app_main(void)
 {
@@ -49,5 +68,11 @@ void app_main(void)
     esp_ota_mark_app_valid_cancel_rollback();
 
     ESP_LOGI(TAG, "Bindu ready");
+    log_memory(NULL);
+    esp_timer_handle_t mem_timer;
+    const esp_timer_create_args_t mem_args = { .callback = log_memory, .name = "mem_log", .skip_unhandled_events = true };
+    if (esp_timer_create(&mem_args, &mem_timer) == ESP_OK) {
+        esp_timer_start_periodic(mem_timer, MEM_LOG_PERIOD_US);
+    }
     feedback_play(FEEDBACK_BOOT_READY);
 }

@@ -5,6 +5,12 @@ CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 # PSRAM for wake word and audio buffers
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
+# Internal RAM (~370 KB) is the scarce one: task stacks and DMA must live there. Move the big
+# movable users (Wi-Fi / TCP buffers, TLS, BLE host, any malloc over 4 KB) to the 8 MB PSRAM.
+# An sdkconfig that already exists keeps its old values: set these in menuconfig there.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 
 # Kernel: fast tick for fall detection
 CONFIG_FREERTOS_HZ=1000
@@ -31,5 +37,6 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # The LTE overlay turns BT off again.
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=n

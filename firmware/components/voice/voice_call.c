@@ -21,6 +21,7 @@
 
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_websocket_client.h"
 #include "esp_wifi.h"
 #include "binduos.h"
@@ -42,7 +43,7 @@ static char s_uri[192];
 static char s_headers[192];
 
 // Jitter buffer (ring of whole frames).
-static int16_t s_jbuf[JMAX][AUDIO_FRAME_SAMPLES];
+static int16_t (*s_jbuf)[AUDIO_FRAME_SAMPLES];   // JMAX frames in PSRAM (16 KB at the default size)
 static int s_jhead, s_jcount;
 static bool s_jplaying;          // prefill reached
 static volatile bool s_jaccept;  // call active: keep incoming frames
@@ -91,6 +92,9 @@ static void call_power_save(bool in_call)
 
 static void jitter_push(const void *frame)
 {
+    if (s_jbuf == NULL) {
+        return;
+    }
     taskENTER_CRITICAL(&s_jmux);
     if (s_jcount == JMAX) {              // full: drop the oldest so latency stays bounded
         s_jhead = (s_jhead + 1) % JMAX;
@@ -230,6 +234,10 @@ esp_err_t call_init(void)
         n--;
     }
     snprintf(s_uri, sizeof(s_uri), "%s%.*s/api/v1/call/ws", scheme, (int)n, rest);
+    s_jbuf = heap_caps_malloc(JMAX * FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (s_jbuf == NULL) {
+        ESP_LOGE(TAG, "no PSRAM for the jitter buffer - calls will have no speaker audio");
+    }
     s_txq = xQueueCreate(TXQ_FRAMES, FRAME_BYTES);
     s_send_lock = xSemaphoreCreateMutex();
     if (s_txq == NULL || s_send_lock == NULL ||

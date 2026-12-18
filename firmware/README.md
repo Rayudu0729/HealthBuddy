@@ -194,4 +194,6 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 - LTE transport (AT+HTTP): assistant and prompt download are Wi-Fi-only (logged at boot, error tone on use); cached prompts still play. With `BINDU_LTE_PPP` they go over LTE (above, untested). Calls use the modem (above). LTE compile check: `-B build-lte -DSDKCONFIG=build-lte/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;tools/sdkconfig.lte"`.
 - A ring arriving while the assistant waits for the backend is handled after the reply (no busy sent meanwhile).
 - No acoustic echo cancellation: half-duplex-ish ducking only. Speaker volume / mic gain are first guesses.
-- The recording buffer (480 KB) and replies (max 1 MB) live in PSRAM.
+- The recording buffer (480 KB), replies (max 1 MB) and the call jitter buffer (16 KB) live in PSRAM.
+
+**Memory** (19 Dec, not built or measured on hardware yet): 8 MB PSRAM is mostly free; internal RAM (~370 KB at boot on the 2 Dec build) is the tight part. `sdkconfig.defaults` sends Wi-Fi / TCP buffers, TLS, the BLE host and mallocs over 4 KB to PSRAM. An existing `sdkconfig` keeps its old values, so set these in menuconfig: `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`=y, `SPIRAM_MALLOC_ALWAYSINTERNAL`=4096, `MBEDTLS_EXTERNAL_MEM_ALLOC`, `BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL`. The watch logs `memory: internal ... KB free, lowest ..., largest block ...; PSRAM ...` at boot and every minute. Compare "lowest" during setup over BLE, an AI question and a call.
