@@ -8,6 +8,9 @@ function parseTrustProxy(v: string | undefined): boolean | number | string {
   if (v === 'true' || v === 'false') return v === 'true';
   return /^\d+$/.test(v) ? Number(v) : v;
 }
+/** /voice/ask, spoken prompts and the pairing code: 'openrouter' (default) or 'gemini' (GEMINI_API_KEY, GEMINI_* models). */
+const voiceProvider = (e.VOICE_PROVIDER === 'gemini' ? 'gemini' : 'openrouter') as 'openrouter' | 'gemini';
+const geminiVoice = voiceProvider === 'gemini';
 export const config = {
   port: Number(e.PORT || 3000),
   databaseUrl: e.DATABASE_URL || 'postgres://bindu:bindu@localhost:5432/bindu',
@@ -23,6 +26,8 @@ export const config = {
   caregiverSmsTo: e.CAREGIVER_SMS_TO || '',
   /** Testing only: fixed 6-digit code returned by /pair/start (invalid values ignored). Leave empty in production. */
   pairTestCode: e.PAIR_TEST_CODE || '',
+  /** Requests per minute per client IP on the whole API (429 above it); 0 = off. */
+  rateLimitPerMin: Number(e.RATE_LIMIT_PER_MIN ?? 300),
   /** Outgoing mail (password reset, invites). Empty host = links are only written to the server log. */
   smtp: {
     host: e.SMTP_HOST || '',
@@ -31,12 +36,18 @@ export const config = {
     pass: e.SMTP_PASS || '',
     from: e.SMTP_FROM || 'Bindu <no-reply@localhost>',
   },
+  /** OpenRouter key (realtime /voice/live provider, and /voice/ask when VOICE_PROVIDER=openrouter). */
+  openrouterApiKey: e.OPENROUTER_API_KEY || '',
   voice: {
-    apiKey: e.OPENROUTER_API_KEY || '',
-    baseUrl: (e.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
-    sttModel: e.VOICE_STT_MODEL || 'openai/whisper-1',
-    chatModel: e.VOICE_CHAT_MODEL || 'openai/gpt-4o-mini',
-    ttsModel: e.VOICE_TTS_MODEL || 'google/gemini-2.5-flash-tts',
+    provider: voiceProvider,
+    apiKey: (geminiVoice ? e.GEMINI_API_KEY : e.OPENROUTER_API_KEY) || '',
+    /** gemini: the OpenAI-compatible base (chat); STT and TTS use the native API one level up. */
+    baseUrl: (geminiVoice
+      ? e.GEMINI_API_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai'
+      : e.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
+    sttModel: (geminiVoice ? e.GEMINI_STT_MODEL || 'gemini-3.5-flash-lite' : e.VOICE_STT_MODEL || 'openai/whisper-1'),
+    chatModel: (geminiVoice ? e.GEMINI_CHAT_MODEL || 'gemini-3.5-flash-lite' : e.VOICE_CHAT_MODEL || 'openai/gpt-4o-mini'),
+    ttsModel: (geminiVoice ? e.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts' : e.VOICE_TTS_MODEL || 'google/gemini-2.5-flash-tts'),
     ttsVoice: e.VOICE_TTS_VOICE || 'Kore',
     /** 'wav' (rate read from the WAV header) or 'pcm' (raw s16le mono at ttsPcmRate). */
     ttsFormat: (e.VOICE_TTS_FORMAT === 'pcm' ? 'pcm' : 'wav') as 'wav' | 'pcm',

@@ -9,6 +9,9 @@ import { parseWav, resample, toMonoInt16, writeWav } from './wav';
  *       https://openrouter.ai/docs/guides/features/structured-outputs (response_format json_schema)
  *       https://openrouter.ai/docs/guides/overview/multimodal/tts (POST /audio/speech, raw audio bytes back;
  *       no language field: Gemini TTS detects the language from the text)
+ * With cfg.provider 'gemini' (VOICE_PROVIDER=gemini, GEMINI_API_KEY): STT and TTS use Gemini generateContent
+ * (https://ai.google.dev/gemini-api/docs/audio, /speech-generation); chat uses Gemini's OpenAI-compatible
+ * /chat/completions, so tools and structured output are the same code path.
  */
 export type VoiceConfig = Config['voice'];
 export type FetchFn = typeof fetch;
@@ -79,7 +82,11 @@ export interface AssistantContext {
 /** An MCP tool offered to the chat model (name = namespaced `<server>__<tool>` function name). */
 export interface ToolSpec { name: string; description: string; parameters: Record<string, unknown>; isAction: boolean }
 /** Action tool call waiting for the wearer's spoken "yes" (expires after 60 s, see mcp.ts). */
-export interface PendingToolCall { name: string; args: Record<string, unknown>; callId: string; transcript: string }
+export interface PendingToolCall {
+  name: string; args: Record<string, unknown>; callId: string; transcript: string;
+  /** Provider data on the original call (Gemini's thought_signature), sent back when the call is replayed. */
+  extra?: unknown;
+}
 /** Per-request tool access for the pipeline (built by McpService.voiceHost). run() never throws. */
 export interface ToolHost {
   tools: ToolSpec[];
@@ -154,6 +161,44 @@ async function call(cfg: VoiceConfig, f: FetchFn, stage: ProviderError['stage'],
     throw new ProviderError(stage, `${stage} failed: HTTP ${res.status} ${text.slice(0, 300)}`.trim());
   }
   return res;
+}
+
+/** Gemini native generateContent (cfg.baseUrl is the OpenAI-compatible '/openai' base; native is one level up). */
+async function geminiGenerate(cfg: VoiceConfig, f: FetchFn, stage: ProviderError['stage'], model: string, body: unknown) {
+  let res: Response;
+  try {
+    res = await f(`${cfg.baseUrl.replace(/\/openai$/, '')}/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': cfg.apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new ProviderError(stage, `${stage} request failed: ${(e as Error).message ?? e}`);
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new ProviderError(stage, `${stage} failed: HTTP ${res.status} ${text.slice(0, 300)}`.trim());
+  }
+  const j = (await res.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: unknown; inlineData?: { mimeType?: string; data?: string } }[] } }[] } | null;
+  return j?.candidates?.[0]?.content?.parts ?? [];
+}
+
+const GEMINI_STT_PROMPT = 'Transcribe this audio exactly as spoken, in the language and script it is spoken in. Output only the words. If there is no speech, output nothing.';
+
+async function transcribe(wav: Buffer, cfg: VoiceConfig, f: FetchFn): Promise<string> {
+  if (cfg.provider === 'gemini') {
+    const parts = await geminiGenerate(cfg, f, 'stt', cfg.sttModel, {
+      contents: [{ parts: [{ text: GEMINI_STT_PROMPT }, { inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }] }],
+      generationConfig: { temperature: 0 },
+    });
+    return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
+  }
+  const sttBody: Record<string, unknown> = { model: cfg.sttModel, input_audio: { data: wav.toString('base64'), format: 'wav' } };
+  if (cfg.language) sttBody.language = cfg.language;
+  const stt = (await (await call(cfg, f, 'stt', '/audio/transcriptions', sttBody)).json().catch(() => null)) as { text?: unknown } | null;
+  if (!stt || typeof stt.text !== 'string') throw new ProviderError('stt', 'stt failed: no text in response');
+  return stt.text.trim();
 }
 
 /** Strip markdown-ish symbols so the TTS does not read them out. */
@@ -303,7 +348,7 @@ export function confirmIntent(transcript: string): 'yes' | 'no' | null {
   return null;
 }
 
-interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
+interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string }; extra_content?: unknown }
 type ChatMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
 
 async function chatOnce(cfg: VoiceConfig, f: FetchFn, body: Record<string, unknown>): Promise<{ content: string | null; toolCalls: ToolCall[] }> {
@@ -350,7 +395,7 @@ async function chatWithTools(cfg: VoiceConfig, f: FetchFn, ctx: AssistantContext
       else if (spec.isAction) {
         if (deferred) results[i] = 'Not run: only one action can wait for confirmation at a time.';
         else {
-          deferred = { name: spec.name, args, callId: c.id, transcript };
+          deferred = { name: spec.name, args, callId: c.id, transcript, ...(c.extra_content ? { extra: c.extra_content } : {}) };
           results[i] = 'Not run yet: this action changes something, so the wearer must confirm first. Ask them now.';
         }
       } else {
@@ -372,7 +417,7 @@ async function runConfirmed(cfg: VoiceConfig, f: FetchFn, ctx: AssistantContext,
       messages: [
         { role: 'system', content: `${buildSystemPrompt(ctx, cfg.timeZone)}\n${TOOLS_PROMPT}` },
         { role: 'user', content: p.transcript },
-        { role: 'assistant', content: null, tool_calls: [{ id: p.callId, type: 'function', function: { name: p.name, arguments: JSON.stringify(p.args) } }] },
+        { role: 'assistant', content: null, tool_calls: [{ id: p.callId, type: 'function', function: { name: p.name, arguments: JSON.stringify(p.args) }, ...(p.extra ? { extra_content: p.extra } : {}) }] },
         { role: 'tool', tool_call_id: p.callId, content: clip(`The wearer confirmed and the action was run. ${r.ok ? 'Result' : 'It failed'}: ${r.text}`) },
       ],
     });
@@ -387,12 +432,26 @@ async function runConfirmed(cfg: VoiceConfig, f: FetchFn, ctx: AssistantContext,
 
 /** TTS -> 16 kHz mono 16-bit WAV. */
 export async function synthesize(text: string, cfg: VoiceConfig, f: FetchFn = fetch): Promise<Buffer> {
-  const res = await call(cfg, f, 'tts', '/audio/speech', {
-    model: cfg.ttsModel, input: text, voice: cfg.ttsVoice, response_format: cfg.ttsFormat,
-  });
-  const raw = Buffer.from(await res.arrayBuffer());
+  let raw: Buffer;
+  let rate = cfg.ttsPcmRate;
+  if (cfg.provider === 'gemini') {
+    const parts = await geminiGenerate(cfg, f, 'tts', cfg.ttsModel, {
+      contents: [{ parts: [{ text }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.ttsVoice } } } },
+    });
+    const audio = parts.find((p) => p.inlineData?.data)?.inlineData;
+    raw = Buffer.from(audio?.data ?? '', 'base64');
+    // WAV carries its own rate; raw L16 says it in the MIME type (audio/L16;codec=pcm;rate=24000).
+    const m = /rate=(\d+)/.exec(audio?.mimeType ?? '');
+    if (m) rate = Number(m[1]);
+  } else {
+    const res = await call(cfg, f, 'tts', '/audio/speech', {
+      model: cfg.ttsModel, input: text, voice: cfg.ttsVoice, response_format: cfg.ttsFormat,
+    });
+    raw = Buffer.from(await res.arrayBuffer());
+  }
   if (raw.length < 2) throw new ProviderError('tts', 'tts failed: empty audio');
-  try { return toDeviceWav(raw, cfg); } catch (e) { throw new ProviderError('tts', `tts failed: ${(e as Error).message}`); }
+  try { return toDeviceWav(raw, { ttsPcmRate: rate }); } catch (e) { throw new ProviderError('tts', `tts failed: ${(e as Error).message}`); }
 }
 
 /**
@@ -440,11 +499,7 @@ export async function answerTranscript(cfg: VoiceConfig, f: FetchFn, ctx: Assist
 export async function runVoicePipeline(wav: Buffer, cfg: VoiceConfig, f: FetchFn, ctx: AssistantContext, host: ToolHost | null = null) {
   const lang = ctx.language;
   // 1. STT
-  const sttBody: Record<string, unknown> = { model: cfg.sttModel, input_audio: { data: wav.toString('base64'), format: 'wav' } };
-  if (cfg.language) sttBody.language = cfg.language;
-  const stt = (await (await call(cfg, f, 'stt', '/audio/transcriptions', sttBody)).json().catch(() => null)) as { text?: unknown } | null;
-  if (!stt || typeof stt.text !== 'string') throw new ProviderError('stt', 'stt failed: no text in response');
-  const transcript = stt.text.trim();
+  const transcript = await transcribe(wav, cfg, f);
 
   // 2. Chat (skipped when nothing was heard) + keyword fallback for SOS. Emergencies always win over tools.
   let reply = NO_SPEECH_REPLY[lang];

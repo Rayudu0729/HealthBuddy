@@ -140,6 +140,36 @@ describe('POST /api/v1/voice/ask', () => {
     expect(rows[0].error).toMatch(/429/);
   });
 
+  it('with provider gemini: STT and TTS via generateContent, chat via the OpenAI-compatible endpoint', async () => {
+    const base = 'https://gl.test/v1beta';
+    const pcm = Buffer.alloc(48000); // 1 s of L16 at 24 kHz
+    const g = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u === `${base}/models/g-stt:generateContent`) return json({ candidates: [{ content: { parts: [{ text: ' What day is it today? ' }] } }] });
+      if (u === `${base}/openai/chat/completions`) return json({ choices: [{ message: { content: 'It is Sunday.' } }] });
+      if (u === `${base}/models/g-tts:generateContent`) {
+        expect(JSON.parse(String(init!.body)).generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('v1');
+        return json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }] });
+      }
+      return new Response('nope', { status: 404 });
+    });
+    c = await setup({ voice: { ...testVoice, provider: 'gemini', baseUrl: `${base}/openai`, sttModel: 'g-stt', ttsModel: 'g-tts' }, fetch: g as unknown as typeof fetch });
+    token = await c.addDevice('dev-a');
+    const r = await ask(wav16k(0.5)).buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (d: Buffer) => chunks.push(d));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(r.status).toBe(200);
+    expect(decodeURIComponent(r.headers['x-transcript'])).toBe('What day is it today?');
+    expect(decodeURIComponent(r.headers['x-reply'])).toBe('It is Sunday.');
+    const out = parseWav(r.body as Buffer);
+    expect(out.sampleRate).toBe(16000);
+    expect(out.data.length).toBe(32000); // 1 s at 16 kHz
+    expect((g.mock.calls[0][1]!.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
+    expect((g.mock.calls[1][1]!.headers as Record<string, string>).Authorization).toBe('Bearer test-key');
+  });
+
   it('returns 503 when OPENROUTER_API_KEY is unset', async () => {
     c = await setup({ voice: { ...testVoice, apiKey: '' }, fetch: fetchMock as unknown as typeof fetch });
     token = await c.addDevice('dev-a');

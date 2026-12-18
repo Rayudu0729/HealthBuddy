@@ -11,7 +11,7 @@ import type { Db } from '../src/db';
 import type { FetchFn, VoiceConfig } from '../src/voice';
 
 export const testVoice: VoiceConfig = {
-  apiKey: 'test-key', baseUrl: 'https://or.test/api/v1', sttModel: 'stt-m', chatModel: 'chat-m',
+  provider: 'openrouter', apiKey: 'test-key', baseUrl: 'https://or.test/api/v1', sttModel: 'stt-m', chatModel: 'chat-m',
   ttsModel: 'tts-m', ttsVoice: 'v1', ttsFormat: 'wav', ttsPcmRate: 24000, language: '', timeZone: 'Asia/Kolkata',
 };
 
@@ -24,7 +24,7 @@ export class FakeMailer implements Mailer {
   async send(m: MailMessage) { this.sent.push(m); }
 }
 
-export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp' | 'pairTestCode'>>; pushEnabled?: boolean; now?: () => number } = {}) {
+export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp' | 'pairTestCode' | 'rateLimitPerMin'>>; pushEnabled?: boolean; now?: () => number } = {}) {
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;

@@ -29,11 +29,11 @@ const worker = startOutboxWorker({ db, sms, bus });
 const server = http.createServer(app);
 const calls = attachCallServer(server, { db, bus, sessionMiddleware: app.locals.sessionMiddleware, dashboardOrigin: config.dashboardOrigin, nativeOrigins: config.nativeOrigins, caregiverSmsTo: config.caregiverSmsTo });
 const live = attachLiveVoiceServer(server, {
-  db, bus, apiKey: config.voice.apiKey, live: config.voiceLive, mcp: app.locals.mcp, timeZone: config.voice.timeZone,
+  db, bus, apiKey: config.openrouterApiKey, live: config.voiceLive, mcp: app.locals.mcp, timeZone: config.voice.timeZone,
   provider: config.voiceLiveProvider, sarvam: config.sarvam, voice: config.voice, gemini: config.gemini,
 });
 server.listen(config.port, () => {
-  console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'fake'}, voice: ${config.voice.apiKey ? 'OpenRouter' : 'disabled'}, live voice: ${config.voiceLiveProvider}, mail: ${config.smtp.host ? 'SMTP' : 'log only'})`);
+  console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'fake'}, voice: ${config.voice.apiKey ? config.voice.provider : 'disabled'}, live voice: ${config.voiceLiveProvider}, mail: ${config.smtp.host ? 'SMTP' : 'log only'})`);
   if (config.sessionSecret === 'dev-only-insecure-secret') console.warn('SESSION_SECRET not set: using insecure dev secret');
   if (config.mcp.allowInsecure) console.warn('[mcp] MCP_ALLOW_INSECURE=1: http and private MCP server addresses allowed (dev only)');
 });

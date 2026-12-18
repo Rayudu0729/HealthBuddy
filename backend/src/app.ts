@@ -32,7 +32,7 @@ export interface AppDeps {
   db: Db;
   bus: Bus;
   config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig; mcp?: McpConfig }
-    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'pairTestCode'>>;
+    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'pairTestCode' | 'rateLimitPerMin'>>;
   /** true when FCM push is configured (reported to the app by POST /push/register). */
   pushEnabled?: () => boolean;
   /** express-session store; defaults to MemoryStore (tests). Server passes connect-pg-simple. */
@@ -122,19 +122,30 @@ const PAIR_REPOLL_MS = 10 * 60_000;
 const INVITE_DAYS = 7;
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const OWNER_ONLY = 'Only the watch owner can do this';
+const ROLE_ORDER: Record<repo.Role, number> = { owner: 0, caregiver: 1, wearer: 2 };
 const sameHash = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** Native app bearer token lifetime (the web session cookie stays 7 days). */
 export const NATIVE_TOKEN_DAYS = 30;
 
 /** Caregiver for a native-app bearer token (valid, not revoked, not expired), or null. */
-export async function caregiverByToken(q: Db['query'], raw: string): Promise<{ id: number; email: string; name: string; phone: string | null } | null> {
+export async function caregiverByToken(q: Db['query'], raw: string): Promise<Account | null> {
   const { rows } = await q(
-    `SELECT c.id, c.email, c.name, c.phone FROM caregiver_tokens t JOIN caregivers c ON c.id = t.caregiver_id
+    `SELECT c.id, c.email, c.name, c.phone, c.role FROM caregiver_tokens t JOIN caregivers c ON c.id = t.caregiver_id
      WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > $2`,
     [hashToken(raw), new Date()],
   );
-  return rows[0] ?? null;
+  return rows[0] ? { ...rows[0], role: repo.asAccountRole(rows[0].role) } : null;
 }
+/** Signed-in account (caregiver, wearer or admin). */
+export interface Account { id: number; email: string; name: string; phone: string | null; role: repo.AccountRole }
+const publicAccount = (c: any) => ({ id: c.id, email: c.email, name: c.name, phone: c.phone ?? null, role: repo.asAccountRole(c.role) });
+const auditQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  action: z.string().trim().max(60).regex(/^[a-z_.]+$/).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+});
+const wearerBody = z.object({ name: z.string().trim().min(1).max(80), email, password });
 
 // Valid bcrypt hash used to keep login timing similar for unknown emails.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 8);
@@ -182,6 +193,16 @@ export function createApp(deps: AppDeps) {
   if (config.mcp && !mcp.enabled) console.warn(`[mcp] ${mcp.disabledReason}`);
 
   const api = express.Router();
+  // R4: every API route is rate limited per client IP (429 + Retry-After); some routes add stricter limits.
+  const perMin = config.rateLimitPerMin ?? 300;
+  if (perMin > 0) api.use(limiter.limit('api-ip', (req) => req.ip ?? 'unknown', perMin, 60_000));
+
+  /** Audit log entry for a critical action (never throws; never stores secrets, phones or coordinates). */
+  const audit = (req: Request, res: Response | null, action: string, extra: Partial<Omit<repo.AuditEntry, 'action'>> = {}) => {
+    const me = res?.locals.caregiver as Account | undefined;
+    return repo.writeAudit(q, { actor: me ? { id: me.id, email: me.email, role: me.role } : null, ip: req.ip ?? null, action, ...extra }, now())
+      .catch((e) => console.error('[audit] write failed:', (e as Error).message));
+  };
 
   // ---- device ingestion ----
   const deviceAuth = async (req: Request, _res: Response, next: NextFunction) => {
@@ -193,13 +214,16 @@ export function createApp(deps: AppDeps) {
     next();
   };
 
-  api.post('/events', deviceAuth, async (req, res) => {
+  api.post('/events', deviceAuth, limiter.limit('events-device', (req) => req.deviceId, 120, 60_000), async (req, res) => {
     const parsed = eventBody.safeParse(req.body);
     if (!parsed.success) throw new HttpError(400, 'Invalid body: ' + parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '));
     const b = parsed.data;
-    const deviceId = req.deviceId!;
-    const source = b.source ?? 'device';
+    const r = await ingest(req.deviceId!, b, b.source ?? 'device');
+    res.status(r.status).json(r.body);
+  });
 
+  /** Store one event (idempotent by event_id), open/cancel alerts, queue SMS, publish to the stream. */
+  const ingest = async (deviceId: string, b: z.infer<typeof eventBody>, source: string) => {
     const result = await tx(db, async (tq) => {
       // Check first (pg-mem mishandles ON CONFLICT DO NOTHING); the unique index still guards races.
       const existing = await tq('SELECT id FROM events WHERE device_id = $1 AND event_id = $2', [deviceId, b.event_id]);
@@ -258,7 +282,7 @@ export function createApp(deps: AppDeps) {
     if (result.duplicate) {
       const { rows } = await q('SELECT * FROM events WHERE device_id = $1 AND event_id = $2', [deviceId, b.event_id]);
       const alert = await repo.getAlertByEvent(q, deviceId, b.event_id);
-      return res.status(200).json({ event: repo.mapEvent(rows[0]), alert });
+      return { status: 200, body: { event: repo.mapEvent(rows[0]), alert } };
     }
 
     const device = await repo.getDevice(q, deviceId);
@@ -270,13 +294,13 @@ export function createApp(deps: AppDeps) {
       if (alert) bus.publish({ kind: 'alert', deviceId, data: alert });
     }
     const own = await repo.getAlertByEvent(q, deviceId, b.event_id);
-    res.status(201).json({ event: result.event, alert: own });
-  });
+    return { status: 201, body: { event: result.event, alert: own } };
+  };
 
   // ---- AI voice assistant (device) ----
   const rawWav = express.raw({ type: ['audio/wav', 'audio/x-wav', 'audio/wave', 'application/octet-stream'], limit: MAX_WAV_BYTES });
   api.post('/voice/ask', deviceAuth, (_req, _res, next) => {
-    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY or GEMINI_API_KEY unset)');
     next();
   }, rawWav, async (req, res) => {
     const deviceId = req.deviceId!;
@@ -331,7 +355,7 @@ export function createApp(deps: AppDeps) {
     if (hit.rows[0]) {
       audio = Buffer.from(hit.rows[0].audio_b64, 'base64');
     } else {
-      if (!v?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+      if (!v?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY or GEMINI_API_KEY unset)');
       try {
         audio = await synthesize(PROMPTS[name][lang], v, deps.fetch ?? fetch);
       } catch (e) {
@@ -352,7 +376,7 @@ export function createApp(deps: AppDeps) {
   // ---- caregiver auth ----
   /** Sign the caregiver in: native -> {caregiver, token} (bearer, stored hashed), web -> session cookie + {caregiver}. */
   const issueLogin = async (req: Request, res: Response, c: any, client: 'web' | 'native' | undefined, status = 200) => {
-    const caregiver = { id: c.id, email: c.email, name: c.name, phone: c.phone ?? null };
+    const caregiver = publicAccount(c);
     if (client === 'native') {
       // Native app: bearer token (shown once, stored hashed); no session cookie.
       const token = crypto.randomBytes(32).toString('base64url');
@@ -366,13 +390,19 @@ export function createApp(deps: AppDeps) {
     res.status(status).json({ caregiver });
   };
 
-  api.post('/auth/login', async (req, res) => {
+  const loginEmailKey = (req: Request) => (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : null);
+  api.post('/auth/login', limiter.limit('login-ip', (req) => req.ip, 20, 15 * 60_000), limiter.limit('login-email', loginEmailKey, 10, 15 * 60_000), async (req, res) => {
     const p = loginBody.safeParse(req.body);
     if (!p.success) throw new HttpError(400, 'email and password required');
-    const { rows } = await q('SELECT id, email, name, phone, password_hash, password_changed_at FROM caregivers WHERE email = $1', [p.data.email.trim().toLowerCase()]);
+    const emailIn = p.data.email.trim().toLowerCase();
+    const { rows } = await q('SELECT id, email, name, phone, role, password_hash, password_changed_at FROM caregivers WHERE email = $1', [emailIn]);
     const c = rows[0];
     const ok = await bcrypt.compare(p.data.password, c ? c.password_hash : DUMMY_HASH);
-    if (!c || !ok) throw new HttpError(401, 'Invalid email or password');
+    if (!c || !ok) {
+      await audit(req, null, 'auth.login_failed', { target: emailIn.slice(0, 254), outcome: 'failed' });
+      throw new HttpError(401, 'Invalid email or password');
+    }
+    await audit(req, null, 'auth.login', { actor: { id: c.id, email: c.email, role: repo.asAccountRole(c.role) } });
     await issueLogin(req, res, c, p.data.client);
   });
 
@@ -383,9 +413,11 @@ export function createApp(deps: AppDeps) {
     const exists = await q('SELECT 1 FROM caregivers WHERE email = $1', [email]);
     if (exists.rows[0]) throw new HttpError(409, 'Email already registered');
     const hash = await bcrypt.hash(p.data.password, 10);
-    const ins = await q('INSERT INTO caregivers (email, name, phone, password_hash) VALUES ($1,$2,$3,$4) RETURNING id, email, name, phone, password_changed_at',
+    const ins = await q('INSERT INTO caregivers (email, name, phone, password_hash) VALUES ($1,$2,$3,$4) RETURNING id, email, name, phone, role, password_changed_at',
       [email, p.data.name, p.data.phone, hash])
       .catch((e) => { if (e?.code === '23505') throw new HttpError(409, 'Email already registered'); throw e; });
+    const n = ins.rows[0];
+    await audit(req, null, 'auth.signup', { actor: { id: n.id, email: n.email, role: repo.asAccountRole(n.role) } });
     await issueLogin(req, res, ins.rows[0], p.data.client, 201);
   });
 
@@ -428,9 +460,10 @@ export function createApp(deps: AppDeps) {
       if (!id) return false;
       await tq('UPDATE caregivers SET password_hash = $2, password_changed_at = $3 WHERE id = $1', [id, hash, t]);
       await tq('UPDATE caregiver_tokens SET revoked_at = $2 WHERE caregiver_id = $1 AND revoked_at IS NULL', [id, t]);
-      return true;
+      return id as number;
     });
     if (!ok) throw new HttpError(400, 'Invalid or expired link');
+    await audit(req, null, 'auth.password_reset', { target: `account ${ok}` });
     res.status(204).end();
   });
 
@@ -452,11 +485,10 @@ export function createApp(deps: AppDeps) {
   const caregiverAuthWith = (allowQueryToken: boolean) => async (req: Request, res: Response, next: NextFunction) => {
     const id = req.session.caregiverId;
     if (id) {
-      const { rows } = await q('SELECT id, email, name, phone, password_changed_at FROM caregivers WHERE id = $1', [id]);
+      const { rows } = await q('SELECT id, email, name, phone, role, password_changed_at FROM caregivers WHERE id = $1', [id]);
       // A password reset after this sign-in invalidates the session.
       if (rows[0] && pwStamp(rows[0].password_changed_at) === (req.session.pwAt ?? 0)) {
-        const { password_changed_at: _, ...c } = rows[0];
-        res.locals.caregiver = c;
+        res.locals.caregiver = publicAccount(rows[0]) satisfies Account;
         return next();
       }
     }
@@ -467,11 +499,21 @@ export function createApp(deps: AppDeps) {
     throw new HttpError(401, 'Not signed in');
   };
   const caregiverAuth = caregiverAuthWith(false);
-  const cg = (res: Response) => res.locals.caregiver as { id: number; email: string; name: string; phone: string | null };
+  const cg = (res: Response) => res.locals.caregiver as Account;
+
+  /** R4: account-role check; a wrong role gets 403 and an `access.denied` audit entry. */
+  const requireRole = (...roles: repo.AccountRole[]) => async (req: Request, res: Response, next: NextFunction) => {
+    if (roles.includes(cg(res).role)) return next();
+    await audit(req, res, 'access.denied', { target: `${req.method} ${req.originalUrl.split('?')[0].slice(0, 200)}`, outcome: 'denied' });
+    throw new HttpError(403, 'Your role cannot do this');
+  };
+  /** Watch data (read): caregivers and the watch's wearer. */
+  const VIEW = requireRole('caregiver', 'wearer');
+  /** Caregiver actions (locate, settings, contacts, sharing, integrations). */
+  const CARE = requireRole('caregiver');
 
   api.get('/auth/me', caregiverAuth, (_req, res) => {
-    const c = cg(res);
-    res.json({ caregiver: { id: c.id, email: c.email, name: c.name, phone: c.phone ?? null } });
+    res.json({ caregiver: publicAccount(cg(res)) });
   });
 
   // ---- caregiver data (ownership enforced; unassigned = 404) ----
@@ -482,39 +524,39 @@ export function createApp(deps: AppDeps) {
     return device;
   };
 
-  api.get('/devices', caregiverAuth, async (_req, res) => {
+  api.get('/devices', caregiverAuth, VIEW, async (_req, res) => {
     res.json({ devices: await repo.listDevices(q, cg(res).id) });
   });
-  api.get('/devices/:deviceId', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId', caregiverAuth, VIEW, async (req, res) => {
     res.json({ device: await ownedDevice(req, res) });
   });
-  api.get('/devices/:deviceId/events', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/events', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const limit = limitQuery.safeParse(req.query.limit);
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ events: await repo.listEvents(q, device.id, limit.data) });
   });
-  api.get('/devices/:deviceId/alerts', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/alerts', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const limit = limitQuery.safeParse(req.query.limit);
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ alerts: await repo.listAlerts(q, device.id, limit.data) });
   });
-  api.get('/devices/:deviceId/voice', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/voice', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const limit = limitQuery.safeParse(req.query.limit ?? 20);
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ exchanges: await repo.listVoice(q, device.id, limit.data) });
   });
 
-  api.get('/devices/:deviceId/vitals', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/vitals', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const limit = limitQuery.safeParse(req.query.limit);
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
     res.json({ vitals: await repo.listVitals(q, device.id, limit.data) });
   });
   // ---- on-demand location (caregiver): locate now, tracking sessions ----
-  api.get('/devices/:deviceId/location', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/location', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const limit = limitQuery.safeParse(req.query.limit ?? 100);
     if (!limit.success) throw new HttpError(400, 'Invalid limit');
@@ -525,26 +567,29 @@ export function createApp(deps: AppDeps) {
     bus.publish({ kind: 'location_state', deviceId, data: state });
     return state;
   };
-  api.post('/devices/:deviceId/location/locate', caregiverAuth, async (req, res) => {
+  api.post('/devices/:deviceId/location/locate', caregiverAuth, CARE, async (req, res) => {
     const device = await ownedDevice(req, res);
     await loc.requestLocate(q, device.id, cg(res).id, now());
+    await audit(req, res, 'location.locate', { deviceId: device.id });
     res.status(202).json({ state: await publishLocState(device.id) });
   });
-  api.post('/devices/:deviceId/location/track', caregiverAuth, async (req, res) => {
+  api.post('/devices/:deviceId/location/track', caregiverAuth, CARE, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = loc.trackBody.safeParse(req.body ?? {});
     if (!p.success) throw invalid(p.error);
     await loc.startTracking(q, device.id, cg(res).id, now(),
       p.data.interval_s ?? loc.TRACK_DEFAULT_INTERVAL_S, p.data.duration_s ?? loc.TRACK_DEFAULT_DURATION_S);
+    await audit(req, res, 'location.track_start', { deviceId: device.id });
     res.json({ state: await publishLocState(device.id) });
   });
-  api.delete('/devices/:deviceId/location/track', caregiverAuth, async (req, res) => {
+  api.delete('/devices/:deviceId/location/track', caregiverAuth, CARE, async (req, res) => {
     const device = await ownedDevice(req, res);
     await loc.stopTracking(q, device.id);
+    await audit(req, res, 'location.track_stop', { deviceId: device.id });
     res.json({ state: await publishLocState(device.id) });
   });
 
-  api.patch('/devices/:deviceId', caregiverAuth, async (req, res) => {
+  api.patch('/devices/:deviceId', caregiverAuth, CARE, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = patchDeviceBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
@@ -557,10 +602,11 @@ export function createApp(deps: AppDeps) {
     await q(`UPDATE devices SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [device.id, ...keys.map((k) => cols[k])]);
     const fresh = await repo.getDevice(q, device.id);
     bus.publish({ kind: 'device', deviceId: device.id, data: fresh });
+    await audit(req, res, 'device.update', { deviceId: device.id, target: keys.join(',') });
     res.json({ device: fresh });
   });
 
-  api.post('/alerts/:alertId/acknowledge', caregiverAuth, async (req, res) => {
+  api.post('/alerts/:alertId/acknowledge', caregiverAuth, CARE, async (req, res) => {
     const id = Number(req.params.alertId);
     const alert = Number.isInteger(id) ? await repo.getAlert(q, id) : null;
     if (!alert || !(await repo.caregiverOwnsDevice(q, cg(res).id, alert.device_id))) throw new HttpError(404, 'Alert not found');
@@ -573,8 +619,25 @@ export function createApp(deps: AppDeps) {
     if (upd.rows[0]) {
       bus.publish({ kind: 'alert', deviceId: fresh.device_id, data: fresh });
       bus.publish({ kind: 'device', deviceId: fresh.device_id, data: await repo.getDevice(q, fresh.device_id) });
+      await audit(req, res, 'alert.acknowledge', { deviceId: fresh.device_id, target: `alert ${id} (${fresh.type})` });
     }
     res.json({ alert: fresh });
+  });
+
+  // ---- wearer: SOS from the app (same path as a watch SOS: alert, SMS, push) ----
+  api.post('/devices/:deviceId/sos', caregiverAuth, requireRole('wearer'), limiter.limit('app-sos', (_req, res) => String(cg(res).id), 5, 60_000), async (req, res) => {
+    const device = await ownedDevice(req, res);
+    const r = await ingest(device.id, { event_id: crypto.randomUUID(), type: 'SOS', ts: now().toISOString() }, 'app');
+    await audit(req, res, 'sos.app', { deviceId: device.id });
+    res.status(r.status).json(r.body);
+  });
+
+  // ---- admin: audit log ----
+  api.get('/admin/audit', caregiverAuth, requireRole('admin'), async (req, res) => {
+    const p = auditQuery.safeParse(req.query);
+    if (!p.success) throw invalid(p.error);
+    const { limit, action, from, to } = p.data;
+    res.json({ entries: await repo.listAudit(q, { limit, action, from: from ? new Date(from) : undefined, to: to ? new Date(to) : undefined }) });
   });
 
   // ---- MCP integrations (remote MCP servers the voice assistant may use; secrets never returned) ----
@@ -584,30 +647,33 @@ export function createApp(deps: AppDeps) {
     if (!row) throw new HttpError(404, 'Server not found');
     return row;
   };
-  api.get('/devices/:deviceId/mcp/servers', caregiverAuth, mcpOn, async (req, res) => {
+  api.get('/devices/:deviceId/mcp/servers', caregiverAuth, CARE, mcpOn, async (req, res) => {
     const device = await ownedDevice(req, res);
     res.json({ servers: await mcp.listServers(device.id) });
   });
-  api.post('/devices/:deviceId/mcp/servers', caregiverAuth, mcpOn, async (req, res) => {
+  api.post('/devices/:deviceId/mcp/servers', caregiverAuth, CARE, mcpOn, async (req, res) => {
     const device = await ownedDevice(req, res);
     const p = serverBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
-    res.status(201).json({ server: await mcp.createServer(device.id, cg(res).id, p.data) });
+    const server = await mcp.createServer(device.id, cg(res).id, p.data);
+    await audit(req, res, 'integration.add', { deviceId: device.id });
+    res.status(201).json({ server });
   });
-  api.patch('/mcp/servers/:serverId', caregiverAuth, mcpOn, async (req, res) => {
+  api.patch('/mcp/servers/:serverId', caregiverAuth, CARE, mcpOn, async (req, res) => {
     const row = await ownedServer(req, res);
     const p = serverPatch.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
     res.json({ server: await mcp.updateServer(row, p.data) });
   });
-  api.delete('/mcp/servers/:serverId', caregiverAuth, mcpOn, async (req, res) => {
+  api.delete('/mcp/servers/:serverId', caregiverAuth, CARE, mcpOn, async (req, res) => {
     await mcp.deleteServer(await ownedServer(req, res));
+    await audit(req, res, 'integration.remove', { target: `server ${Number(req.params.serverId)}` });
     res.status(204).end();
   });
-  api.post('/mcp/servers/:serverId/refresh', caregiverAuth, mcpOn, async (req, res) => {
+  api.post('/mcp/servers/:serverId/refresh', caregiverAuth, CARE, mcpOn, async (req, res) => {
     res.json({ server: await mcp.refresh(await ownedServer(req, res)) });
   });
-  api.patch('/mcp/tools/:toolId', caregiverAuth, mcpOn, async (req, res) => {
+  api.patch('/mcp/tools/:toolId', caregiverAuth, CARE, mcpOn, async (req, res) => {
     const p = toolPatch.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
     const tool = await mcp.updateTool(cg(res).id, Number(req.params.toolId), p.data);
@@ -706,7 +772,7 @@ export function createApp(deps: AppDeps) {
     if (!p.success) throw invalid(p.error);
     const r = await pairingRequest(p.data.hardware_id, p.data.secret);
     if (!r || !isPending(r, now())) throw new HttpError(410, 'Pairing expired');
-    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY unset)');
+    if (!config.voice?.apiKey) throw new HttpError(503, 'Voice assistant not configured (OPENROUTER_API_KEY or GEMINI_API_KEY unset)');
     const digits = String(r.code).split('').join(', ');
     let audio: Buffer;
     try {
@@ -765,7 +831,7 @@ export function createApp(deps: AppDeps) {
     }
   };
 
-  api.post('/devices/pair', caregiverAuth, limiter.limit('pair-claim-cg', cgKey, 10, TEN_MIN), limiter.limit('pair-claim-ip', (req) => req.ip, 30, TEN_MIN), async (req, res) => {
+  api.post('/devices/pair', caregiverAuth, CARE, limiter.limit('pair-claim-cg', cgKey, 10, TEN_MIN), limiter.limit('pair-claim-ip', (req) => req.ip, 30, TEN_MIN), async (req, res) => {
     const p = pairDeviceBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
     const t = now();
@@ -785,6 +851,7 @@ export function createApp(deps: AppDeps) {
     if (!claimed) throw new HttpError(404, 'Code not found or expired');
     const device = await repo.getDevice(q, deviceId);
     bus.publish({ kind: 'access', deviceId, data: null });
+    await audit(req, res, 'device.pair', { deviceId });
     res.status(201).json({ device });
   });
 
@@ -797,26 +864,30 @@ export function createApp(deps: AppDeps) {
     return (await repo.getDevice(q, id))!;
   };
 
-  api.delete('/devices/:deviceId', caregiverAuth, async (req, res) => {
+  api.delete('/devices/:deviceId', caregiverAuth, CARE, async (req, res) => {
     const device = await ownerDevice(req, res);
     const t = now();
     // Unpair: the watch's tokens stop working (it gets 401 and pairs again); history is kept.
     await tx(db, async (tq) => {
       await tq('UPDATE device_tokens SET revoked_at = $2 WHERE device_id = $1 AND revoked_at IS NULL', [device.id, t]);
+      const wearers = await tq("SELECT caregiver_id FROM caregiver_devices WHERE device_id = $1 AND role = 'wearer'", [device.id]);
       await tq('DELETE FROM caregiver_devices WHERE device_id = $1', [device.id]);
+      // The wearer login exists only for this watch.
+      for (const w of wearers.rows) await tq("DELETE FROM caregivers WHERE id = $1 AND role = 'wearer'", [w.caregiver_id]);
       await tq('DELETE FROM emergency_contacts WHERE device_id = $1', [device.id]);
       await tq('UPDATE device_invites SET revoked_at = $2 WHERE device_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL', [device.id, t]);
     });
     bus.publish({ kind: 'access', deviceId: device.id, data: null });
+    await audit(req, res, 'device.remove', { deviceId: device.id });
     res.status(204).end();
   });
 
   // ---- emergency contacts ----
-  api.get('/devices/:deviceId/contacts', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/contacts', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     res.json({ contacts: await repo.listContacts(q, device.id) });
   });
-  api.put('/devices/:deviceId/contacts', caregiverAuth, async (req, res) => {
+  api.put('/devices/:deviceId/contacts', caregiverAuth, CARE, async (req, res) => {
     const device = await ownerDevice(req, res);
     const p = contactsBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
@@ -826,17 +897,18 @@ export function createApp(deps: AppDeps) {
         await tq('INSERT INTO emergency_contacts (device_id, position, name, phone) VALUES ($1,$2,$3,$4)', [device.id, i, c.name, c.phone]);
       }
     });
+    await audit(req, res, 'contacts.update', { deviceId: device.id, target: `${p.data.contacts.length} contacts` });
     res.json({ contacts: await repo.listContacts(q, device.id) });
   });
 
   // ---- sharing ----
-  api.get('/devices/:deviceId/access', caregiverAuth, async (req, res) => {
+  api.get('/devices/:deviceId/access', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
     const role = (await repo.caregiverRole(q, cg(res).id, device.id))!;
     const { rows } = await q('SELECT c.id, c.name, c.email, cd.role FROM caregiver_devices cd JOIN caregivers c ON c.id = cd.caregiver_id WHERE cd.device_id = $1 ORDER BY c.id', [device.id]);
     const caregivers = rows
-      .map((r) => ({ id: r.id as number, name: r.name as string, email: r.email as string, role: r.role === 'caregiver' ? 'caregiver' : 'owner' }))
-      .sort((a, b) => (a.role === b.role ? a.id - b.id : a.role === 'owner' ? -1 : 1));
+      .map((r) => ({ id: r.id as number, name: r.name as string, email: r.email as string, role: repo.asRole(r.role) }))
+      .sort((a, b) => (ROLE_ORDER[a.role] - ROLE_ORDER[b.role]) || a.id - b.id);
     let invites: { id: number; email: string; expires_at: string }[] = [];
     if (role === 'owner') {
       const inv = await q('SELECT id, email, expires_at FROM device_invites WHERE device_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2 ORDER BY id',
@@ -846,7 +918,7 @@ export function createApp(deps: AppDeps) {
     res.json({ role, caregivers, invites });
   });
 
-  api.post('/devices/:deviceId/invites', caregiverAuth, limiter.limit('invite-cg', cgKey, 20, 3600_000), async (req, res) => {
+  api.post('/devices/:deviceId/invites', caregiverAuth, CARE, limiter.limit('invite-cg', cgKey, 20, 3600_000), async (req, res) => {
     const device = await ownerDevice(req, res);
     const p = inviteBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
@@ -867,18 +939,20 @@ export function createApp(deps: AppDeps) {
       });
       emailed = mailer.delivers;
     } catch (e) { console.error('[invite] mail failed:', (e as Error).message); }
+    await audit(req, res, 'invite.create', { deviceId: device.id, target: `invite ${ins.rows[0].id}` });
     res.status(201).json({ invite: { id: ins.rows[0].id, email, expires_at: expires.toISOString() }, code, link, emailed });
   });
 
-  api.delete('/invites/:inviteId', caregiverAuth, async (req, res) => {
+  api.delete('/invites/:inviteId', caregiverAuth, CARE, async (req, res) => {
     const id = Number(req.params.inviteId);
     const { rows } = Number.isInteger(id) ? await q('SELECT device_id FROM device_invites WHERE id = $1', [id]) : { rows: [] as any[] };
     if (!rows[0] || (await repo.caregiverRole(q, cg(res).id, rows[0].device_id)) !== 'owner') throw new HttpError(404, 'Invite not found');
     await q('UPDATE device_invites SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL', [id, now()]);
+    await audit(req, res, 'invite.revoke', { deviceId: rows[0].device_id, target: `invite ${id}` });
     res.status(204).end();
   });
 
-  api.post('/invites/accept', caregiverAuth, limiter.limit('invite-accept-cg', cgKey, 10, TEN_MIN), async (req, res) => {
+  api.post('/invites/accept', caregiverAuth, CARE, limiter.limit('invite-accept-cg', cgKey, 10, TEN_MIN), async (req, res) => {
     const p = acceptBody.safeParse(req.body);
     if (!p.success) throw invalid(p.error);
     const me = cg(res);
@@ -895,10 +969,11 @@ export function createApp(deps: AppDeps) {
       if (inv.accepted_by == null) await tq('UPDATE device_invites SET accepted_by = $2, accepted_at = $3 WHERE id = $1', [inv.id, me.id, t]);
     }).catch((e) => { if (e?.code !== '23505') throw e; });
     bus.publish({ kind: 'access', deviceId: inv.device_id, data: null });
+    await audit(req, res, 'invite.accept', { deviceId: inv.device_id, target: `invite ${inv.id}` });
     res.json({ device: await repo.getDevice(q, inv.device_id) });
   });
 
-  api.delete('/devices/:deviceId/caregivers/:caregiverId', caregiverAuth, async (req, res) => {
+  api.delete('/devices/:deviceId/caregivers/:caregiverId', caregiverAuth, CARE, async (req, res) => {
     const deviceId = String(req.params.deviceId);
     const me = cg(res).id;
     const target = Number(req.params.caregiverId);
@@ -910,13 +985,37 @@ export function createApp(deps: AppDeps) {
       ? await q('DELETE FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2 RETURNING caregiver_id', [target, deviceId])
       : { rows: [] as any[] };
     if (!d.rows[0]) throw new HttpError(404, 'Caregiver not found');
+    // A wearer login exists only for this watch: removing it deletes the account.
+    await q("DELETE FROM caregivers WHERE id = $1 AND role = 'wearer'", [target]);
     bus.publish({ kind: 'access', deviceId, data: null });
+    await audit(req, res, target === me ? 'access.leave' : 'access.remove', { deviceId, target: `account ${target}` });
     res.status(204).end();
   });
 
+  // ---- wearer login (created by the watch owner; sees the watch, can send SOS, cannot change anything) ----
+  api.post('/devices/:deviceId/wearer', caregiverAuth, CARE, limiter.limit('wearer-cg', cgKey, 10, 3600_000), async (req, res) => {
+    const device = await ownerDevice(req, res);
+    const p = wearerBody.safeParse(req.body);
+    if (!p.success) throw invalid(p.error);
+    const email = p.data.email.toLowerCase();
+    const has = await q("SELECT 1 FROM caregiver_devices WHERE device_id = $1 AND role = 'wearer'", [device.id]);
+    if (has.rows[0]) throw new HttpError(409, 'This watch already has a wearer login');
+    if ((await q('SELECT 1 FROM caregivers WHERE email = $1', [email])).rows[0]) throw new HttpError(409, 'Email already registered');
+    const hash = await bcrypt.hash(p.data.password, 10);
+    const id = await tx(db, async (tq) => {
+      const ins = await tq("INSERT INTO caregivers (email, name, password_hash, role) VALUES ($1,$2,$3,'wearer') RETURNING id", [email, p.data.name, hash]);
+      await tq("INSERT INTO caregiver_devices (caregiver_id, device_id, role) VALUES ($1,$2,'wearer')", [ins.rows[0].id, device.id]);
+      return ins.rows[0].id as number;
+    }).catch((e) => { if (e?.code === '23505') throw new HttpError(409, 'Email already registered'); throw e; });
+    bus.publish({ kind: 'access', deviceId: device.id, data: null });
+    await audit(req, res, 'wearer.create', { deviceId: device.id, target: `account ${id}` });
+    res.status(201).json({ wearer: { id, name: p.data.name, email, role: 'wearer' } });
+  });
+
   // ---- SSE ----
-  api.get('/stream', caregiverAuthWith(true), async (req, res) => {
+  api.get('/stream', caregiverAuthWith(true), VIEW, async (req, res) => {
     const caregiverId = cg(res).id;
+    const wearer = cg(res).role === 'wearer';
     let ids = new Set(await repo.caregiverDeviceIds(q, caregiverId));
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
@@ -929,6 +1028,8 @@ export function createApp(deps: AppDeps) {
         return;
       }
       if (!ids.has(m.deviceId)) return;
+      // Watch calls ring caregivers only: a wearer login cannot join the call socket.
+      if (m.kind === 'call' && wearer) return;
       res.write(`id: ${++seq}\nevent: ${m.kind}\ndata: ${JSON.stringify(m.data)}\n\n`);
     });
     const ping = setInterval(() => res.write(': ping\n\n'), 15_000);
