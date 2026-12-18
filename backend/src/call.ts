@@ -104,7 +104,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
         const loc = await repo.lastLocation(tq, deviceId);
         let content = `Bindu (${d.rows[0]?.name || deviceId}) tried to call you`;
         if (loc) content += `. Last known location: ${mapsLink(loc.lat, loc.lon)} (${loc.at})`;
-        // Emergency contacts, else the CAREGIVER_SMS_TO fallback.
+        // Emergency contacts, else linked accounts' phones, else the CAREGIVER_SMS_TO fallback.
         await repo.queueAlertSms(tq, a.rows[0].id, deviceId, content, o.caregiverSmsTo ?? '');
         return { ev, alertId: a.rows[0].id as number };
       });

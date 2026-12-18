@@ -58,6 +58,7 @@ The same React build wrapped with Capacitor 9 (`appId` `com.rayudu.bindu`, `webD
 
 1. Install Android Studio (JDK 21) and SDK platform **android-37** (`compileSdk` 37, min SDK 26).
 2. `npm run cap:sync` with `VITE_API_BASE` set, then `cd android; .\gradlew assembleDebug` → `android/app/build/outputs/apk/debug/app-debug.apk`, or `npm run cap:android` and Run on a USB-debugging phone.
+3. Release (production) APK: put the signing key at `android/keystore/bindu-release.jks` and its passwords in `android/keystore.properties` (`storeFile=../keystore/bindu-release.jks`, `storePassword`, `keyAlias=bindu`, `keyPassword`). Both are git-ignored: keep a backup, every update must use the same key. Then `.\gradlew assembleRelease` → `android/app/build/outputs/apk/release/app-release.apk` (shrunk with R8, signed v2). Without `keystore.properties` the release is unsigned.
 
 ### iOS (needs a Mac)
 

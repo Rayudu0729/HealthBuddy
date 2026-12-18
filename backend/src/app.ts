@@ -280,7 +280,7 @@ export function createApp(deps: AppDeps) {
           const age = b.fix_age_s !== undefined ? ` (GPS fix ${b.fix_age_s} s old)` : '';
           content += ` Location: ${mapsLink(b.lat, b.lon)}${age}`;
         }
-        // One SMS per emergency contact, else CAREGIVER_SMS_TO (fallback).
+        // One SMS per emergency contact, else per linked account phone, else CAREGIVER_SMS_TO (fallback).
         await repo.queueAlertSms(tq, a.rows[0].id, deviceId, content, config.caregiverSmsTo);
       } else if (CANCELS[b.type]) {
         const u = await tq(
@@ -846,7 +846,7 @@ export function createApp(deps: AppDeps) {
     res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'Content-Language': 'en' }).status(200).send(audio);
   });
 
-  // Numbers the watch may dial and accept modem (LTE) calls from: emergency contacts in order,
+  // Numbers the watch may dial and accept modem (LTE) calls from: emergency contacts in order, else linked accounts' phones,
   // else CAREGIVER_SMS_TO. POST because the LTE transport only sends POST.
   api.post('/device/call-numbers', deviceAuth, async (req, res) => {
     res.json({ numbers: await repo.smsRecipients(q, req.deviceId!, config.caregiverSmsTo) });

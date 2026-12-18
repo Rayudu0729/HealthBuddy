@@ -94,6 +94,18 @@ describe('device ingestion', () => {
     expect(d.status).toBe('online');
   });
 
+  it('with no emergency contacts, SMS goes to linked accounts with a phone before the server fallback', async () => {
+    await c.q("UPDATE caregivers SET phone = '+919800000072' WHERE email = 'a@x.io'");
+    const b = await c.addCaregiver('b@x.io', ['dev-a'], 'caregiver'); // no phone: skipped
+    expect(b.id).toBeGreaterThan(0);
+    await post(tokenA, ev('FALL'));
+    expect((await c.q('SELECT to_number FROM sms_outbox')).rows.map((r) => r.to_number)).toEqual(['+919800000072']);
+    // emergency contacts still win
+    await c.q("INSERT INTO emergency_contacts (device_id, position, name, phone) VALUES ('dev-a', 0, 'Ravi', '+919800000001')");
+    await post(tokenA, ev('SOS'));
+    expect((await c.q('SELECT to_number FROM sms_outbox ORDER BY id')).rows[1].to_number).toBe('+919800000001');
+  });
+
   it('FALL_CANCELLED cancels the open FALL without sending SMS again', async () => {
     await post(tokenA, ev('FALL'));
     await post(tokenA, ev('FALL_CANCELLED'));

@@ -110,10 +110,18 @@ export async function listContacts(q: Q, deviceId: string): Promise<{ name: stri
   return rows.map((r) => ({ name: r.name as string, phone: r.phone as string }));
 }
 
-/** SMS numbers for an alert of deviceId: its emergency contacts, else the server fallback (CAREGIVER_SMS_TO) if set. */
+/** SMS numbers for an alert of deviceId: its emergency contacts, else the phones of accounts linked
+ *  to it, else the server fallback (CAREGIVER_SMS_TO) if set. */
 export async function smsRecipients(q: Q, deviceId: string, fallback: string): Promise<string[]> {
   const phones = (await listContacts(q, deviceId)).map((c) => c.phone);
   if (phones.length) return phones;
+  const { rows } = await q(
+    `SELECT c.phone FROM caregiver_devices cd JOIN caregivers c ON c.id = cd.caregiver_id
+     WHERE cd.device_id = $1 AND c.phone IS NOT NULL AND c.phone <> '' ORDER BY c.id`,
+    [deviceId],
+  );
+  const linked = [...new Set(rows.map((r) => r.phone as string))];
+  if (linked.length) return linked;
   return fallback ? [fallback] : [];
 }
 
