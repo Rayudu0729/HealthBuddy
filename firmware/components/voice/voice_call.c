@@ -48,6 +48,14 @@ static int s_jhead, s_jcount;
 static bool s_jplaying;          // prefill reached
 static volatile bool s_jaccept;  // call active: keep incoming frames
 static uint32_t s_jdropped;
+// A late burst leaves extra frames queued for the rest of the call, because they are played at
+// the rate they arrive. Frames that stayed queued for a whole window are pure delay: remove them,
+// one per JTRIM_EVERY frames, each by fading into the next one. Untested values.
+#define JWINDOW         50       // 1 s
+#define JTRIM_EVERY     4
+static int s_jmin, s_jwin;       // lowest depth seen in this window, frames into it
+static int s_jtrim, s_jtrim_gap; // frames still to remove, frames since the last removal
+static uint32_t s_jtrimmed;
 static portMUX_TYPE s_jmux = portMUX_INITIALIZER_UNLOCKED;
 
 // Mic frames go out from their own task so a slow send drops a frame instead of stalling the
@@ -106,12 +114,21 @@ static void jitter_push(const void *frame)
     taskEXIT_CRITICAL(&s_jmux);
 }
 
+static void jitter_window_reset(void)
+{
+    s_jmin = JMAX;
+    s_jwin = s_jtrim = s_jtrim_gap = 0;
+}
+
 bool call_pop_frame(int16_t *out)
 {
+    static int16_t next[AUDIO_FRAME_SAMPLES];   // voice task only
     bool ok = false;
+    bool fade = false;
     taskENTER_CRITICAL(&s_jmux);
     if (!s_jplaying && s_jcount >= CONFIG_BINDU_CALL_JITTER_FRAMES) {
         s_jplaying = true;
+        jitter_window_reset();
     }
     if (s_jplaying) {
         if (s_jcount > 0) {
@@ -119,15 +136,32 @@ bool call_pop_frame(int16_t *out)
             s_jhead = (s_jhead + 1) % JMAX;
             s_jcount--;
             ok = true;
+            if (s_jtrim > 0 && ++s_jtrim_gap >= JTRIM_EVERY && s_jcount > 0) {
+                memcpy(next, s_jbuf[s_jhead], FRAME_BYTES);
+                s_jhead = (s_jhead + 1) % JMAX;
+                s_jcount--;
+                s_jtrim--;
+                s_jtrim_gap = 0;
+                s_jtrimmed++;
+                fade = true;
+            }
+            if (s_jcount < s_jmin) {
+                s_jmin = s_jcount;
+            }
+            if (++s_jwin >= JWINDOW) {
+                int extra = s_jmin - CONFIG_BINDU_CALL_JITTER_FRAMES;
+                jitter_window_reset();
+                s_jtrim = extra > 0 ? extra : 0;
+            }
         } else {
             s_jplaying = false;          // underrun: prefill again
         }
     }
     taskEXIT_CRITICAL(&s_jmux);
-    if (ok) {
+    if (fade) {
         for (int i = 0; i < AUDIO_FRAME_SAMPLES; i++) {
-            int32_t v = (int32_t)out[i] * CONFIG_BINDU_CALL_RX_GAIN_PCT / 100;
-            out[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+            out[i] = (int16_t)(((int32_t)out[i] * (AUDIO_FRAME_SAMPLES - i) + (int32_t)next[i] * i) /
+                               AUDIO_FRAME_SAMPLES);
         }
     }
     return ok;
@@ -138,16 +172,18 @@ void call_audio_reset(bool accept_frames)
     taskENTER_CRITICAL(&s_jmux);
     s_jhead = s_jcount = 0;
     s_jplaying = false;
+    jitter_window_reset();
     s_jaccept = accept_frames;
     taskEXIT_CRITICAL(&s_jmux);
     call_power_save(accept_frames);
     if (s_txq != NULL) {
         xQueueReset(s_txq);
     }
-    if (s_jdropped || s_tx_dropped) {
-        ESP_LOGI(TAG, "jitter buffer dropped %u frames, mic dropped %u frames",
-                 (unsigned)s_jdropped, (unsigned)s_tx_dropped);
+    if (s_jdropped || s_jtrimmed || s_tx_dropped) {
+        ESP_LOGI(TAG, "jitter buffer dropped %u frames, caught up %u frames, mic dropped %u frames",
+                 (unsigned)s_jdropped, (unsigned)s_jtrimmed, (unsigned)s_tx_dropped);
         s_jdropped = 0;
+        s_jtrimmed = 0;
         s_tx_dropped = 0;
     }
 }

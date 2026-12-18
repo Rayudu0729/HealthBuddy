@@ -562,6 +562,13 @@ static void call_tick(void)
             s_duck_until_us = now + CONFIG_BINDU_CALL_DUCK_HANG_MS * 1000LL;
         }
 #endif
+#ifdef CONFIG_BINDU_CALL_RX_GAIN_PCT
+        // After the duck check: boosted background noise must not mute the wearer.
+        for (int i = 0; i < AUDIO_FRAME_SAMPLES; i++) {
+            int32_t v = (int32_t)spk[i] * CONFIG_BINDU_CALL_RX_GAIN_PCT / 100;
+            spk[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+        }
+#endif
         audio_write(spk, AUDIO_FRAME_SAMPLES, 40);
     } else {
         audio_write(NULL, AUDIO_FRAME_SAMPLES, 40);   // keep TX latency constant

@@ -98,14 +98,14 @@ menu "Bindu voice, AI assistant and calls"
             range 0 20000
             default 400
             help
-                While the caregiver's voice plays louder than this, the mic is attenuated
+                While the caregiver's voice (before BINDU_CALL_RX_GAIN_PCT) is louder than this, the mic is attenuated
                 (half-duplex-ish). 0 = no ducking.
 
         config BINDU_CALL_DUCK_PCT
             int "Mic level while ducked (%)"
             depends on BINDU_CALL_ENABLE
             range 0 100
-            default 10
+            default 30
 
         config BINDU_CALL_DUCK_HANG_MS
             int "Keep ducking this long after far-end speech (ms)"
