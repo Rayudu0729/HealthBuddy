@@ -30,7 +30,7 @@ COM17 was the earlier computer's port; COM3 was verified on 13 November (board t
 | MPU-6050 | I2C 0x68; VCC 3V3, GND, SDA GPIO5 (D4), SCL GPIO6 (D5) | ±8 g, ~44 Hz filter, 100 Hz. Clone WHO_AM_I 0x74 accepted |
 | DRV2605L | I2C 0x5A, same SDA/SCL | ERM coin motor on OUT+/OUT-; EN high. Optional: if missing, buzzer only |
 | Active buzzer | D0 = GPIO1 (+), GND (-) | Active high (`BUZZER_ACTIVE_LEVEL` in `feedback.h`) |
-| SOS button | D1 = GPIO2 to GND | Internal pull-up; hold 1.5 s |
+| SOS button | D1 = GPIO2 to GND | Internal pull-up; hold 3 s |
 | CANCEL button | D2 = GPIO3 to GND | Internal pull-up; short press |
 
 I2C runs at 100 kHz with internal pull-ups on top of the breakout pull-ups.
@@ -40,8 +40,8 @@ I2C runs at 100 kHz with internal pull-ups on top of the breakout pull-ups.
 1. `idf.py -B build-demo build`, then `idf.py -p COMx flash monitor`.
 2. Wait for `Bindu ready` and the boot beep.
 3. **SOS:** hold SOS 1.5 s. Expect the SOS_CONFIRMED pattern, `ALERT SENT: SOS (queued for uplink)` and, with uplink configured, `SOS <id> delivered (HTTP 201)`.
-4. **Fall:** with the sensor strapped on, sit down low and drop the forearm hard onto a thick cushion, then rest (controlled movement; do not ask anyone to really fall). About 2 s after the impact the log shows `model: FALL` or `model: no fall` with its probability, plus `old rule: FALL` if the original rule (> 2.5 g, then 2 s still) agrees. Only the model raises the alert (`BINDU_FALL_USE_OLD_RULE` switches back). Tapping or dropping the bare sensor may be rejected; the model is untested on hardware ([ml/fall](../ml/fall/README.md)). On FALL: `Fall alert in 10 s - press CANCEL` with a tick per second.
-5. **Cancel:** CANCEL within 10 s: `Fall alert CANCELLED by user - nothing sent`; otherwise `ALERT SENT: FALL x.x g`. CANCEL after that (still ALERT mode) sends FALL_CANCELLED, closing the open fall alert on the dashboard. CANCEL after an SOS returns to DAY locally (nothing sent; the caregiver acknowledges on the dashboard). ALERT mode also ends after 10 min (logged).
+4. **Fall:** with the sensor strapped on, sit down low and drop the forearm hard onto a thick cushion, then rest (controlled movement; do not ask anyone to really fall). About 2 s after the impact the log shows `model: FALL` or `model: no fall` with its probability, plus `old rule: FALL` if the original rule (> 2.5 g, then 2 s still) agrees. Only the model raises the alert (`BINDU_FALL_USE_OLD_RULE` switches back). Tapping or dropping the bare sensor may be rejected; the model is untested on hardware ([ml/fall](../ml/fall/README.md)). On FALL: `Fall alert in 15 s - press CANCEL` with a tick per second.
+5. **Cancel:** CANCEL within 15 s: `Fall alert CANCELLED by user - nothing sent`; otherwise `ALERT SENT: FALL x.x g`. CANCEL after that (still ALERT mode) sends FALL_CANCELLED, closing the open fall alert on the dashboard. CANCEL after an SOS returns to DAY locally (nothing sent; the caregiver acknowledges on the dashboard). ALERT mode also ends after 10 min (logged).
 
 A second fall during the countdown is ignored; CANCEL outside a countdown is ignored; SOS during a countdown overrides it.
 

@@ -19,6 +19,8 @@ Status: Fall + SOS demonstrated on the bench (2 Dec, demo10). Obstacle warning, 
 
 Wiring reference: [bench-wiring-full.svg](../../docs/bench-wiring-full.svg). Pin-check diagnostic: `firmware/diagnostics/pin-check` (beeps D0, logs D1/D2, checks SDA/SCL pull-ups, scans I²C).
 
+- 18 Dec (Phase-2 R1, code only, not built here: no ESP-IDF on this PC): SOS hold 1.5 s -> 3 s, fall cancel window 10 s -> 15 s. The demo10 timings above are the old values.
+
 ## Open
 
 - SOS line reads LOW ~0.9 s after boot (possible stuck button).

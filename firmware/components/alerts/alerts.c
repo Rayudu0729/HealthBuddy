@@ -1,7 +1,7 @@
 // Alert flow:
-//   FALL -> ALERT mode, 10 s cancel window with a countdown tick each second.
+//   FALL -> ALERT mode, 15 s cancel window with a countdown tick each second.
 //           CANCEL inside the window = nothing sent; window expiry = send.
-//   SOS (already held 1.5 s by the buttons module) -> confirm pattern, send now.
+//   SOS (already held 3 s by the buttons module) -> confirm pattern, send now.
 //   CANCEL after a FALL was sent (still in ALERT mode) -> FALL_CANCELLED, so the
 //           backend closes the open fall alert.
 //   CANCEL after an SOS -> back to DAY locally, nothing sent (SOS is deliberate;
@@ -25,7 +25,7 @@
 
 static const char *TAG = "alerts";
 
-#define FALL_CANCEL_WINDOW_S 10
+#define FALL_CANCEL_WINDOW_S 15
 #define TICK_PERIOD_MS       1000
 #define ALERT_MAX_S          600   // auto-return to DAY after 10 min in ALERT
 
