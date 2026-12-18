@@ -103,12 +103,14 @@ export default function SettingsPage() {
             </li>
           ))}
         </ul>
-        <Link to="/watches/add" className={btn('secondary', 'mt-3')}>
-          <Plus className="size-5" aria-hidden />
-          {t('pair.add')}
-        </Link>
+        {caregiver?.role !== 'wearer' && (
+          <Link to="/watches/add" className={btn('secondary', 'mt-3')}>
+            <Plus className="size-5" aria-hidden />
+            {t('pair.add')}
+          </Link>
+        )}
       </Card>
-      <Integrations devices={devices} />
+      {caregiver?.role !== 'wearer' && <Integrations devices={devices} />}
       <Card>
         <CardTitle icon={Info}>{t('settings.about')}</CardTitle>
         <p className="text-muted">{t('settings.aboutText')}</p>

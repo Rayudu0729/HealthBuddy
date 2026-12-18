@@ -302,6 +302,54 @@ function CopyField({ label, value }: { label: string; value: string }) {
   )
 }
 
+const ROLE_LABEL: Record<string, string> = { owner: 'share.roleOwner', caregiver: 'share.roleCaregiver', wearer: 'share.roleWearer' }
+
+/** Owner only (R4): a login for the person wearing the watch. It sees this watch and can send SOS, nothing else. */
+function WearerLoginForm({ deviceId, onAdded }: { deviceId: string; onAdded: () => Promise<void> }) {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setErr(null)
+    try {
+      await api.addWearer(deviceId, { name: name.trim(), email: email.trim(), password })
+      setName('')
+      setEmail('')
+      setPassword('')
+      await onAdded()
+    } catch (x) {
+      setErr(apiErrorText(x, t, { 409: t('share.wearerExists') }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="mt-4 border-t border-line pt-4">
+      <h4 className="font-semibold">{t('share.wearerLogin')}</h4>
+      <p className="text-sm text-muted">{t('share.wearerHelp')}</p>
+      <Field label={t('share.wearerName')}>
+        {(p) => <input {...p} className={INPUT} required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />}
+      </Field>
+      <Field label={t('share.wearerEmail')}>
+        {(p) => <input {...p} className={INPUT} type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />}
+      </Field>
+      <Field label={t('share.wearerPassword')} hint={t('share.wearerPasswordHint')}>
+        {(p) => <input {...p} className={INPUT} type="password" required minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+      </Field>
+      <button type="submit" className={btn('primary', 'mt-3')} disabled={busy}>
+        {busy ? <Spinner /> : <Plus className="size-5" aria-hidden />}
+        {t('share.addWearer')}
+      </button>
+      <FormError message={err} />
+    </form>
+  )
+}
+
 /** Who can see this watch; owner invites / revokes / removes, others can leave. */
 export function SharingCard({ device, access, onChanged }: { device: Device; access: Access; onChanged: () => Promise<void> }) {
   const { t } = useTranslation()
@@ -379,7 +427,7 @@ export function SharingCard({ device, access, onChanged }: { device: Device; acc
                   {c.name} {self && <span className="font-normal text-muted">{t('share.you')}</span>}
                 </span>
                 <span className="block truncate text-sm text-muted">
-                  {c.email} · {t(c.role === 'owner' ? 'share.roleOwner' : 'share.roleCaregiver')}
+                  {c.email} · {t(ROLE_LABEL[c.role] ?? 'share.roleCaregiver')}
                 </span>
               </span>
               {owner && !self && c.role !== 'owner' && (
@@ -431,6 +479,7 @@ export function SharingCard({ device, access, onChanged }: { device: Device; acc
               <CopyField label={t('share.link')} value={created.link} />
             </div>
           )}
+          {!access.caregivers.some((c) => c.role === 'wearer') && <WearerLoginForm deviceId={device.id} onAdded={onChanged} />}
         </>
       )}
       <FormError message={err} />

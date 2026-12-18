@@ -6,7 +6,8 @@ export class FakeSmsAdapter implements SmsAdapter {
   sent: { to: string; content: string; requestId: string }[] = [];
   async send(msg: { to: string; content: string; requestId: string }) {
     this.sent.push(msg);
-    console.log(`[fake-sms] to=${msg.to} "${msg.content}"`);
+    // Logs never carry the full phone number or the location link (R4).
+    console.log(`[fake-sms] to=${maskPhone(msg.to)} "${redactLocation(msg.content)}"`);
   }
 }
 
@@ -24,3 +25,8 @@ export class HttpSmsAdapter implements SmsAdapter {
 
 /** Google Maps link for a location (6 decimals ~ 0.1 m). */
 export const mapsLink = (lat: number, lon: number) => `https://maps.google.com/?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+
+/** "+919876543210" -> "+91******3210" for logs. */
+export const maskPhone = (p: string) => (p.length > 6 ? p.slice(0, 3) + '*'.repeat(p.length - 7) + p.slice(-4) : '***');
+/** Drops map links / coordinates from text before it is logged. */
+export const redactLocation = (s: string) => s.replace(/https?:\/\/\S*maps\S*/gi, '[location]').replace(/-?\d{1,3}\.\d{3,},\s*-?\d{1,3}\.\d{3,}/g, '[location]');

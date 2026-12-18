@@ -56,13 +56,47 @@ export async function caregiverOwnsDevice(q: Q, caregiverId: number, deviceId: s
   return rows.length > 0;
 }
 
-export type Role = 'owner' | 'caregiver';
+export type Role = 'owner' | 'caregiver' | 'wearer';
+/** Account-wide role (caregivers.role). */
+export type AccountRole = 'caregiver' | 'wearer' | 'admin';
+export const asAccountRole = (v: unknown): AccountRole => (v === 'wearer' || v === 'admin' ? v : 'caregiver');
+export const asRole = (v: unknown): Role => (v === 'caregiver' || v === 'wearer' ? v : 'owner');
 
-/** Caller's role on the device, or null when not one of its caregivers. */
+/** Caller's role on the device, or null when not linked to it. */
 export async function caregiverRole(q: Q, caregiverId: number, deviceId: string): Promise<Role | null> {
   const { rows } = await q('SELECT role FROM caregiver_devices WHERE caregiver_id = $1 AND device_id = $2', [caregiverId, deviceId]);
   if (!rows[0]) return null;
-  return rows[0].role === 'caregiver' ? 'caregiver' : 'owner';
+  return asRole(rows[0].role);
+}
+
+/** True for the watch's owner or caregivers (not its wearer): may call, locate, change settings. */
+export async function caregiverCanCare(q: Q, caregiverId: number, deviceId: string) {
+  const role = await caregiverRole(q, caregiverId, deviceId);
+  return role === 'owner' || role === 'caregiver';
+}
+
+// ---- audit log (R4) ----
+export interface AuditEntry {
+  actor?: { id: number; email: string; role: AccountRole } | null;
+  action: string; deviceId?: string | null; target?: string | null; outcome?: 'ok' | 'denied' | 'failed'; ip?: string | null;
+}
+export async function writeAudit(q: Q, e: AuditEntry, at = new Date()) {
+  await q('INSERT INTO audit_log (at, actor_id, actor_email, actor_role, action, device_id, target, outcome, ip) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [at, e.actor?.id ?? null, e.actor?.email ?? null, e.actor?.role ?? null, e.action, e.deviceId ?? null, e.target ?? null, e.outcome ?? 'ok', e.ip ?? null]);
+}
+export async function listAudit(q: Q, f: { limit: number; action?: string; from?: Date; to?: Date }) {
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (f.action) { args.push(f.action); where.push(`action = $${args.length}`); }
+  if (f.from) { args.push(f.from); where.push(`at >= $${args.length}`); }
+  if (f.to) { args.push(f.to); where.push(`at <= $${args.length}`); }
+  args.push(f.limit);
+  const { rows } = await q(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY at DESC, id DESC LIMIT $${args.length}`, args);
+  return rows.map((r) => ({
+    id: r.id as number, at: iso(r.at), actor_id: num(r.actor_id), actor_email: (r.actor_email as string | null) ?? null,
+    actor_role: (r.actor_role as string | null) ?? null, action: r.action as string, device_id: (r.device_id as string | null) ?? null,
+    target: (r.target as string | null) ?? null, outcome: r.outcome as string, ip: (r.ip as string | null) ?? null,
+  }));
 }
 
 /** Emergency contacts in SMS order. */

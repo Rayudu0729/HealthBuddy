@@ -9,6 +9,7 @@ import { AppSplash } from './components/brand/Loader'
 import { Stagger } from './components/ui'
 import { LiveProvider } from './live'
 import AddWatchPage from './pages/AddWatchPage'
+import AdminPage from './pages/AdminPage'
 import AlertsPage from './pages/AlertsPage'
 import DeviceList from './pages/DeviceList'
 import DevicePage from './pages/DevicePage'
@@ -27,6 +28,7 @@ function Backdrop() {
 
 function Shell() {
   const location = useLocation()
+  const { caregiver } = useAuth()
   return (
     <LiveProvider>
       <CallProvider>
@@ -44,7 +46,7 @@ function Shell() {
                   <Route path="/alerts" element={<AlertsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/devices/:deviceId" element={<DevicePage />} />
-                  <Route path="/watches/add" element={<AddWatchPage />} />
+                  {caregiver?.role !== 'wearer' && <Route path="/watches/add" element={<AddWatchPage />} />}
                   {/* an invite link opened while signed out shows Login first; the URL is kept, so it lands here after sign-in */}
                   <Route path="/invite" element={<InvitePage />} />
                   <Route path="/reset-password" element={<Navigate to="/" replace />} />
@@ -72,7 +74,8 @@ export default function App({ ready = true }: { ready?: boolean }) {
   return (
     <>
       <Backdrop />
-      {!booting && (caregiver ? <Shell /> : <Login />)}
+      {/* admins get the audit log only: no watch, health or location data */}
+      {!booting && (caregiver ? caregiver.role === 'admin' ? <AdminPage /> : <Shell /> : <Login />)}
       <AppSplash show={booting} />
     </>
   )

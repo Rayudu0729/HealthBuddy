@@ -39,7 +39,7 @@ export interface DeviceEvent {
   type: string
   value: number | null
   mode: string | null
-  source: 'device' | 'simulated'
+  source: 'device' | 'simulated' | 'app'
   device_ts: string | null
   received_at: string
   /** GPS location the watch attached (SOS / FALL with a fix < 10 min old), else null */
@@ -59,7 +59,7 @@ export interface Alert {
   event_id: string
   type: 'SOS' | 'FALL' | 'STRAP_OPEN' | 'MISSED_CALL'
   value: number | null
-  source: 'device' | 'simulated'
+  source: 'device' | 'simulated' | 'app'
   state: 'open' | 'acknowledged' | 'cancelled'
   created_at: string
   acknowledged_at: string | null
@@ -129,6 +129,24 @@ export interface Caregiver {
   name: string
   /** E.164; null for accounts created before sign-up existed */
   phone?: string | null
+  /** account role (R4); missing on older servers = caregiver */
+  role?: AccountRole
+}
+
+/** caregiver: signs up, follows watches; wearer: login made by a watch owner, sees that watch only; admin: audit log only. */
+export type AccountRole = 'caregiver' | 'wearer' | 'admin'
+
+export interface AuditEntry {
+  id: number
+  at: string
+  actor_id: number | null
+  actor_email: string | null
+  actor_role: string | null
+  action: string
+  device_id: string | null
+  target: string | null
+  outcome: 'ok' | 'denied' | 'failed'
+  ip: string | null
 }
 
 /** Emergency contact for SMS alerts, in sending order. */
@@ -137,7 +155,7 @@ export interface Contact {
   phone: string
 }
 
-export type DeviceRole = 'owner' | 'caregiver'
+export type DeviceRole = 'owner' | 'caregiver' | 'wearer'
 
 export interface Invite {
   id: number

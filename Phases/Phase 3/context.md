@@ -15,6 +15,8 @@ Status: implemented with tests; deployed to pocket-k3s (https://bindu.rayududev.
 - 13 Dec: FCM push for SOS / FALL / STRAP_OPEN / MISSED_CALL alerts and BATTERY_LOW events to the watch owner and every caregiver (best-effort; SMS stays primary), invalid tokens removed, Android channel `bindu_alerts`. App id is now `com.rayudu.bindu`. Deployed with FCM enabled; debug APK built.
 - Tests: backend 119/119 (pg-mem), app 61/61. `npm run simulate` sends labelled simulated events.
 
+- 18 Dec (Phase-2 R4): account roles caregiver / wearer (login made by the watch owner) / admin (`npm run set-role`); wrong role -> 403 + audit entry; per-IP API rate limit (`RATE_LIMIT_PER_MIN`, 300) plus login and /events limits -> 429; audit log (`GET /admin/audit`, admin page in the app); wearer SOS from the app; fake-SMS log masks phone and location. Seed adds wearer@ / admin@bindu.local. Tests: backend 151/151, app 75/75. Not deployed.
+
 ## Open
 
 - Session cookie needs `secure` behind HTTPS; SSE reconnect after API restart untested.

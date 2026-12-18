@@ -3,6 +3,7 @@ import { apiUrl, getToken, isNative, setToken } from './platform'
 import type {
   Access,
   Alert,
+  AuditEntry,
   Caregiver,
   Contact,
   CreatedInvite,
@@ -112,6 +113,14 @@ export const api = {
   acceptInvite: (code: string) => req<{ device: Device }>('/invites/accept', { method: 'POST', body: JSON.stringify({ code }) }),
   removeCaregiver: (id: string, caregiverId: number | string) =>
     req<void>(`/devices/${encodeURIComponent(id)}/caregivers/${encodeURIComponent(String(caregiverId))}`, { method: 'DELETE' }),
+  addWearer: (id: string, body: { name: string; email: string; password: string }) =>
+    req<{ wearer: { id: number; name: string; email: string } }>(`/devices/${encodeURIComponent(id)}/wearer`, { method: 'POST', body: JSON.stringify(body) }),
+  sos: (id: string) => req<{ event: DeviceEvent; alert: Alert | null }>(`/devices/${encodeURIComponent(id)}/sos`, { method: 'POST' }),
+  audit: (f: { action?: string; from?: string; to?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v))
+    return req<{ entries: AuditEntry[] }>(`/admin/audit${qs.size ? '?' + qs : ''}`)
+  },
   acknowledge: (alertId: number) =>
     req<{ alert: Alert }>(`/alerts/${alertId}/acknowledge`, { method: 'POST' }),
   mcpServers: (deviceId: string) =>

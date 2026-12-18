@@ -2,6 +2,7 @@ import { ChevronRight, Clock, Plus, Watch } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth'
 import { useCall } from '../call'
 import { AlertBanner, AlertStack, isCritical } from '../components/AlertBanner'
 import { Battery } from '../components/Battery'
@@ -20,11 +21,13 @@ export default function DeviceList() {
   const navigate = useNavigate()
   const now = useNow()
   const callBusy = call.status !== 'idle' && call.status !== 'ended'
+  // A wearer login sees its own watch only: no add, no acknowledge / call banners.
+  const wearer = useAuth().caregiver?.role === 'wearer'
   // Emergencies across all watches go first, newest on top.
-  const critical = alerts
+  const critical = wearer ? [] : alerts
     .filter((a) => a.state === 'open' && isCritical(a))
     .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
-  const addWatch = (
+  const addWatch = wearer ? undefined : (
     <Link to="/watches/add" className={btn('primary')}>
       <Plus className="size-5" aria-hidden />
       {t('pair.add')}

@@ -281,7 +281,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
       const token = url.searchParams.get('access_token');
       const c = token ? await caregiverByToken(q, token) : null;
       if (!c) return { status: 401, text: 'Unauthorized' };
-      if (!deviceId || !(await repo.caregiverOwnsDevice(q, c.id, deviceId))) return { status: 404, text: 'Not Found' };
+      if (!deviceId || !(await repo.caregiverCanCare(q, c.id, deviceId))) return { status: 404, text: 'Not Found' };
       return { ws: null as unknown as WebSocket, role: 'caregiver', deviceId, caregiverId: c.id, alive: true };
     }
     // Caregiver: session cookie + ?device=<id>. Reject foreign origins (cross-site WebSocket hijacking).
@@ -293,7 +293,7 @@ export function attachCallServer(server: Server, o: CallOptions) {
     await new Promise<void>((resolve) => o.sessionMiddleware(req as any, {} as any, () => resolve()));
     const caregiverId = (req as any).session?.caregiverId as number | undefined;
     if (!caregiverId) return { status: 401, text: 'Unauthorized' };
-    if (!deviceId || !(await repo.caregiverOwnsDevice(q, caregiverId, deviceId))) return { status: 404, text: 'Not Found' };
+    if (!deviceId || !(await repo.caregiverCanCare(q, caregiverId, deviceId))) return { status: 404, text: 'Not Found' };
     return { ws: null as unknown as WebSocket, role: 'caregiver', deviceId, caregiverId, alive: true };
   }
 

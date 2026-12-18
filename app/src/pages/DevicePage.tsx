@@ -1,11 +1,14 @@
-import { BatteryCharging, ChevronLeft, Clock, History, Languages, ListTree, MapPin, MessageCircle, Phone } from 'lucide-react'
+import { BatteryCharging, ChevronLeft, Clock, History, Languages, ListTree, MapPin, MessageCircle, Phone, Siren } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth'
 import { useCall } from '../call'
 import { AlertBanner, AlertStack } from '../components/AlertBanner'
+import { apiErrorText, FormError } from '../components/AuthForms'
 import { BatteryGauge, BatterySkeleton, LOW_BATTERY } from '../components/Battery'
-import { Bone, PanelSkeleton } from '../components/brand/Loader'
+import { Bone, PanelSkeleton, Spinner } from '../components/brand/Loader'
 import { LanguageSelect } from '../components/LanguageSelect'
 import { LiveLocation } from '../components/LiveLocation'
 import { Location, LocationPreview } from '../components/Location'
@@ -14,6 +17,7 @@ import { WatchSettings } from '../components/WatchSettings'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
+import { api } from '../lib/api'
 import { computeStatus, fmtTime, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import type { Alert, DeviceEvent, ToolCallDetail, VoiceAction } from '../types'
@@ -81,6 +85,43 @@ function DeviceSkeleton() {
   )
 }
 
+/** Wearer login (R4): send SOS from the phone, same path as the watch button (alert, SMS, push). */
+function SosCard({ deviceId, className = '' }: { deviceId: string; className?: string }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function send() {
+    if (!window.confirm(t('sos.confirm'))) return
+    setBusy(true)
+    setErr(null)
+    try {
+      await api.sos(deviceId)
+      setSent(true)
+    } catch (x) {
+      setErr(apiErrorText(x, t, {}, t('sos.failed')))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className={className}>
+      <CardTitle icon={Siren}>{t('sos.title')}</CardTitle>
+      <p className="mb-3 text-muted">{t('sos.help')}</p>
+      <button className={btn('danger', 'min-h-14 w-full text-lg')} onClick={() => void send()} disabled={busy}>
+        {busy ? <Spinner /> : <Siren className="size-6" aria-hidden />}
+        {t('sos.button')}
+      </button>
+      {sent && (
+        <p role="status" className="mt-3 font-semibold text-ok-ink">
+          {t('sos.sent')}
+        </p>
+      )}
+      <FormError message={err} />
+    </Card>
+  )
+}
+
 const byTimeDesc = (a: string | null, b: string | null) => (Date.parse(b ?? '') || 0) - (Date.parse(a ?? '') || 0)
 
 export default function DevicePage() {
@@ -89,6 +130,8 @@ export default function DevicePage() {
   const { devices, events, alerts, voices, vitals, fixes, locationStates, loaded, error, refresh, upsertAlert, upsertDevice, setLocationState } = useLive()
   const call = useCall()
   const now = useNow()
+  // Wearer login (R4): sees the watch, can send SOS; no calls, acknowledge, locate or settings (the API answers 403).
+  const wearer = useAuth().caregiver?.role === 'wearer'
   const devVoices = voices
     .filter((v) => v.device_id === deviceId)
     .sort((a, b) => byTimeDesc(a.created_at, b.created_at))
@@ -132,7 +175,7 @@ export default function DevicePage() {
       {device && (
         <>
           {/* Alerts first, never part of the staggered entrance. */}
-          <AlertStack items={open}>
+          <AlertStack items={wearer ? [] : open}>
             {(a) => <AlertBanner alert={a} onAcknowledged={upsertAlert} onCall={startCall} callBusy={callBusy} />}
           </AlertStack>
 
@@ -209,14 +252,18 @@ export default function DevicePage() {
               </div>
 
               <div className="contents lg:flex lg:flex-col lg:gap-5">
-                <Card className="order-1 lg:order-none">
-                  <CardTitle icon={Phone}>{t('call.title')}</CardTitle>
-                  <p className="mb-3 text-muted">{t('call.help')}</p>
-                  <button className={btn('primary', 'min-h-13 w-full text-lg')} onClick={startCall} disabled={callBusy}>
-                    <Phone className="size-5" aria-hidden />
-                    {callLabel}
-                  </button>
-                </Card>
+                {wearer ? (
+                  <SosCard deviceId={device.id} className="order-1 lg:order-none" />
+                ) : (
+                  <Card className="order-1 lg:order-none">
+                    <CardTitle icon={Phone}>{t('call.title')}</CardTitle>
+                    <p className="mb-3 text-muted">{t('call.help')}</p>
+                    <button className={btn('primary', 'min-h-13 w-full text-lg')} onClick={startCall} disabled={callBusy}>
+                      <Phone className="size-5" aria-hidden />
+                      {callLabel}
+                    </button>
+                  </Card>
+                )}
 
                 <Card className="order-3 lg:order-none">
                   <CardTitle
@@ -233,20 +280,30 @@ export default function DevicePage() {
 
                 <Card className="order-4 lg:order-none">
                   <CardTitle icon={MapPin}>{t('location.title')}</CardTitle>
-                  <LiveLocation
-                    deviceId={device.id}
-                    state={locationStates[device.id]}
-                    fixes={devFixes}
-                    fallback={located ? { lat: located.lat!, lon: located.lon!, fixAgeS: located.fix ?? null, at: located.at, what: located.what } : undefined}
-                    now={now}
-                    onState={setLocationState}
-                  />
+                  {wearer ? (
+                    located ? (
+                      <LocationPreview lat={located.lat} lon={located.lon} fixAgeS={located.fix ?? null} />
+                    ) : (
+                      <p className="text-muted">{t('sos.noLocation')}</p>
+                    )
+                  ) : (
+                    <LiveLocation
+                      deviceId={device.id}
+                      state={locationStates[device.id]}
+                      fixes={devFixes}
+                      fallback={located ? { lat: located.lat!, lon: located.lon!, fixAgeS: located.fix ?? null, at: located.at, what: located.what } : undefined}
+                      now={now}
+                      onState={setLocationState}
+                    />
+                  )}
                 </Card>
 
-                <Card className="order-8 lg:order-none">
-                  <CardTitle icon={Languages}>{t('watchLang.title')}</CardTitle>
-                  <LanguageSelect device={device} onSaved={upsertDevice} />
-                </Card>
+                {!wearer && (
+                  <Card className="order-8 lg:order-none">
+                    <CardTitle icon={Languages}>{t('watchLang.title')}</CardTitle>
+                    <LanguageSelect device={device} onSaved={upsertDevice} />
+                  </Card>
+                )}
 
                 <Card className="order-9 lg:order-none">
                   <CardTitle icon={MessageCircle}>{t('device.assistant')}</CardTitle>
@@ -271,7 +328,7 @@ export default function DevicePage() {
                   )}
                 </Card>
 
-                <WatchSettings device={device} onSaved={upsertDevice} className="order-10 lg:order-none" />
+                {!wearer && <WatchSettings device={device} onSaved={upsertDevice} className="order-10 lg:order-none" />}
               </div>
             </div>
           </Stagger>

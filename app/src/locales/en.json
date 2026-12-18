@@ -441,7 +441,16 @@
     "leaveConfirm": "Stop following {{name}}? You will no longer see its alerts.",
     "removeWatch": "Remove watch",
     "removeWatchHelp": "Unlinks the watch from everyone. It stops sending alerts until it is paired again. History is kept.",
-    "removeWatchConfirm": "Remove {{name}}? The watch stops sending alerts and must be paired again."
+    "removeWatchConfirm": "Remove {{name}}? The watch stops sending alerts and must be paired again.",
+    "roleWearer": "Wearer",
+    "wearerLogin": "Login for the wearer",
+    "wearerHelp": "Give the person wearing the watch their own login. They can see this watch and send SOS, but cannot change settings.",
+    "wearerName": "Wearer's name",
+    "wearerEmail": "Wearer's email",
+    "wearerPassword": "Password",
+    "wearerPasswordHint": "At least 8 characters. Tell it to the wearer in person.",
+    "addWearer": "Create wearer login",
+    "wearerExists": "This email is already registered, or the watch already has a wearer login."
   },
   "invite": {
     "title": "Accept invite",
@@ -453,5 +462,33 @@
     "notFound": "Invite not found or expired. Check that it was sent to {{email}}.",
     "submit": "Accept invite",
     "busy": "Accepting…"
+  },
+  "sos": {
+    "title": "Emergency SOS",
+    "help": "Sends an SOS alert to all caregivers and emergency contacts, like holding the watch button.",
+    "button": "Send SOS",
+    "confirm": "Send an SOS alert to your caregivers now?",
+    "sent": "SOS sent. Your caregivers are being alerted.",
+    "failed": "Could not send SOS. Hold the SOS button on the watch.",
+    "noLocation": "No location yet."
+  },
+  "admin": {
+    "title": "Audit log",
+    "help": "Critical actions with who, when and the result. Admins cannot see watch, health or location data.",
+    "action": "Action",
+    "allActions": "All actions",
+    "from": "From",
+    "to": "To",
+    "show": "Show",
+    "log": "Entries",
+    "empty": "No entries match.",
+    "by": "{{who}} ({{role}})",
+    "watch": "watch {{id}}",
+    "unknown": "unknown",
+    "outcome": {
+      "ok": "OK",
+      "denied": "Denied",
+      "failed": "Failed"
+    }
   }
 }
