@@ -18,11 +18,13 @@ menu "Bindu voice, AI assistant and calls"
             default 300
 
         config BINDU_AI_DOUBLE_TAP_MS
-            int "Max gap between two taps for a double-tap (ms)"
+            int "Max gap between taps for a double/triple-tap (ms)"
             range 200 1500
             default 500
             help
-                Double-tap = call the caregiver.
+                Double-tap = call the caregiver; triple-tap = talk to the assistant (listens
+                until the wearer stops speaking). A double-tap call is placed only after this
+                gap passes with no third tap, so it starts this much later.
 
         config BINDU_AI_HTTP_TIMEOUT_S
             int "/voice/ask HTTP timeout (s)"

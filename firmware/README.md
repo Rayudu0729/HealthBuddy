@@ -155,7 +155,8 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 
 **Call / AI button gestures** (SOS and CANCEL unchanged)
 - Idle: hold (>= 0.3 s) and speak, release to send to the assistant (max 15 s). Shorter taps ignored.
-- Idle: double-tap = call the caregiver (ringback tone until they accept).
+- Idle: triple-tap (each tap within 0.5 s) = talk to the assistant hands-free: a listening tone, then it records until you stop speaking (press again to send early). Untested on hardware.
+- Idle: double-tap = call the caregiver (ringback tone until they accept). The call starts 0.5 s after the second tap, once no third tap follows.
 - Incoming call (ringtone + haptic): press = accept. In ALERT mode the watch auto-answers after 5 s. If it stops ringing unanswered (caregiver hangs up or 30 s timeout), the watch publishes MISSED_CALL: two beeps + soft buzz and the cached `missed_call` prompt; the backend logs it.
 - Unanswered double-tap call (timeout or reject): error tone; the backend logs it and SMSes the caregiver "Bindu (<name>) tried to call you" (with a map link if a location is known). Wi-Fi calls only.
 

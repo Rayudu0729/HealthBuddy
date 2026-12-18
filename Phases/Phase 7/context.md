@@ -7,6 +7,7 @@ Status: deferred. Current plan is a forearm demo from parts on hand ([current-st
 - Audio firmware: INMP441/MAX98357A I2S, hold-to-talk AI, double-tap call, optional wake word. One mic/amp/speaker serves AI and caregiver web-app calls.
 - 17 Dec: caregiver calls dropped about 80 ms after accept (socket closed 1006). Fix in `voice_call.c`, code only: audio send timeout 20 → 200 ms (a timed-out send aborts the websocket), Wi-Fi power save off during calls. Next: build, flash and check a sustained call.
 - 17 Dec (later): caregiver voice quiet and choppy. Code only: call RX gain (300%), jitter prefill 6 / size 25, mic sent from a separate task. Next: build, flash, tune gain on the bench.
+- 17 Dec: triple-tap = assistant (listens until silence, reuses the wake-word VAD); double-tap call now waits 0.5 s for a possible third tap. Code only. OpenRouter credits are empty (402).
 - Battery ADC needs an external 2×100k divider. Back-pad GPIO numbers need checking on the board.
 - Night mode (SNTP, 22-06 IST) and optional light sleep (`tools/sdkconfig.sleep`) are coded and build; measure real current and check the MPU motion wake on hardware before relying on them.
 - MAX30102 and mini rocker switch ordered 6 Dec and received ([orders](../../docs/order-list-2026-12-04.md)).

@@ -7,7 +7,9 @@
 //
 // Call / AI button (BINDU_EVT_CALL_BUTTON edges from the buttons module):
 //   idle:     hold >= BINDU_AI_MIN_HOLD_MS = talk to the assistant (release sends, max
-//             BINDU_AI_MAX_RECORD_S); two short taps within BINDU_AI_DOUBLE_TAP_MS = call caregiver
+//             BINDU_AI_MAX_RECORD_S); three short taps (each within BINDU_AI_DOUBLE_TAP_MS) = talk
+//             to the assistant, listening until the wearer stops speaking; two short taps = call
+//             the caregiver, placed once BINDU_AI_DOUBLE_TAP_MS passes with no third tap
 //   ringing:  press = accept
 //   dialing / in call: press = hang up
 // SOS and CANCEL keep their own meaning (buttons / alerts modules).
@@ -82,6 +84,8 @@ static int64_t s_vad_last_voice_us, s_rec_start_us;
 // Button gesture state.
 static bool s_btn_held;               // press started the current hold recording
 static int64_t s_press_us, s_last_tap_us;
+static int s_taps;                 // short taps in the current run
+static int64_t s_dial_at_us;       // double-tap call waiting for a possible third tap (0 = none)
 static int64_t s_think_start_us = -1, s_think_end_us = -1;   // presses in here are dropped
 
 // AI follow-up.
@@ -411,7 +415,7 @@ static void rec_tick(void)
         if (s_vad_speech && now - s_vad_last_voice_us > CONFIG_BINDU_VAD_SILENCE_MS * 1000LL) {
             finish_recording(true);
         } else if (!s_vad_speech && now - s_rec_start_us > CONFIG_BINDU_VAD_NO_SPEECH_MS * 1000LL) {
-            ESP_LOGI(TAG, "no speech after wake word - cancelled");
+            ESP_LOGI(TAG, "no speech (wake word / triple-tap) - cancelled");
             finish_recording(false);
         }
     }
@@ -577,6 +581,45 @@ static void call_tick(void)
 
 // ---------------------------------------------------------------- dispatch
 
+static void clear_taps(void)
+{
+    s_taps = 0;
+    s_last_tap_us = 0;
+    s_dial_at_us = 0;
+}
+
+// A short tap pressed at press_us, released at release_us. 2 taps arm the caregiver call,
+// a 3rd within the window starts the assistant instead.
+static void on_tap(int64_t press_us, int64_t release_us)
+{
+    const int64_t win = CONFIG_BINDU_AI_DOUBLE_TAP_MS * 1000LL;
+    s_taps = (s_last_tap_us && press_us - s_last_tap_us < win) ? s_taps + 1 : 1;
+    s_last_tap_us = release_us;
+    if (s_taps >= 3) {
+        clear_taps();
+        ESP_LOGI(TAG, "triple-tap -> listening");
+        start_recording(REC_VAD);
+    } else if (s_taps == 2) {
+        s_dial_at_us = release_us + win;
+    }
+}
+
+// Called from the idle loop: place the double-tap call once no third tap came.
+static void dial_tick(void)
+{
+    int64_t now = esp_timer_get_time();
+    if (s_dial_at_us == 0 || now < s_dial_at_us) {
+        return;
+    }
+    // Not idle (or the loop was busy, e.g. a ring came in): drop it rather than call much later.
+    bool fire = s_state == ST_IDLE && now - s_dial_at_us < 1000000;
+    clear_taps();
+    if (fire) {
+        ESP_LOGI(TAG, "double-tap -> calling caregiver");
+        start_dial();
+    }
+}
+
 static void handle_button(bool pressed, int64_t t_us)
 {
     if (t_us >= s_think_start_us && t_us <= s_think_end_us) {
@@ -609,13 +652,8 @@ static void handle_button(bool pressed, int64_t t_us)
             s_press_us = t_us;
             s_btn_held = start_recording(REC_HOLD);
             if (!s_btn_held) {
-                // No audio: still detect a double-tap (it reports why calling fails).
-                if (s_last_tap_us && t_us - s_last_tap_us < CONFIG_BINDU_AI_DOUBLE_TAP_MS * 1000LL) {
-                    s_last_tap_us = 0;
-                    start_dial();
-                } else {
-                    s_last_tap_us = t_us;
-                }
+                // No audio: still count taps (a double-tap reports why calling fails).
+                on_tap(t_us, t_us);
             }
         }
         break;
@@ -628,15 +666,9 @@ static void handle_button(bool pressed, int64_t t_us)
             int64_t held_ms = (t_us - s_press_us) / 1000;
             if (held_ms < CONFIG_BINDU_AI_MIN_HOLD_MS) {
                 finish_recording(false);
-                if (s_last_tap_us && s_press_us - s_last_tap_us < CONFIG_BINDU_AI_DOUBLE_TAP_MS * 1000LL) {
-                    s_last_tap_us = 0;
-                    ESP_LOGI(TAG, "double-tap -> calling caregiver");
-                    start_dial();
-                } else {
-                    s_last_tap_us = t_us;
-                }
+                on_tap(s_press_us, t_us);
             } else {
-                s_last_tap_us = 0;
+                clear_taps();   // a hold after taps is a question, not a call
                 finish_recording(true);
             }
         }
@@ -750,7 +782,7 @@ static void voice_task(void *arg)
             wait = pdMS_TO_TICKS(250);
             break;
         default:
-            wait = pdMS_TO_TICKS(1000);
+            wait = pdMS_TO_TICKS(s_dial_at_us ? 20 : 1000);   // pending double-tap call: check often
             break;
         }
         if (xQueueReceive(s_queue, &it, wait) == pdTRUE) {
@@ -776,6 +808,7 @@ static void voice_task(void *arg)
             vitals_tick();
             break;
         default:
+            dial_tick();
             call_poll();   // opens the call socket once Wi-Fi is up
             break;
         }
