@@ -2,6 +2,9 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdio.h>
 
 #include "binduos.h"
 #include "i2c_bus.h"
@@ -36,6 +39,21 @@ static void log_memory(void *arg)
     if (lowest < MEM_LOW_KB) {
         ESP_LOGW(TAG, "internal RAM was nearly full");
     }
+
+    // Least free stack each task has had since boot (bytes). A task near 0 is about to overflow.
+    static const char *const tasks[] = { "alerts", "bindu_bus", "buttons", "fall_detect", "voice", "wakeword",
+                                         "call_tx", "prompts", "sync", "gps", "display", "feedback",
+                                         "power", "strap", "vitals", "obstacle", "blesetup" };
+    char line[256];
+    int len = 0;
+    for (size_t i = 0; i < sizeof(tasks) / sizeof(tasks[0]) && len < (int)sizeof(line); i++) {
+        TaskHandle_t h = xTaskGetHandle(tasks[i]);
+        if (h != NULL) {
+            len += snprintf(line + len, sizeof(line) - len, " %s=%u", tasks[i],
+                            (unsigned)uxTaskGetStackHighWaterMark(h));
+        }
+    }
+    ESP_LOGI(TAG, "stack free min:%s", len > 0 ? line : " none");
 }
 
 void app_main(void)

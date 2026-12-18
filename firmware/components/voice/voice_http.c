@@ -75,7 +75,8 @@ static ai_action_t parse_action(const char *s)
     return AI_ACTION_NONE;
 }
 
-// Reads a WAV body (max BINDU_AI_MAX_REPLY_KB) into PSRAM (falls back to internal RAM).
+// Reads a WAV body (max BINDU_AI_MAX_REPLY_KB) into PSRAM. No internal-RAM fallback: a large
+// reply there could starve SOS/TLS of internal RAM; a missing voice reply is the lesser failure.
 static esp_err_t read_wav(esp_http_client_handle_t c, int64_t content_len, uint8_t **out, size_t *out_len)
 {
     size_t cap = (size_t)CONFIG_BINDU_AI_MAX_REPLY_KB * 1024;
@@ -83,9 +84,6 @@ static esp_err_t read_wav(esp_http_client_handle_t c, int64_t content_len, uint8
         cap = (size_t)content_len;
     }
     uint8_t *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (buf == NULL) {
-        buf = malloc(cap);
-    }
     if (buf == NULL) {
         ESP_LOGE(TAG, "no memory for a %u byte reply", (unsigned)cap);
         return ESP_ERR_NO_MEM;
