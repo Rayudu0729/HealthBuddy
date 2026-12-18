@@ -1,13 +1,13 @@
 import { BellRing, ChevronDown, Globe, HeartPulse, Phone } from 'lucide-react'
-import { motion, useReducedMotionConfig } from 'motion/react'
+import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { apiErrorText, ForgotForm, FormError, FormNotice, INPUT, LinkButton, ResetForm, SignupForm } from '../components/AuthForms'
-import { MARK } from '../components/brand/geometry'
 import { Spinner } from '../components/brand/Loader'
 import { Logo } from '../components/brand/Logo'
+import { Scene } from '../components/brand/Scene'
 import { btn, EASE_OUT } from '../components/ui'
 import i18n, { currentLanguage, NATIVE_NAME, UI_LANGUAGES, type UiLanguage } from '../i18n'
 
@@ -16,24 +16,6 @@ const rise = (delay: number) => ({
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.4, ease: EASE_OUT, delay },
 })
-
-/** Oversized ghost of the mark behind the hero: the ring and pulse draw in once, slowly. */
-function HeroMark() {
-  const reduce = useReducedMotionConfig()
-  const draw = (delay: number) =>
-    reduce ? {} : { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 2.2, delay, ease: [0.65, 0, 0.35, 1] as const } }
-  return (
-    <svg
-      className="pointer-events-none absolute -right-36 -bottom-44 size-[22rem] opacity-70 lg:-right-40 lg:-bottom-40 lg:size-[44rem] lg:opacity-100"
-      viewBox="0 0 48 48"
-      aria-hidden="true"
-    >
-      <motion.path d={MARK.ring} fill="none" stroke="#ffffff" strokeOpacity="0.09" strokeWidth={MARK.ringW * 0.55} strokeLinecap="round" {...draw(0.2)} />
-      <motion.path d={MARK.pulse} fill="none" stroke="var(--color-gold-200)" strokeOpacity="0.24" strokeWidth={MARK.pulseW * 0.55} strokeLinecap="round" strokeLinejoin="round" {...draw(1.1)} />
-      <circle cx={MARK.cx} cy={MARK.cy} r={MARK.dotR} fill="#ffffff" fillOpacity="0.06" />
-    </svg>
-  )
-}
 
 /** Compact app-language picker for the sign-in screen (each language in its own script). */
 function LoginLanguage() {
@@ -137,39 +119,39 @@ export default function Login() {
 
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
-      <aside className="login-hero pt-safe relative isolate overflow-hidden text-white lg:flex lg:w-[44%] lg:flex-col lg:justify-between lg:p-12">
-        <HeroMark />
-        <div className="px-safe relative flex flex-col gap-5 pt-6 pb-8 lg:gap-0 lg:p-0">
-          <Logo variant="horizontal" size={44} tone="reverse" animated title="Bindu" className="self-start max-lg:h-9 max-lg:w-auto" />
-          <motion.p className="max-w-xs font-display text-2xl leading-snug font-medium tracking-[-0.01em] lg:hidden" {...rise(0.5)}>
+      <aside className="login-hero pt-safe relative isolate min-h-88 overflow-hidden lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:p-12">
+        <Scene className="absolute inset-x-0 bottom-12 -z-10 h-56 w-full lg:bottom-0 lg:h-[58%]" />
+        <div className="absolute inset-x-0 bottom-0 -z-20 h-14 bg-(--scene-hill-c) lg:hidden" aria-hidden="true" />
+        <div className="px-safe relative flex flex-col gap-4 pt-6 lg:gap-0 lg:p-0">
+          <Logo variant="horizontal" size={44} animated title="Bindu" className="self-start max-lg:h-9 max-lg:w-auto" />
+          <motion.p className="max-w-sm font-display text-2xl leading-snug font-semibold tracking-[-0.01em] lg:hidden" {...rise(0.5)}>
             {t('login.headline')}
           </motion.p>
+          <div className="mt-10 hidden max-w-lg lg:block">
+            <motion.span className="mb-5 block h-0.5 w-12 origin-left rounded-full bg-gold" aria-hidden="true" {...rise(0.6)} />
+            <motion.h2 className="text-display-lg" {...rise(0.65)}>
+              {t('login.headline')}
+            </motion.h2>
+            <ul className="mt-7 flex flex-col gap-3 text-lg">
+              {features.map(({ icon: I, text }, i) => (
+                <motion.li key={i} className="flex items-center gap-3.5" {...rise(0.8 + i * 0.08)}>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-on-primary">
+                    <I className="size-5" aria-hidden />
+                  </span>
+                  {text}
+                </motion.li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className="relative hidden max-w-md lg:block">
-          <motion.span className="mb-6 block h-0.5 w-12 origin-left rounded-full bg-gold-300" aria-hidden="true" {...rise(0.6)} />
-          <motion.h2 className="text-display-lg" {...rise(0.65)}>
-            {t('login.headline')}
-          </motion.h2>
-          <ul className="mt-10 flex flex-col gap-5 text-lg">
-            {features.map(({ icon: I, text }, i) => (
-              <motion.li key={i} className="flex items-center gap-4" {...rise(0.8 + i * 0.08)}>
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-gold-200 ring-1 ring-white/15">
-                  <I className="size-5" aria-hidden />
-                </span>
-                {text}
-              </motion.li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative hidden text-sm text-white/80 lg:block">{t('app.disclaimer')}</p>
       </aside>
 
-      <main className="px-safe relative flex flex-1 flex-col items-center pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] lg:justify-center lg:p-12">
-        <div className="flex w-full max-w-md justify-end lg:absolute lg:top-8 lg:right-12 lg:w-auto">
+      <main className="px-safe relative flex flex-1 flex-col items-center pt-0 pb-[max(2rem,env(safe-area-inset-bottom))] lg:justify-center lg:p-12">
+        <div className="px-safe absolute -top-[20.75rem] right-0 z-10 flex justify-end lg:top-8 lg:right-8">
           <LoginLanguage />
         </div>
         <motion.div
-          className="mt-6 w-full max-w-md rounded-card border border-line/80 bg-surface/85 p-6 shadow-card backdrop-blur-sm sm:p-8 lg:mt-0"
+          className="relative -mt-14 w-full max-w-md rounded-card border border-line/80 bg-surface p-6 shadow-card sm:p-8 lg:mt-0"
           {...rise(0.05)}
         >
           {/* Form swap: instant, then a short fade-in (no movement, so it suits reduced motion too). */}
@@ -190,7 +172,7 @@ export default function Login() {
             )}
           </motion.div>
         </motion.div>
-        <p className="mt-6 text-center text-sm text-muted lg:hidden">{t('app.disclaimer')}</p>
+        <p className="mt-6 text-center text-sm text-muted">{t('app.disclaimer')}</p>
       </main>
     </div>
   )

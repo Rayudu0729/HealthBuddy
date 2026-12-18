@@ -47,10 +47,10 @@ function SideIndicator() {
     <motion.span
       layoutId="side-indicator"
       transition={SPRING}
-      className="absolute inset-0 -z-10 rounded-xl bg-primary-soft ring-1 ring-primary/15"
+      className="absolute inset-0 -z-10 rounded-2xl bg-primary shadow-sm shadow-primary/25"
       aria-hidden="true"
     >
-      <span className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gold" />
+      <span className="absolute top-1/2 left-1.5 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gold-300" />
     </motion.span>
   )
 }
@@ -62,8 +62,8 @@ export function Sidebar() {
   const now = useNow()
   const totalOpen = devices.reduce((n, d) => n + openAlertCount(d, alerts), 0)
   const item = ({ isActive }: { isActive: boolean }) =>
-    `relative isolate flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold transition-transform duration-150 active:scale-[0.98] ${
-      isActive ? 'text-primary-ink' : 'text-muted hover:bg-sunken/70 hover:text-ink'
+    `relative isolate flex min-h-12 items-center gap-3 rounded-2xl px-4 font-semibold transition-transform duration-150 active:scale-[0.98] ${
+      isActive ? 'text-on-primary' : 'text-muted hover:bg-sunken/70 hover:text-ink'
     }`
   return (
     <aside className="glass sticky top-0 hidden h-dvh w-72 shrink-0 flex-col border-r border-line/70 lg:flex">
@@ -92,7 +92,7 @@ export function Sidebar() {
           {devices.map((d) => {
             const status = computeStatus(d.last_seen, now)
             return (
-              <NavLink key={d.id} to={devicePath(d.id)} className={item}>
+              <NavLink key={d.id} to={devicePath(d.id)} className={(s) => `${item(s)} py-1.5`}>
                 {({ isActive }) => (
                   <>
                     {isActive && <SideIndicator />}
@@ -100,9 +100,11 @@ export function Sidebar() {
                       <Watch className="size-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-ink">{d.name || d.id}</span>
+                      <span className={`block truncate ${isActive ? '' : 'text-ink'}`}>{d.name || d.id}</span>
                       <span className="flex items-center gap-1.5 text-sm font-normal">
-                        <StatusDot status={status} />
+                        <span className={isActive ? 'grid rounded-full bg-white p-0.5' : 'grid'}>
+                          <StatusDot status={status} />
+                        </span>
                         {t(`status.${status}`)}
                       </span>
                     </span>
@@ -151,11 +153,9 @@ export function TabBar() {
                   <>
                     <span className="relative grid h-8 w-14 place-items-center">
                       {(active ?? isActive) && (
-                        <motion.span layoutId="tab-indicator" transition={SPRING} className="absolute inset-0 rounded-full bg-primary-soft" aria-hidden="true">
-                          <span className="absolute -top-2 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-gold" />
-                        </motion.span>
+                        <motion.span layoutId="tab-indicator" transition={SPRING} className="absolute inset-0 rounded-full bg-primary shadow-sm shadow-primary/30" aria-hidden="true" />
                       )}
-                      <I className="relative size-6" aria-hidden />
+                      <I className={`relative size-6 ${(active ?? isActive) ? 'text-on-primary' : ''}`} aria-hidden />
                       {badge ? <CountBadge n={badge} className="absolute -top-1 right-0 h-5 min-w-5 text-xs" /> : null}
                     </span>
                     <span className="max-w-full [overflow-wrap:anywhere]">{label}</span>

@@ -56,11 +56,11 @@ Tokens live in `app/src/styles.css` (`@theme`, with dark mode swapped in the `pr
 | --- | --- | --- | --- |
 | Teal (primary, ring) | `#0b6e66` teal-600 | `#3cc9b5` teal-400 | white on teal-600 6.11:1; teal-400 on `#07110f` 9.32:1 |
 | Teal strong | `#08544e` | `#6ddccb` | hover / pressed |
-| Gold (pulse, tittle, nav tick, focus ring) | `#a87a24` gold-600 | `#e8c87e` gold-300 | non-text only: 3.84:1 on white, 3.44:1 on canvas, 3.24:1 on sunken (≥ 3:1) |
-| Gold ink (gold text) | `#8c6519` | `#f1d9a0` | 5.26:1 on white, 4.71:1 on canvas, 4.76:1 on gold-soft `#fbf3df` |
-| Canvas / surface | `#edf4f1` / `#ffffff` | `#07110f` / `#0f1c19` | |
+| Gold (pulse, tittle, nav tick, focus ring) | `#a87a24` gold-600 | `#e8c87e` gold-300 | non-text only: 3.84:1 on white, 3.49:1 on canvas, 3.23:1 on sunken (≥ 3:1) |
+| Gold ink (gold text) | `#8c6519` | `#f1d9a0` | 5.26:1 on white, 4.79:1 on canvas, 4.76:1 on gold-soft `#fbf3df` |
+| Canvas / surface | `#f8f4eb` (warm ivory) / `#ffffff` | `#07110f` / `#0f1c19` | |
 | Brand word | `#10211d` | `#e6f0ec` | |
-| Skeleton | `#d9e9e3` | `#11251f` | placeholders |
+| Skeleton | `#e9e1d1` | `#11251f` | placeholders |
 | Alert red | unchanged app tokens | | **only** for SOS, fall and other alerts |
 
 Scales: teal 50–950 (`#eef8f5` … `#03201d`) and gold 50–900 (`#fcf7ea` … `#4d370f`) are available as `teal-*` and `gold-*` utilities.
@@ -68,6 +68,14 @@ Scales: teal 50–950 (`#eef8f5` … `#03201d`) and gold 50–900 (`#fcf7ea` …
 Contrast notes:
 - Never set body text in `gold` (#a87a24). Use `gold-ink` for gold text.
 - The gold focus ring is ≥ 3:1 on canvas, surface and sunken in both themes. On red alert banners it is low contrast, as the old teal ring was, so the white button styles carry focus there.
+
+## Theme: dawn and night (19 Dec)
+
+Light mode is dawn at home (warm ivory, teal, gold); dark mode is the same place at night. It follows the phone's light/dark setting.
+
+- **Illustrations** are our own, drawn in code in `app/src/components/brand/Scene.tsx`: `<Scene>` (landscape; the sun or moon is the Bindu dot and rings), `<WatchArt>` and `<Spot name>` (onboarding and empty states). Colours come from the `--scene-*` tokens in `styles.css`, so they switch with the theme. They are decorative (`aria-hidden`).
+- **Page headers:** `<SceneHeader>` keeps text over plain sky or a veil, never over the picture. Red alert cards always stay above it.
+- **Segmented stat row** for numbers, solid teal for the active nav item, card radius 1.75 rem, buttons 1 rem.
 
 ## Typography
 

@@ -19,7 +19,7 @@ import { HistoryFilter } from '../components/HistoryFilter'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
 import { currentWorn, LastEvent, WornPill } from '../components/WearStatus'
 import { SpeakButton, statusSpeech } from '../components/ReadAloud'
-import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
+import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, SceneHeader, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
 import { api } from '../lib/api'
 import { computeStatus, fmtTime, timeAgo } from '../lib/time'
@@ -191,7 +191,8 @@ export default function DevicePage() {
           {/* slides up smoothly when an acknowledged alert above leaves */}
           {/* own Stagger: this block mounts after data loads, when the route's Stagger has already run */}
           <Stagger layout="position" className="flex flex-col gap-4 sm:gap-5">
-            <Reveal className="min-w-0">
+            <SceneHeader people={false} scene="inset-y-0 right-0 w-full sm:w-3/5" className="p-5 sm:p-7">
+              <div className="relative min-w-0 sm:max-w-[70%]">
               <h2 className="text-display flex flex-wrap items-center gap-3">
                 <span className="min-w-0 truncate">{device.name || device.id}</span> <StatusBadge status={computeStatus(device.last_seen, now)} />
                 <WornPill worn={currentWorn(device, now)} />
@@ -203,8 +204,9 @@ export default function DevicePage() {
                 </span>
                 <LastEvent event={device.last_event} now={now} />
               </p>
-              <SpeakButton text={statusSpeech(t, device, now)} className="mt-3 w-full sm:w-auto sm:items-start" />
-            </Reveal>
+              <SpeakButton text={statusSpeech(t, device, now)} className="mt-4 w-full sm:w-fit sm:items-start" />
+              </div>
+            </SceneHeader>
 
             {/* Phone: one column in `order`. Desktop: main column (2/3) + side column (1/3). */}
             <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-3 lg:items-start">

@@ -3,6 +3,7 @@ import { animate, motion, stagger, useMotionValue, useReducedMotionConfig, type 
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtInt } from '../lib/time'
+import { Scene, Spot, type SpotName } from './brand/Scene'
 
 /** Shared easing / timings (150–400 ms). */
 export const EASE_OUT = [0.2, 0, 0, 1] as const
@@ -14,7 +15,7 @@ export const SPRING = { type: 'spring', stiffness: 420, damping: 32, mass: 0.9 }
  * (Tailwind v4 wraps hover: in @media (hover: hover)). Only transform is transitioned.
  */
 const BTN_BASE =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-5 font-semibold ' +
   'transition-transform duration-150 ease-out-soft active:scale-[0.97] enabled:hover:-translate-y-px ' +
   'disabled:cursor-default disabled:opacity-60 cursor-pointer select-none'
 
@@ -105,6 +106,31 @@ export function PageTitle({ children, subtitle, right }: { children: ReactNode; 
   )
 }
 
+/** Illustrated page header: text over the sky, the picture on the right. */
+export function SceneHeader({
+  children,
+  className = '',
+  scene = 'inset-0',
+  people = true,
+}: {
+  children: ReactNode
+  className?: string
+  /** placement of the picture inside the header */
+  scene?: string
+  people?: boolean
+}) {
+  return (
+    <Reveal className={`relative isolate overflow-hidden rounded-card border border-line/60 bg-(--scene-sky-a) shadow-card ${className}`}>
+      {people && <div className="absolute inset-x-0 bottom-0 -z-10 h-16 bg-(--scene-hill-c)" aria-hidden="true" />}
+      <div className={`absolute -z-10 ${scene}`} aria-hidden="true">
+        <Scene people={people} className="absolute inset-0 size-full" />
+        <div className={`absolute inset-0 ${people ? 'scene-veil max-sm:hidden' : 'scene-veil max-sm:scene-veil-full'}`} />
+      </div>
+      {children}
+    </Reveal>
+  )
+}
+
 const PILL_TONE = {
   neutral: 'bg-sunken text-muted',
   primary: 'bg-primary-soft text-primary-ink',
@@ -131,15 +157,17 @@ export function Skeleton({ className = '' }: { className?: string }) {
 /** Generic loading layout (kept for existing callers): the brand panel skeletons. */
 export { CardsSkeleton as LoadingCards } from './brand/Loader'
 
-/** Polished empty state: icon inside soft concentric rings, title, text, optional action. */
+/** Empty state: illustration (or an icon inside soft rings), title, text, optional action. */
 export function EmptyState({
   icon: I,
   title,
   children,
   tone = 'primary',
   action,
+  art,
 }: {
   icon: LucideIcon
+  art?: SpotName
   title: ReactNode
   children?: ReactNode
   tone?: 'primary' | 'ok'
@@ -148,6 +176,9 @@ export function EmptyState({
   const ring = tone === 'ok' ? 'bg-ok-soft text-ok-ink' : 'bg-primary-soft text-primary-ink'
   return (
     <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+      {art ? (
+        <Spot name={art} className="mb-3 w-56 max-w-full" />
+      ) : (
       <span className="relative mb-3 grid size-24 place-items-center" aria-hidden="true">
         <span className={`absolute inset-0 rounded-full opacity-40 ${ring}`} />
         <span className={`absolute inset-3 rounded-full opacity-70 ${ring}`} />
@@ -155,6 +186,7 @@ export function EmptyState({
           <I className="size-6" />
         </span>
       </span>
+      )}
       <strong className="text-lg">{title}</strong>
       {children && <span className="max-w-md text-muted">{children}</span>}
       {action && <div className="mt-3">{action}</div>}

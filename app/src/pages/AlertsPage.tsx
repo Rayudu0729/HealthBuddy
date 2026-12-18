@@ -1,12 +1,11 @@
 import { BellOff } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useCall } from '../call'
 import { AlertBanner, AlertStack, isCritical } from '../components/AlertBanner'
 import { devicePath } from '../components/Nav'
 import { CardsSkeleton } from '../components/brand/Loader'
-import { EmptyState, ErrorNote, PageTitle } from '../components/ui'
+import { EmptyState, ErrorNote, PageTitle, Stagger } from '../components/ui'
 import { useLive } from '../live'
 
 /** Open alerts across all watches (phone "Alerts" tab / sidebar). Emergencies first. */
@@ -45,11 +44,11 @@ export default function AlertsPage() {
         )}
       </AlertStack>
       {loaded && open.length === 0 && (
-        <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25, delay: 0.15 }}>
-          <EmptyState icon={BellOff} tone="ok" title={t('alerts.emptyTitle')}>
+        <Stagger>
+          <EmptyState icon={BellOff} art="calm" tone="ok" title={t('alerts.emptyTitle')}>
             {t('alerts.emptyText')}
           </EmptyState>
-        </motion.div>
+        </Stagger>
       )}
     </section>
   )

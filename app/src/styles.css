@@ -8,7 +8,7 @@
 @import '@fontsource-variable/noto-sans-kannada';
 
 /*
- * Bindu theme: calm teal and green on a soft mint canvas. Red is reserved for SOS / FALL,
+ * Bindu theme "dawn and night": teal and gold on a warm ivory canvas (light), lamp-lit night (dark). Red is reserved for SOS / FALL,
  * amber for warnings. Colours are tokens so dark mode only swaps variables (below).
  * All text / background pairs are chosen for WCAG AA contrast.
  */
@@ -51,14 +51,14 @@
   --color-brand-pulse: #a87a24;
   --color-brand-word: #10211d;
   /* loading placeholders: sunken canvas with a breath of brand teal */
-  --color-skeleton: #d9e9e3;
+  --color-skeleton: #e9e1d1;
 
-  --color-canvas: #edf4f1;
+  --color-canvas: #f8f4eb;
   --color-surface: #ffffff;
-  --color-sunken: #e5eeea;
+  --color-sunken: #f1ebde;
   --color-ink: #10211d;
   --color-muted: #485b55;
-  --color-line: #d3e0db;
+  --color-line: #e2d9c8;
 
   --color-primary: #0b6e66;
   --color-primary-strong: #08544e;
@@ -81,12 +81,14 @@
   --color-ok-ink: #0f5a2c;
 
   /* ambient background glows */
-  --color-glow-a: #9fe3d3;
-  --color-glow-b: #c9ecb6;
+  --color-glow-a: #c4e8df;
+  --color-glow-b: #fbdcae;
 
-  --radius-card: 1.375rem;
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(16 33 29 / 0.05), 0 10px 28px -14px rgb(16 33 29 / 0.16);
-  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px rgb(16 33 29 / 0.05), 0 22px 44px -18px rgb(16 33 29 / 0.24);
+  --radius-card: 1.75rem;
+  /* Tailwind copies shadow values into the utilities, so only the colour variables can change in dark mode. */
+  --shadow-card: 0 1px 0 var(--shade-edge) inset, 0 1px 2px var(--shade-near), 0 12px 30px -15px var(--shade-far);
+  --shadow-lift: 0 1px 0 var(--shade-edge) inset, 0 2px 4px var(--shade-near), 0 24px 46px -19px var(--shade-far);
+
 
   --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
 
@@ -105,6 +107,36 @@
     0% { transform: translate3d(0, 0, 0) scale(1); }
     100% { transform: translate3d(6vw, 4vh, 0) scale(1.12); }
   }
+}
+
+:root {
+  --shade-edge: rgb(255 255 255 / 0.7);
+  --shade-near: rgb(60 45 20 / 0.06);
+  --shade-far: rgb(60 45 20 / 0.24);
+  /* illustrations (components/brand/Scene.tsx): dawn in light mode, night in dark mode */
+  --scene-sky-a: #e0f2ee;
+  --scene-sky-b: #fdeacb;
+  --scene-sun: #f2a65a;
+  --scene-star: transparent;
+  --scene-cloud: rgb(255 255 255 / 0.75);
+  --scene-hill-a: #b4d8cb;
+  --scene-hill-b: #7fbcaa;
+  --scene-hill-c: #3f9181;
+  --scene-path: #f0dcb4;
+  --scene-wall: #fff6e4;
+  --scene-roof: #c9764a;
+  --scene-door: #0b6e66;
+  --scene-window: #a9d8d8;
+  --scene-trunk: #7d5a3c;
+  --scene-leaf: #1f7566;
+  --scene-shade: rgb(5 51 47 / 0.22);
+  --scene-skin: #a8693f;
+  --scene-hair: #2a211d;
+  --scene-silver: #dcdfe0;
+  --scene-sari: #e0a03a;
+  --scene-kurta: #0b6e66;
+  --scene-trouser: #f5ead4;
+  --scene-strap: #0b6e66;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -145,11 +177,37 @@
     --color-brand-word: #e6f0ec;
     --color-skeleton: #11251f;
 
+
+    --scene-sky-a: #07121c;
+    --scene-sky-b: #16414a;
+    --scene-sun: #f3e3b8;
+    --scene-star: #e6f0ec;
+    --scene-cloud: rgb(150 195 200 / 0.12);
+    --scene-hill-a: #12373f;
+    --scene-hill-b: #0e2d32;
+    --scene-hill-c: #0a2325;
+    --scene-path: #2b4642;
+    --scene-wall: #35504d;
+    --scene-roof: #6d4636;
+    --scene-door: #0d3a36;
+    --scene-window: #ffd27a;
+    --scene-trunk: #3d3128;
+    --scene-leaf: #17443c;
+    --scene-shade: rgb(0 0 0 / 0.35);
+    --scene-skin: #94603d;
+    --scene-hair: #14100e;
+    --scene-silver: #b9c2c3;
+    --scene-sari: #c98f35;
+    --scene-kurta: #2a9d8f;
+    --scene-trouser: #b9b09c;
+    --scene-strap: #1b7f75;
+
     --color-glow-a: #0f4d44;
     --color-glow-b: #1d3f1a;
 
-    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.045) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
-    --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 2px 4px rgb(0 0 0 / 0.4), 0 26px 48px -20px rgb(0 0 0 / 0.85);
+    --shade-edge: rgb(255 255 255 / 0.05);
+    --shade-near: rgb(0 0 0 / 0.4);
+    --shade-far: rgb(0 0 0 / 0.8);
     color-scheme: dark;
   }
 }
@@ -189,6 +247,16 @@
   background-color: color-mix(in oklab, var(--color-surface) 72%, transparent);
   -webkit-backdrop-filter: saturate(1.6) blur(18px);
   backdrop-filter: saturate(1.6) blur(18px);
+}
+
+/* Keeps heading text readable over the illustration: the sky colour, fading out towards the picture. */
+@utility scene-veil {
+  background: linear-gradient(100deg, color-mix(in oklab, var(--scene-sky-a) 100%, transparent) 8%, transparent 66%);
+}
+
+/* Same, for phone headers whose text spans the full width. */
+@utility scene-veil-full {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--scene-sky-a) 94%, transparent) 55%, color-mix(in oklab, var(--scene-sky-a) 70%, transparent));
 }
 
 /* Card that lifts on hover (pointer devices only); the shadow fades in on a pseudo-element. */
@@ -326,41 +394,7 @@
   filter: blur(24px);
 }
 
-/* Login hero: deep teal field with two slow ambient glows (teal light + warm gold) and grain. */
+/* Login hero: plain sky; the Scene illustration fills the lower part with the same sky colour on top. */
 .login-hero {
-  background:
-    radial-gradient(110% 80% at 0% 0%, #0f7f74 0%, transparent 60%),
-    linear-gradient(155deg, #0b6e66 0%, #064640 55%, #05332f 100%);
-}
-.login-hero::before,
-.login-hero::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: 9999px;
-  pointer-events: none;
-  filter: blur(60px);
-  animation: var(--animate-drift);
-}
-.login-hero::before {
-  width: 34rem;
-  height: 34rem;
-  top: -14rem;
-  left: -12rem;
-  background: radial-gradient(circle, rgb(60 201 181 / 0.32), transparent 65%);
-}
-.login-hero::after {
-  width: 30rem;
-  height: 30rem;
-  right: -10rem;
-  bottom: -12rem;
-  background: radial-gradient(circle, rgb(232 200 126 / 0.2), transparent 65%);
-  animation-direction: alternate-reverse;
-}
-@media (prefers-color-scheme: dark) {
-  .login-hero {
-    background:
-      radial-gradient(110% 80% at 0% 0%, #0a5a53 0%, transparent 60%),
-      linear-gradient(155deg, #08544e 0%, #05332f 55%, #03201d 100%);
-  }
+  background: var(--scene-sky-a);
 }

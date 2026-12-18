@@ -1,7 +1,8 @@
-import { Activity, ChevronLeft, ChevronRight, Languages, Settings, Siren, Volume2, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n, { currentLanguage, NATIVE_NAME, UI_LANGUAGES } from '../i18n'
+import { Spot, type SpotName } from './brand/Scene'
 import { btn } from './ui'
 
 /** R5 first-run onboarding: 5 short steps, shown once per browser/phone, replayable from Settings. */
@@ -12,13 +13,7 @@ export function replayOnboarding() {
   window.dispatchEvent(new Event(REPLAY_EVENT))
 }
 
-const STEPS: { key: string; icon: LucideIcon }[] = [
-  { key: 'welcome', icon: Languages },
-  { key: 'alerts', icon: Siren },
-  { key: 'status', icon: Activity },
-  { key: 'voice', icon: Volume2 },
-  { key: 'settings', icon: Settings },
-]
+const STEPS: SpotName[] = ['welcome', 'alerts', 'status', 'voice', 'settings']
 
 export function Onboarding() {
   const { t } = useTranslation()
@@ -43,19 +38,15 @@ export function Onboarding() {
     localStorage.setItem(ONBOARDED_KEY, '1')
     setOpen(false)
   }
-  const { key, icon: Icon } = STEPS[step]
+  const key = STEPS[step]
   const last = step === STEPS.length - 1
   const lang = currentLanguage()
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-3 sm:place-items-center" onKeyDown={(e) => e.key === 'Escape' && finish()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="onb-title" aria-describedby="onb-body" className="w-full max-w-md rounded-card bg-surface p-5 text-ink shadow-xl sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary-ink">
-            <Icon className="size-6" aria-hidden />
-          </span>
-          <span className="text-sm font-semibold text-muted">{t('onboarding.step', { n: step + 1, total: STEPS.length })}</span>
-        </div>
+      <div role="dialog" aria-modal="true" aria-labelledby="onb-title" aria-describedby="onb-body" className="w-full max-w-md max-h-full overflow-y-auto rounded-card bg-surface p-5 text-ink shadow-xl sm:p-6">
+        <p className="text-right text-sm font-semibold text-muted">{t('onboarding.step', { n: step + 1, total: STEPS.length })}</p>
+        <Spot name={key} className="mx-auto mt-1 w-60 max-w-full" />
         <h2 id="onb-title" ref={title} tabIndex={-1} className="mt-4 font-display text-2xl leading-tight font-semibold outline-none">
           {t(`onboarding.${key}.title`)}
         </h2>
@@ -85,7 +76,7 @@ export function Onboarding() {
 
         <div className="mt-5 flex justify-center gap-2" aria-hidden="true">
           {STEPS.map((s, i) => (
-            <span key={s.key} className={`h-2 rounded-full transition-all ${i === step ? 'w-6 bg-primary' : 'w-2 bg-line'}`} />
+            <span key={s} className={`h-2 rounded-full transition-all ${i === step ? 'w-6 bg-primary' : 'w-2 bg-line'}`} />
           ))}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3">

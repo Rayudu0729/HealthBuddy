@@ -584,5 +584,13 @@
     "add": "ವಲಯ ಸೇರಿಸಿ",
     "remove": "{{name}} ತೆಗೆದುಹಾಕಿ",
     "confirmRemove": "{{name}} ವಲಯವನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ?"
+  },
+  "home": {
+    "morning": "ಶುಭೋದಯ, {{name}}",
+    "afternoon": "ಶುಭ ಮಧ್ಯಾಹ್ನ, {{name}}",
+    "evening": "ಶುಭ ಸಂಜೆ, {{name}}",
+    "summary": "ವಾಚ್‌ಗಳ ಸಾರಾಂಶ",
+    "openAlerts": "ತೆರೆದ ಎಚ್ಚರಿಕೆಗಳು",
+    "lowestBattery": "ಅತಿ ಕಡಿಮೆ ಬ್ಯಾಟರಿ"
   }
 }

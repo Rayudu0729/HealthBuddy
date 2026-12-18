@@ -584,5 +584,13 @@
     "add": "Add zone",
     "remove": "Remove {{name}}",
     "confirmRemove": "Remove the zone {{name}}?"
+  },
+  "home": {
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "summary": "Watch summary",
+    "openAlerts": "Open alerts",
+    "lowestBattery": "Lowest battery"
   }
 }

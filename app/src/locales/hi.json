@@ -584,5 +584,13 @@
     "add": "क्षेत्र जोड़ें",
     "remove": "{{name}} हटाएँ",
     "confirmRemove": "क्षेत्र {{name}} हटाना है?"
+  },
+  "home": {
+    "morning": "सुप्रभात, {{name}}",
+    "afternoon": "नमस्ते, {{name}}",
+    "evening": "शुभ संध्या, {{name}}",
+    "summary": "घड़ियों का सारांश",
+    "openAlerts": "खुले अलर्ट",
+    "lowestBattery": "सबसे कम बैटरी"
   }
 }

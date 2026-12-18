@@ -584,5 +584,13 @@
     "add": "क्षेत्र जोडा",
     "remove": "{{name}} काढा",
     "confirmRemove": "{{name}} क्षेत्र काढायचे का?"
+  },
+  "home": {
+    "morning": "सुप्रभात, {{name}}",
+    "afternoon": "नमस्कार, {{name}}",
+    "evening": "शुभ संध्याकाळ, {{name}}",
+    "summary": "घड्याळांचा सारांश",
+    "openAlerts": "खुले अलर्ट",
+    "lowestBattery": "सर्वात कमी बॅटरी"
   }
 }
