@@ -9,7 +9,7 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Feature | Code | Hardware-tested |
 | --- | --- | --- |
 | SOS button → caregiver alert | Done | Yes (2 Dec bench, Wi-Fi) |
-| Fall detection with cancel countdown | Done | Yes (bench), thresholds experimental |
+| Fall detection with cancel countdown | Done; trained model since 18 Dec ([results](ml/fall/README.md)) | Countdown and old rule: yes (bench). Model: no |
 | Stand-up guard (warns on fast stand-up / poor vitals) | Done | No |
 | Alert uplink over Wi-Fi or A7670C LTE, with NVS-persisted queue | Done | Wi-Fi only; LTE modem not arrived |
 | Strap-open notice (reed switch) | Done | No (parts not arrived) |
@@ -42,7 +42,7 @@ Watch (Wi-Fi/LTE) → Express API + PostgreSQL → React dashboard (SSE live upd
 | `firmware/` | ESP-IDF v5.5 / FreeRTOS firmware for the XIAO ESP32-S3 Plus ([README](firmware/README.md): pins, gestures, wiring) |
 | `backend/` | Node/TypeScript/Express API, PostgreSQL, httpSMS, voice and call relay ([README](backend/README.md), [API](backend/API.md), [deploy](backend/deploy/README.md)) |
 | `app/` | React/Vite caregiver dashboard ([README](app/README.md)) |
-| `ml/` | Server-side trend analysis plan (after the hackathon; no ML on the watch) |
+| `ml/` | Fall model training and results (`ml/fall`), server-side trend analysis plan |
 | `data/` | Recorded bench sessions |
 | `docs/`, `Phases/` | Status, parts, plan and per-phase context |
 

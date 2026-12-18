@@ -13,4 +13,4 @@ Latest status: [current-status.md](../docs/current-status.md). Phases 2–7 map 
 | 6: removal detection | Strap sensor code written, parts received, bench test pending | [context.md](Phase%206/context.md) |
 | 7: compact wearable | Deferred; forearm demo first | [context.md](Phase%207/context.md) |
 
-Received parts and passing builds do not imply working integrations. GNSS and display remain deferred extensions; ML trends will run server-side only, after the hackathon (no load on the watch).
+Received parts and passing builds do not imply working integrations. GNSS and display remain deferred extensions; ML trends will run server-side only, after the hackathon; the fall model ([ml/fall](../ml/fall/README.md)) is the one model on the watch.

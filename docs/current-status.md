@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 16 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 18 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -12,6 +12,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
   - LTE/Wi-Fi uplink with an NVS-persisted event queue (LTE bring-up awaits a replacement modem)
   - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, triple-tap = talk until silence (17 Dec, code only), double-tap = call caregiver, press = accept/hang up), optional wake word
+  - fall model (18 Dec, code only, not built with ESP-IDF, untested on hardware): random forest trained on public WEDA-FALL data replaces the impact-then-still rule. On unseen people it caught 92.6 % of acted falls with 3.1 % false alarms; the old rule got 76.9 % / 18.4 % ([ml/fall](../ml/fall/README.md)). The old rule still runs and is logged for comparison
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
   - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`): compile-only, untested
   - on-demand location (16 Dec, code only, not compiled here): polls `/api/v1/device/location/poll` every `BINDU_LOCATE_POLL_S` (30 s) while the link is up; answers "Locate now" and uploads the last fix every 15 s during tracking; reports "no fix" / "disabled" without GPS

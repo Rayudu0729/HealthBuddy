@@ -23,7 +23,7 @@ Wiring reference: [bench-wiring-full.svg](../../docs/bench-wiring-full.svg). Pin
 
 - SOS line reads LOW ~0.9 s after boot (possible stuck button).
 - Buzzer loudness and motor feel unconfirmed (if quiet, move the buzzer middle lead from 3V3 to 5V).
-- Fall thresholds untuned; no trained fall model. SOS during a fall countdown replaces it.
+- Fall model (18 Dec, [ml/fall](../../ml/fall/README.md)) replaces the bench-tested rule: trained on public data only. Needs an ESP-IDF build, a flash and a side-by-side test against the old rule on the watch, with our own recordings. SOS during a fall countdown replaces it.
 - Obstacle scanning needs the Phase 1 ToF accuracy fix; reject invalid/stale readings and signal sensor failure.
 - Record response times, false activations and missed obstacles in supervised trials. One forward sensor cannot identify people or guarantee drop-off detection.
 

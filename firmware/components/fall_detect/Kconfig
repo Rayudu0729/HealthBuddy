@@ -1,0 +1,12 @@
+menu "Bindu fall detection"
+
+    config BINDU_FALL_USE_OLD_RULE
+        bool "Raise falls from the old threshold rule instead of the trained model"
+        default n
+        help
+            Off: the random forest in fall_model.c raises the FALL event (about 2 s after the impact).
+            On: the original rule does (impact > 2.5 g, then 2 s still).
+            Both always run and log their decision, so one serial log compares them.
+            The model was trained on public data and is untested on this hardware.
+
+endmenu

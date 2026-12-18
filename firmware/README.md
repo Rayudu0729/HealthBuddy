@@ -40,7 +40,7 @@ I2C runs at 100 kHz with internal pull-ups on top of the breakout pull-ups.
 1. `idf.py -B build-demo build`, then `idf.py -p COMx flash monitor`.
 2. Wait for `Bindu ready` and the boot beep.
 3. **SOS:** hold SOS 1.5 s. Expect the SOS_CONFIRMED pattern, `ALERT SENT: SOS (queued for uplink)` and, with uplink configured, `SOS <id> delivered (HTTP 201)`.
-4. **Fall:** tap or drop the MPU hard (> 2.5 g), then leave it still 2 s. Log: `impact x.xx g`, `|a| = ...` each second, then `Fall alert in 10 s - press CANCEL` with a tick per second.
+4. **Fall:** with the sensor strapped on, sit down low and drop the forearm hard onto a thick cushion, then rest (controlled movement; do not ask anyone to really fall). About 2 s after the impact the log shows `model: FALL` or `model: no fall` with its probability, plus `old rule: FALL` if the original rule (> 2.5 g, then 2 s still) agrees. Only the model raises the alert (`BINDU_FALL_USE_OLD_RULE` switches back). Tapping or dropping the bare sensor may be rejected; the model is untested on hardware ([ml/fall](../ml/fall/README.md)). On FALL: `Fall alert in 10 s - press CANCEL` with a tick per second.
 5. **Cancel:** CANCEL within 10 s: `Fall alert CANCELLED by user - nothing sent`; otherwise `ALERT SENT: FALL x.x g`. CANCEL after that (still ALERT mode) sends FALL_CANCELLED, closing the open fall alert on the dashboard. CANCEL after an SOS returns to DAY locally (nothing sent; the caregiver acknowledges on the dashboard). ALERT mode also ends after 10 min (logged).
 
 A second fall during the countdown is ignored; CANCEL outside a countdown is ignored; SOS during a countdown overrides it.

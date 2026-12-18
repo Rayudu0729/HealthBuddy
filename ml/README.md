@@ -1,15 +1,17 @@
-# Bindu — Analysis and trends (after the hackathon)
+# Bindu — Models and trends
 
-Reviewed 10 December 2026. [Current project status](../docs/current-status.md).
+Reviewed 18 December 2026. [Current project status](../docs/current-status.md).
 
-Decision: **no ML on the watch.** The watch keeps its simple on-device rules (fall impact + stillness + 10 s cancel, stand-up guard, obstacle distance), which must work offline and cost almost no power. Any analysis runs on the **backend**, using data the watch already sends. No raw motion streaming, no new sensors, no extra battery or LTE data use.
+**On the watch:** one small trained model, [fall detection](fall/README.md) (18 Dec, public data, untested on hardware). It replaces the earlier "no ML on the watch" decision for falls only, and works offline. The stand-up guard and obstacle distance stay simple rules.
 
-Nothing is built yet. No trained model, validated score or dataset exists. This work starts after the hackathon, once real wearer data has been collected.
+Any other analysis runs on the **backend**, using data the watch already sends. No raw motion streaming, no new sensors, no extra battery or LTE data use.
+
+None of the trend analysis below is built yet. It starts after the hackathon, once real wearer data has been collected.
 
 ## Planned (server side)
 
 - **Trends from stored data:** events (SOS, FALL, cancels, stand-up warnings, strap open/closed) and vitals spot readings (HR, SpO2) — e.g. more stand-up warnings this week, resting HR drifting, fewer active hours than usual.
-- **Fall-threshold tuning:** use logged cancelled falls (false alarms) to suggest better thresholds, pushed to the watch as a setting, not a model.
+- **Fall-limit tuning:** use logged cancelled falls (false alarms) to suggest a better alarm limit for the fall model.
 - **Output:** a periodic (e.g. nightly) backend job and a "Trends" card on the caregiver dashboard.
 
 ## Rules

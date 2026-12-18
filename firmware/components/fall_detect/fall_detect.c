@@ -1,7 +1,9 @@
-// Fall detection: an impact spike followed by stillness = FALL.
+// Fall detection: fall_model.c (trained random forest) classifies every impact >= 2 g.
+// The original rule (impact, then stillness; fall_rule.c) runs alongside and is logged for comparison;
+// BINDU_FALL_USE_OLD_RULE makes it raise the event instead.
 // Stand-up guard: a rise from a still seated/lying posture (gravity direction changes,
 // short |a| burst) that then holds steady upright for 2 s = STAND_UP.
-// Thresholds are starting guesses — tune them on recorded data in data/.
+// Untested on this hardware: the model saw public data only (ml/fall), stand-up thresholds are guesses.
 
 #include <math.h>
 #include <stdbool.h>
@@ -12,14 +14,14 @@
 #include "esp_timer.h"
 #include "binduos.h"
 #include "fall_detect.h"
+#include "fall_model.h"
+#include "fall_rule.h"
 #include "mpu6050.h"
 
 static const char *TAG = "fall_detect";
 
 #define SAMPLE_PERIOD_MS     10      // 100 Hz
-#define IMPACT_G             2.5f    // TODO tune
-#define STILL_TOLERANCE_G    0.15f   // |a| within 1 g +/- this counts as still
-#define STILL_TIME_MS        2000    // stillness needed after impact
+#define MAX_GAP_US           100000  // longer read gaps restart the model window
 #define ERR_LOG_PERIOD_US    5000000 // rate-limit for read-error logs
 #define MAG_LOG_PERIOD_MS    1000    // demo log of |a| while waiting for stillness
 
@@ -36,6 +38,13 @@ static const char *TAG = "fall_detect";
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static motion_sample_t s_sample;
 static volatile bool s_have_sample;
+static fall_model_t s_model;   // ~5 KB, too big for the task stack
+
+#if CONFIG_BINDU_FALL_USE_OLD_RULE
+#define USE_OLD_RULE 1
+#else
+#define USE_OLD_RULE 0
+#endif
 
 bool fall_detect_get_sample(motion_sample_t *out)
 {
@@ -62,12 +71,12 @@ static float angle_deg(const float a[3], const float b[3])
 
 static void fall_task(void *arg)
 {
-    bool impact_seen = false;
-    float impact_g = 0.0f;
-    int still_ms = 0;
+    fall_rule_t rule = { 0 };
     int mag_log_ms = 0;
+    int64_t last_sample_us = 0;
     int64_t last_err_log_us = -ERR_LOG_PERIOD_US;
     TickType_t last_wake = xTaskGetTickCount();
+    fall_model_reset(&s_model);
 
     // stand-up: NEED_STILL -> SEATED (reference known) -> RISING (hold upright) -> NEED_STILL
     enum { SU_NEED_STILL, SU_SEATED, SU_RISING } su = SU_NEED_STILL;
@@ -96,34 +105,36 @@ static void fall_task(void *arg)
         portEXIT_CRITICAL(&s_mux);
         s_have_sample = true;
 
-        if (impact_seen) {
+        int64_t now_us = esp_timer_get_time();
+        if (now_us - last_sample_us > MAX_GAP_US) {
+            fall_model_reset(&s_model);
+        }
+        last_sample_us = now_us;
+
+        fall_model_result_t res;
+        if (fall_model_push_100hz(&s_model, am, gm, &res)) {
+            ESP_LOGW(TAG, "model: %s, p=%.2f (limit %.2f), peak %.1f g", res.fall ? "FALL" : "no fall",
+                     res.prob, fall_model_threshold(), res.peak_g);
+            if (res.fall && !USE_OLD_RULE) {
+                bindu_publish(BINDU_EVT_FALL, res.peak_g);
+            }
+        }
+
+        bool was_impact = rule.impact_seen;
+        bool rule_fall = fall_rule_step(&rule, mag, SAMPLE_PERIOD_MS);
+        if (rule_fall) {
+            ESP_LOGW(TAG, "old rule: FALL, impact %.1f g", rule.impact_g);
+            if (USE_OLD_RULE) {
+                bindu_publish(BINDU_EVT_FALL, rule.impact_g);
+            }
+        } else if (rule.impact_seen && !was_impact) {
+            ESP_LOGI(TAG, "impact %.2f g - old rule waits for %d ms stillness", mag, FALL_RULE_STILL_MS);
+            mag_log_ms = 0;
+        } else if (rule.impact_seen) {
             mag_log_ms += SAMPLE_PERIOD_MS;
             if (mag_log_ms >= MAG_LOG_PERIOD_MS) {
                 mag_log_ms = 0;
                 ESP_LOGI(TAG, "|a| = %.2f g", mag);
-            }
-        }
-
-        if (mag > IMPACT_G) {
-            if (!impact_seen) {
-                ESP_LOGI(TAG, "impact %.2f g - waiting for %d ms stillness", mag, STILL_TIME_MS);
-                mag_log_ms = 0;
-                impact_g = mag;
-            } else {
-                impact_g = fmaxf(impact_g, mag);
-            }
-            impact_seen = true;
-            still_ms = 0;
-        } else if (impact_seen) {
-            if (fabsf(mag - 1.0f) < STILL_TOLERANCE_G) {
-                still_ms += SAMPLE_PERIOD_MS;
-                if (still_ms >= STILL_TIME_MS) {
-                    ESP_LOGW(TAG, "fall detected, impact %.1f g", impact_g);
-                    bindu_publish(BINDU_EVT_FALL, impact_g);
-                    impact_seen = false;
-                }
-            } else {
-                still_ms = 0;   // moving again: probably not a fall
             }
         }
 
@@ -136,7 +147,7 @@ static void fall_task(void *arg)
                 grav[i] += GRAV_ALPHA * (am[i] - grav[i]);
             }
         }
-        if (impact_seen || mag > IMPACT_G) {
+        if (rule.impact_seen || mag > FALL_RULE_IMPACT_G) {
             su = SU_NEED_STILL;
             su_still_ms = 0;
         } else {
