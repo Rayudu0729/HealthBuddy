@@ -63,7 +63,7 @@ Open http://localhost:3000. The stack (Postgres + API serving the dashboard) mig
 | wearer@bindu.local | bindu-demo-123 | wearer of `bindu-001` (sees it, can send SOS) |
 | admin@bindu.local | bindu-demo-123 | admin (audit log only) |
 
-Simulate the watch: `docker compose exec api node dist/simulate.js SOS` (or STRAP_CLOSED, FALL, HEARTBEAT --battery 80 ...). SMS go to the fake adapter (API log) unless `HTTPSMS_API_KEY`/`HTTPSMS_FROM` are set. Stop with `docker compose down` (`-v` also deletes the data).
+Simulate the watch: `docker compose exec api node dist/simulate.js SOS` (or STRAP_CLOSED, FALL, HEARTBEAT --battery 80 ...). Without `HTTPSMS_API_KEY`/`HTTPSMS_FROM` no SMS is sent and the alert shows it as failed. Stop with `docker compose down` (`-v` also deletes the data).
 
 ### Environment variables
 
@@ -74,7 +74,7 @@ Local Docker needs none. For `npm run dev`, copy `backend/.env.example` to `back
 | `DATABASE_URL` | Postgres URL (default `postgres://bindu:bindu@localhost:5432/bindu`) |
 | `SESSION_SECRET` | cookie signing secret (set a long random value outside local dev) |
 | `DASHBOARD_ORIGIN` | dashboard URL for CORS and links |
-| `HTTPSMS_API_KEY`, `HTTPSMS_FROM` | httpSMS gateway; unset = fake SMS in the log |
+| `HTTPSMS_API_KEY`, `HTTPSMS_FROM` | httpSMS gateway; unset = no SMS is sent, alerts show it as failed |
 | `CAREGIVER_SMS_TO` | fallback SMS number when a watch has no emergency contacts |
 | `RATE_LIMIT_PER_MIN` | API requests per minute per IP (default 300, 0 = off) |
 | `OPENROUTER_API_KEY` / `GEMINI_API_KEY`, `VOICE_PROVIDER` | AI voice (optional) |

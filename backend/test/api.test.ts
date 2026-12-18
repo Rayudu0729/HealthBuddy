@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MAX_ATTEMPTS, processOutboxOnce } from '../src/outbox';
-import type { SmsAdapter } from '../src/sms';
+import { UnconfiguredSmsAdapter, type SmsAdapter } from '../src/sms';
 import { ev, setup } from './helpers';
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -201,6 +201,16 @@ describe('sms outbox', () => {
     expect(row.attempts).toBe(MAX_ATTEMPTS);
     expect(row.last_error).toContain('gateway down');
     expect(await processOutboxOnce({ ...c.outboxOpts, sms: failing })).toBe(0);
+  });
+
+  it('reports the SMS as failed, not sent, when no gateway is set up', async () => {
+    await post(tokenA, ev('SOS'));
+    expect(await processOutboxOnce({ ...c.outboxOpts, sms: new UnconfiguredSmsAdapter() })).toBe(1);
+    const a = await login('a@x.io');
+    const alert = (await a.get('/api/v1/devices/dev-a/alerts')).body.alerts[0];
+    expect(alert.sms).toMatchObject({ status: 'failed', attempts: 1, last_error: 'SMS is not set up on this server' });
+    expect(alert.sms.sent_at).toBeNull();
+    expect(await processOutboxOnce({ ...c.outboxOpts, sms: new UnconfiguredSmsAdapter() })).toBe(0);
   });
 
   it('queues nothing and reports status none when no caregiver number is set', async () => {

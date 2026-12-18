@@ -8,11 +8,11 @@ import path from 'path';
  * Alert latency: posts a simulated SOS as the watch and times
  *   - POST /events answered (watch -> backend),
  *   - the alert arriving on the caregiver's live stream (backend -> app, what the dashboard shows),
- *   - the alert's SMS marked "sent" (outbox -> httpSMS / fake SMS; 15 s budget).
+ *   - the alert's SMS marked "sent" (outbox -> httpSMS; needs HTTPSMS_API_KEY on the server; 15 s budget).
  * Each test alert is acknowledged afterwards. --load N also posts N concurrent HEARTBEATs and reports throughput.
  * Needs: API_URL (default http://localhost:3000), DEVICE_TOKEN or backend/.device-token (npm run seed),
  * CAREGIVER_EMAIL / CAREGIVER_PASSWORD (default: the seed's demo account). Exit 1 if p95 stream latency >= 10 s.
- * The SOS events are labelled "simulated"; SMS go to the watch's emergency contacts, so use test numbers or fake SMS.
+ * The SOS events are labelled "simulated"; SMS go to the watch's emergency contacts, so use test numbers.
  */
 const args = process.argv.slice(2);
 const opt = (name: string, def?: string) => {

@@ -186,7 +186,7 @@ Roles, rate limits and audit (Phase-2 R4):
 - GET /api/v1/admin/audit admin only, query limit 1..500 (100), action? (e.g. auth.login_failed), from?/to? ISO datetime -> 200 {entries:[{id, at, actor_id, actor_email, actor_role, action, device_id, target, outcome:"ok"|"denied"|"failed", ip}]} newest first. Entries never hold passwords, tokens, phone numbers or coordinates.
 - Audited actions: auth.login, auth.login_failed, auth.signup, auth.password_reset, access.denied, device.pair, device.update, device.remove, contacts.update, invite.create, invite.revoke, invite.accept, access.remove, access.leave, wearer.create, location.locate, location.track_start, location.track_stop, zone.create, zone.remove, alert.acknowledge, sos.app, integration.add, integration.remove.
 - Rate limits: every /api/v1 route RATE_LIMIT_PER_MIN per IP (default 300, 0 = off); POST /auth/login 20/15min per IP and 10/15min per email; POST /events 120/min per watch. Over -> 429 + Retry-After.
-- Logs: the fake SMS log masks the phone (+91******3210) and replaces map links/coordinates with [location].
+- Logs: the log of unsent SMS masks the phone (+91******3210) and replaces map links/coordinates with [location].
 
 Native app (Capacitor):
 - Auth: login with client "native", then "Authorization: Bearer <token>" on every caregiver request. EventSource/WebSocket can't set headers, so ?access_token=<token> is accepted only on GET /api/v1/stream and the call WebSocket (from a native Origin).

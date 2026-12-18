@@ -19,7 +19,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # API + built dashboard in one image (backend/deploy/Dockerfile). SMS go to the fake adapter (server log) unless
+  # API + built dashboard in one image (backend/deploy/Dockerfile). Alert SMS are not sent (shown as failed) unless
   # HTTPSMS_API_KEY / HTTPSMS_FROM are set in your shell or a root .env file.
   api:
     build:

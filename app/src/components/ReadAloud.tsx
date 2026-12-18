@@ -9,6 +9,7 @@ import { computeStatus, fmtTime, timeAgo } from '../lib/time'
 import type { Alert, Device } from '../types'
 import { btn, type ButtonVariant } from './ui'
 import { isCritical } from './AlertBanner'
+import { currentWorn } from './WearStatus'
 
 /** R5: what an alert says aloud, in the app language. */
 export function alertSpeech(t: TFunction, a: Alert, deviceName: string): string {
@@ -17,9 +18,10 @@ export function alertSpeech(t: TFunction, a: Alert, deviceName: string): string 
 
 /** R5: the watch status (the "key result") read aloud. */
 export function statusSpeech(t: TFunction, d: Device, now: number): string {
+  const worn = currentWorn(d, now)
   const parts = [
     `${d.name || d.id}: ${t(`status.${computeStatus(d.last_seen, now)}`)}`,
-    d.worn == null ? t('wear.unknown') : t(d.worn ? 'wear.worn' : 'wear.notWorn'),
+    worn == null ? t('wear.unknown') : t(worn ? 'wear.worn' : 'wear.notWorn'),
     d.battery == null ? t('speak.batteryUnknown') : t('speak.battery', { value: d.battery }),
     d.last_event
       ? t('wear.lastEvent', { event: t(`event.${d.last_event.type}`, { defaultValue: d.last_event.type }), ago: timeAgo(d.last_event.at, now) })

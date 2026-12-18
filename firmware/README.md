@@ -124,7 +124,7 @@ Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 
 
 ## Stand-up guard
 - `fall_detect.c` raises `BINDU_EVT_STAND_UP` when the wrist was still 3 s (posture reference), then a rise burst (|a| deviates > 0.25 g) with the gravity direction changing by > 25 deg and holding steady 2 s. Never while a fall impact is being evaluated.
-- `alerts.c` turns it into `BINDU_EVT_STANDUP_WARNING` when vitals are fresh (< 10 min) with HR > 100 or SpO2 < 92, or always with `BINDU_STANDUP_DEMO_ALWAYS` (default y). Gentle double pulse, uplink event `STANDUP_WARNING` (not persisted), cooldown 2 min. Skipped in ALERT mode. The voice component plays the cached `sit_down` prompt.
+- `alerts.c` turns it into `BINDU_EVT_STANDUP_WARNING` when vitals are fresh (< 10 min) with HR > 100 or SpO2 < 92, or always with `BINDU_STANDUP_DEMO_ALWAYS` (default n; an existing `sdkconfig` keeps its old y). Gentle double pulse, uplink event `STANDUP_WARNING` (not persisted), cooldown 2 min. Skipped in ALERT mode. The voice component plays the cached `sit_down` prompt.
 - Thresholds in menu *Bindu stand-up guard*; gesture thresholds are first guesses: tune on the wrist.
 
 ## Night mode and light sleep
@@ -180,7 +180,7 @@ Components `audio` (I2S driver) and `voice` (prompts, assistant, calls, wake wor
 
 **Assistant**: the recording is POSTed as WAV to `/api/v1/voice/ask` (bearer token) and the WAV reply is played. `X-Action: sos` raises the normal SOS path after the reply; `X-Action: measure_vitals` calls `vitals_measure_now()`, waits for a new reading (max 45 s), then resends the same recording once. Errors play two low tones. Paused during calls.
 
-**Calls**: WebSocket `/api/v1/call/ws` (Authorization header), kept open while Wi-Fi is up, reconnect backoff 1-30 s. JSON control `call/ring/accept/reject/hangup/busy`; audio = 20 ms binary frames (640 bytes s16le), jitter buffer (prefill 3 frames), mic ducked to 10 % while the caregiver talks (simple echo control, no AEC).
+**Calls**: WebSocket `/api/v1/call/ws` (Authorization header), kept open while Wi-Fi is up, reconnect backoff 1-30 s. JSON control `call/ring/accept/reject/hangup/busy`; audio = 20 ms binary frames (640 bytes s16le), jitter buffer (prefill 6 frames; delay left by a late burst is removed), mic ducked to 30 % while the caregiver talks (simple echo control, no AEC).
 
 **Prompts**: `sit_down` (STANDUP_WARNING), `fall_check` (fall countdown starts), `sos_sent` (after SOS is queued), `low_battery` (LOW_BATTERY), `missed_call` (MISSED_CALL) are fetched from `/api/v1/voice/prompt/<name>` with If-None-Match, cached on the `storage` FAT partition (`/store/prompts`), refreshed at boot and every 24 h. Not cached = silent (buzzer/haptic as before). Played only when the voice task is idle.
 

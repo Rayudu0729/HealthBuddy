@@ -2,6 +2,19 @@ export interface SmsAdapter {
   send(msg: { to: string; content: string; requestId: string }): Promise<void>;
 }
 
+/** No gateway key on this server: the SMS is recorded as failed at once, never as sent. */
+export class SmsNotConfiguredError extends Error {
+  constructor() { super('SMS is not set up on this server'); }
+}
+
+export class UnconfiguredSmsAdapter implements SmsAdapter {
+  async send(msg: { to: string; content: string; requestId: string }) {
+    console.warn(`[sms] not sent, HTTPSMS_API_KEY is not set: to=${maskPhone(msg.to)} "${redactLocation(msg.content)}"`);
+    throw new SmsNotConfiguredError();
+  }
+}
+
+/** Tests only: records messages and reports them as sent. */
 export class FakeSmsAdapter implements SmsAdapter {
   sent: { to: string; content: string; requestId: string }[] = [];
   async send(msg: { to: string; content: string; requestId: string }) {

@@ -48,7 +48,7 @@ Combined from audits of the firmware, backend/deploy and app, plus the 13 Dec be
 
 | # | Item | Who |
 |---|---|---|
-| 1 | **SMS:** httpSMS gateway phone + SIM; set `HTTPSMS_FROM` and `CAREGIVER_SMS_TO`, or per-watch contacts. Today alerts only go to the fake adapter, which logs them | You |
+| 1 | **SMS:** httpSMS gateway phone + SIM; set `HTTPSMS_FROM` and `CAREGIVER_SMS_TO`, or per-watch contacts. Without the key no SMS is sent and the alert shows it as failed | You |
 | 2 | Fail fast at startup when the httpSMS key is set but `HTTPSMS_FROM` is empty; show "SMS disabled" in the UI | Code |
 | 3 | **Push (FCM):** Firebase project `bindu-2c383` exists. Needs `google-services.json`, the service-account secret and the k8s mount (prompt given 13 Dec) | You + Code |
 | 4 | **Email:** `SMTP_*` not set; reset and invite links only appear in the pod log | You |

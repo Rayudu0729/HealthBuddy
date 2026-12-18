@@ -10,12 +10,12 @@ import { attachLiveVoiceServer } from './live';
 import { createMailer } from './mail';
 import { startOutboxWorker } from './outbox';
 import { createFcmSender, startPushNotifier } from './push';
-import { FakeSmsAdapter, HttpSmsAdapter } from './sms';
+import { HttpSmsAdapter, UnconfiguredSmsAdapter } from './sms';
 
 const db = new Pool({ connectionString: config.databaseUrl });
 const bus = new Bus();
 const useHttp = !!config.httpsmsApiKey;
-const sms = useHttp ? new HttpSmsAdapter(config.httpsmsApiKey, config.httpsmsFrom) : new FakeSmsAdapter();
+const sms = useHttp ? new HttpSmsAdapter(config.httpsmsApiKey, config.httpsmsFrom) : new UnconfiguredSmsAdapter();
 const PgStore = connectPgSimple(session);
 
 let pushOn = false;
@@ -33,8 +33,9 @@ const live = attachLiveVoiceServer(server, {
   provider: config.voiceLiveProvider, sarvam: config.sarvam, voice: config.voice, gemini: config.gemini,
 });
 server.listen(config.port, () => {
-  console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'fake'}, voice: ${config.voice.apiKey ? config.voice.provider : 'disabled'}, live voice: ${config.voiceLiveProvider}, mail: ${config.smtp.host ? 'SMTP' : 'log only'})`);
+  console.log(`Bindu API on :${config.port} (SMS: ${useHttp ? 'httpSMS' : 'not set up'}, voice: ${config.voice.apiKey ? config.voice.provider : 'disabled'}, live voice: ${config.voiceLiveProvider}, mail: ${config.smtp.host ? 'SMTP' : 'log only'})`);
   if (config.sessionSecret === 'dev-only-insecure-secret') console.warn('SESSION_SECRET not set: using insecure dev secret');
+  if (!useHttp) console.warn('HTTPSMS_API_KEY not set: alert SMS are not sent and show as failed');
   if (config.mcp.allowInsecure) console.warn('[mcp] MCP_ALLOW_INSECURE=1: http and private MCP server addresses allowed (dev only)');
 });
 

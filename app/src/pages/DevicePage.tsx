@@ -17,7 +17,7 @@ import { Zones } from '../components/Zones'
 import { WatchSettings } from '../components/WatchSettings'
 import { HistoryFilter } from '../components/HistoryFilter'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
-import { LastEvent, WornPill } from '../components/WearStatus'
+import { currentWorn, LastEvent, WornPill } from '../components/WearStatus'
 import { SpeakButton, statusSpeech } from '../components/ReadAloud'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
@@ -194,7 +194,7 @@ export default function DevicePage() {
             <Reveal className="min-w-0">
               <h2 className="text-display flex flex-wrap items-center gap-3">
                 <span className="min-w-0 truncate">{device.name || device.id}</span> <StatusBadge status={computeStatus(device.last_seen, now)} />
-                <WornPill worn={device.worn} />
+                <WornPill worn={currentWorn(device, now)} />
               </h2>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
                 <span className="inline-flex items-center gap-1.5">

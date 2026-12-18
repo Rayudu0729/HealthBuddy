@@ -1,7 +1,7 @@
 import type { Bus } from './bus';
 import { tx, type Db } from './db';
 import { getAlert } from './repo';
-import type { SmsAdapter } from './sms';
+import { SmsNotConfiguredError, type SmsAdapter } from './sms';
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 60_000;
@@ -44,7 +44,7 @@ export async function processOutboxOnce(o: OutboxOptions): Promise<number> {
         [row.id, attempts, new Date()],
       );
     } catch (err) {
-      const failed = attempts >= MAX_ATTEMPTS;
+      const failed = attempts >= MAX_ATTEMPTS || err instanceof SmsNotConfiguredError; // retrying cannot help
       const next = new Date(Date.now() + backoffMs * 2 ** (attempts - 1));
       await db.query(
         `UPDATE sms_outbox SET status = $2, attempts = $3, last_error = $4, next_attempt_at = $5 WHERE id = $1`,

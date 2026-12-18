@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HistoryFilter } from './HistoryFilter'
-import { LastEvent, WornPill } from './WearStatus'
+import { currentWorn, LastEvent, WornPill } from './WearStatus'
 
 it('filters history by type and date via the API, and clears back to the live timeline', async () => {
   const events = [{ id: 1, device_id: 'w1', type: 'SOS' }]
@@ -23,6 +23,12 @@ it('filters history by type and date via the API, and clears back to the live ti
 
   await userEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
   expect(onResult).toHaveBeenLastCalledWith(null)
+})
+
+it('does not show an old worn state once the watch is offline', () => {
+  const now = Date.parse('2026-12-18T10:30:00Z')
+  expect(currentWorn({ worn: true, last_seen: '2026-12-18T10:29:30Z' }, now)).toBe(true)
+  expect(currentWorn({ worn: true, last_seen: '2026-12-18T10:00:00Z' }, now)).toBeNull()
 })
 
 it('shows worn / not worn / unknown and the last event', () => {

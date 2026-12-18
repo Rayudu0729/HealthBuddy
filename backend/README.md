@@ -20,7 +20,7 @@ npm run simulate -- SOS     # or FALL | FALL_CANCELLED | HEARTBEAT | STRAP_OPEN 
 
 Demo login: `demo@bindu.local` / `bindu-demo-123` (override with `SEED_CAREGIVER_EMAIL` / `SEED_CAREGIVER_PASSWORD`). `simulate` reads `backend/.device-token` (or `DEVICE_TOKEN`) and posts to `API_URL` (default `http://localhost:3000`). Re-running `seed` issues a new token and revokes the old one.
 
-`npm run build` compiles to `dist/`, `npm start` runs it, `npm test` runs vitest (in-memory Postgres, no Docker). Without `HTTPSMS_API_KEY` the SMS worker uses a fake adapter that only logs; tests send no real SMS.
+`npm run build` compiles to `dist/`, `npm start` runs it, `npm test` runs vitest (in-memory Postgres, no Docker). Without `HTTPSMS_API_KEY` no SMS is sent: alerts show it as failed; tests send no real SMS.
 
 ## Voice assistant and live calls
 

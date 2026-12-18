@@ -1,8 +1,13 @@
 import { Activity } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { timeAgo } from '../lib/time'
+import { computeStatus, timeAgo } from '../lib/time'
 import type { Device } from '../types'
 import { Pill } from './ui'
+
+/** The strap reports only on change, so once the watch is offline its last state is not current. */
+export function currentWorn(d: Pick<Device, 'worn' | 'last_seen'>, now: number): Device['worn'] {
+  return computeStatus(d.last_seen, now) === 'offline' ? null : d.worn
+}
 
 /** R3 live status: worn / not worn from the strap sensor (unknown until it reports). */
 export function WornPill({ worn }: { worn: Device['worn'] }) {
