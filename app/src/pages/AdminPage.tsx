@@ -7,7 +7,7 @@ import { Logo } from '../components/brand/Logo'
 import { Spinner } from '../components/brand/Loader'
 import { btn, Card, CardTitle, PageTitle, Pill, type PillTone } from '../components/ui'
 import { api } from '../lib/api'
-import { fmtTime } from '../lib/time'
+import { dayIso, fmtTime } from '../lib/time'
 import type { AuditEntry } from '../types'
 
 /** Audit actions the backend writes (R4); the filter offers these. */
@@ -19,8 +19,6 @@ export const AUDIT_ACTIONS = [
 ] as const
 
 const TONE: Record<AuditEntry['outcome'], PillTone> = { ok: 'ok', denied: 'alert', failed: 'warn' }
-/** yyyy-mm-dd from a date input -> ISO at the start (or end) of that local day. */
-const dayIso = (d: string, end = false) => (d ? new Date(`${d}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : undefined)
 
 /** Admin home (R4): the audit log only. Admins never see watch, health or location data. */
 export default function AdminPage() {

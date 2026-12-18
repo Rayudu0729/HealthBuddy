@@ -1,0 +1,14 @@
+{
+  "name": "bindu",
+  "private": true,
+  "description": "Bindu monorepo helper scripts (backend/ and app/ keep their own dependencies)",
+  "scripts": {
+    "install:all": "npm --prefix backend ci && npm --prefix app ci",
+    "test": "npm --prefix backend test && npm --prefix app test",
+    "coverage": "npm --prefix backend run coverage && npm --prefix app run coverage",
+    "lint": "npm --prefix app run lint",
+    "build": "npm --prefix backend run build && npm --prefix app run build",
+    "start": "docker compose up --build",
+    "latency": "docker compose exec api node dist/latency.js --runs 10 --load 50"
+  }
+}

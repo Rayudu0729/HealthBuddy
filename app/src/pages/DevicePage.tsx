@@ -14,7 +14,9 @@ import { LiveLocation } from '../components/LiveLocation'
 import { Location, LocationPreview } from '../components/Location'
 import { VitalsPanel, VitalsSkeleton } from '../components/VitalsPanel'
 import { WatchSettings } from '../components/WatchSettings'
+import { HistoryFilter } from '../components/HistoryFilter'
 import { SimulatedBadge, StatusBadge } from '../components/StatusBadge'
+import { LastEvent, WornPill } from '../components/WearStatus'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
 import { api } from '../lib/api'
@@ -144,6 +146,10 @@ export default function DevicePage() {
     .filter((e) => e.device_id === deviceId)
     .sort((a, b) => byTimeDesc(a.received_at, b.received_at))
     .slice(0, 50)
+  // R3 history filter result for this watch (null = live timeline).
+  const [filtered, setFiltered] = useState<{ deviceId: string; events: DeviceEvent[] } | null>(null)
+  const filteredEvents = filtered?.deviceId === deviceId ? filtered.events : null
+  const shownEvents = filteredEvents ?? devEvents
   const devVitals = vitals
     .filter((v) => v.device_id === deviceId)
     .sort((a, b) => byTimeDesc(a.measured_at, b.measured_at))
@@ -185,10 +191,14 @@ export default function DevicePage() {
             <Reveal className="min-w-0">
               <h2 className="text-display flex flex-wrap items-center gap-3">
                 <span className="min-w-0 truncate">{device.name || device.id}</span> <StatusBadge status={computeStatus(device.last_seen, now)} />
+                <WornPill worn={device.worn} />
               </h2>
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-muted">
-                <Clock className="size-4" aria-hidden />
-                {t('common.lastUpdate', { ago: timeAgo(device.last_seen, now) })}
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="size-4" aria-hidden />
+                  {t('common.lastUpdate', { ago: timeAgo(device.last_seen, now) })}
+                </span>
+                <LastEvent event={device.last_event} now={now} />
               </p>
             </Reveal>
 
@@ -201,11 +211,13 @@ export default function DevicePage() {
 
                 <Card className="order-6 lg:order-none">
                   <CardTitle icon={ListTree}>{t('device.timeline')}</CardTitle>
-                  {devEvents.length === 0 ? (
-                    <p className="text-muted">{t('device.noEvents')}</p>
+                  <HistoryFilter key={device.id} deviceId={device.id} onResult={(ev) => setFiltered(ev ? { deviceId: device.id, events: ev } : null)} />
+                  {filteredEvents && <p className="mb-3 text-sm font-semibold text-muted">{t('history.showing', { count: filteredEvents.length })}</p>}
+                  {shownEvents.length === 0 ? (
+                    <p className="text-muted">{t(filteredEvents ? 'history.none' : 'device.noEvents')}</p>
                   ) : (
                     <ol className="relative ml-1.5 border-l-2 border-line">
-                      {devEvents.map((e) => (
+                      {shownEvents.map((e) => (
                         <li key={e.id} className="relative pb-4 pl-6 last:pb-0">
                           <span className={`absolute top-2 -left-[7px] size-3 rounded-full ring-4 ring-surface ${eventTone(e.type)}`} aria-hidden="true" />
                           <div className="flex flex-wrap items-center gap-x-2">

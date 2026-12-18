@@ -57,3 +57,7 @@ export const fmtInt = (n: number) => integer().format(n)
 export const fmtPercent = (p: number) => percent().format(p / 100)
 /** Age as a short duration: "42 sec" / "3 min". */
 export const fmtAge = (s: number) => (s < 60 ? unit('second').format(Math.round(s)) : unit('minute').format(Math.round(s / 60)))
+
+/** yyyy-mm-dd from a date input -> ISO at the start (or end) of that local day; undefined when empty. */
+export const dayIso = (d: string, end = false): string | undefined =>
+  d ? new Date(`${d}T${end ? '23:59:59.999' : '00:00:00'}`).toISOString() : undefined

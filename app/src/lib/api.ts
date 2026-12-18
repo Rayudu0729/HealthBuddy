@@ -85,8 +85,14 @@ export const api = {
   me: () => req<{ caregiver: Caregiver }>('/auth/me'),
   devices: () => req<{ devices: Device[] }>('/devices'),
   device: (id: string) => req<{ device: Device }>(`/devices/${encodeURIComponent(id)}`),
-  events: (id: string, limit = 50) =>
-    req<{ events: DeviceEvent[] }>(`/devices/${encodeURIComponent(id)}/events?limit=${limit}`),
+  /** R3 history: optional filter by types and received time (ISO) */
+  events: (id: string, limit = 50, f: { types?: string[]; from?: string; to?: string } = {}) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (f.types?.length) qs.set('type', f.types.join(','))
+    if (f.from) qs.set('from', f.from)
+    if (f.to) qs.set('to', f.to)
+    return req<{ events: DeviceEvent[] }>(`/devices/${encodeURIComponent(id)}/events?${qs}`)
+  },
   alerts: (id: string, limit = 50) =>
     req<{ alerts: Alert[] }>(`/devices/${encodeURIComponent(id)}/alerts?limit=${limit}`),
   voice: (id: string, limit = 20) =>

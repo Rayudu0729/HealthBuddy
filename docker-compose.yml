@@ -1,4 +1,7 @@
-# Local development stack for the Bindu backend. Usage: docker compose up -d db
+# One-command local stack (NFR): `docker compose up --build`
+#   -> http://localhost:3000  dashboard + API, migrated and seeded with demo accounts (see README "Quick start").
+# Database only, for `npm run dev` in backend/ and app/:  docker compose up -d db
+# Local development only: the passwords and session secret below are not secrets. Production: backend/deploy/.
 services:
   db:
     image: postgres:16
@@ -15,6 +18,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # API + built dashboard in one image (backend/deploy/Dockerfile). SMS go to the fake adapter (server log) unless
+  # HTTPSMS_API_KEY / HTTPSMS_FROM are set in your shell or a root .env file.
+  api:
+    build:
+      context: .
+      dockerfile: backend/deploy/Dockerfile
+    image: bindu-local:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://bindu:bindu@db:5432/bindu
+      SESSION_SECRET: local-dev-only-not-secret
+      DASHBOARD_ORIGIN: http://localhost:3000
+      COOKIE_SECURE: "false"
+      CAREGIVER_SMS_TO: ${CAREGIVER_SMS_TO:-+15550000000}
+      HTTPSMS_API_KEY: ${HTTPSMS_API_KEY:-}
+      HTTPSMS_FROM: ${HTTPSMS_FROM:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VOICE_PROVIDER: ${VOICE_PROVIDER:-openrouter}
+      SEED_CAREGIVER_EMAIL: demo@bindu.local
+      SEED_CAREGIVER_PASSWORD: bindu-demo-123
+    # migrate, seed the demo accounts and watch (new device token in /app/.device-token each start), serve
+    command: ["sh", "-c", "node dist/migrate.js && node dist/seed.js && exec node dist/server.js"]
+    ports:
+      - "3000:3000"
 
 volumes:
   bindu-pgdata:

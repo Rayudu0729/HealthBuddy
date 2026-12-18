@@ -16,6 +16,10 @@ export interface Device {
   /** wearer profile (caregiver free text; never used by the assistant) */
   age?: number | null
   notes?: string | null
+  /** R3: last strap event (true = STRAP_CLOSED, false = STRAP_OPEN), null = never reported */
+  worn?: boolean | null
+  /** R3: newest event other than HEARTBEAT */
+  last_event?: { type: string; at: string | null } | null
 }
 
 export type Language = 'en' | 'hi' | 'te'

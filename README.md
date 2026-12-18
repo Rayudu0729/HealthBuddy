@@ -46,14 +46,65 @@ Watch (Wi-Fi/LTE) → Express API + PostgreSQL → React dashboard (SSE live upd
 | `data/` | Recorded bench sessions |
 | `docs/`, `Phases/` | Status, parts, plan and per-phase context |
 
-## Quick start
+## Quick start (one command)
+
+Needs only Docker. From the repo root:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000. The stack (Postgres + API serving the dashboard) migrates and seeds itself:
+
+| Login | Password | Role |
+| --- | --- | --- |
+| demo@bindu.local | bindu-demo-123 | caregiver, owner of watch `bindu-001` |
+| wearer@bindu.local | bindu-demo-123 | wearer of `bindu-001` (sees it, can send SOS) |
+| admin@bindu.local | bindu-demo-123 | admin (audit log only) |
+
+Simulate the watch: `docker compose exec api node dist/simulate.js SOS` (or STRAP_CLOSED, FALL, HEARTBEAT --battery 80 ...). SMS go to the fake adapter (API log) unless `HTTPSMS_API_KEY`/`HTTPSMS_FROM` are set. Stop with `docker compose down` (`-v` also deletes the data).
+
+### Environment variables
+
+Local Docker needs none. For `npm run dev`, copy `backend/.env.example` to `backend/.env` (never commit it); the main ones:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres URL (default `postgres://bindu:bindu@localhost:5432/bindu`) |
+| `SESSION_SECRET` | cookie signing secret (set a long random value outside local dev) |
+| `DASHBOARD_ORIGIN` | dashboard URL for CORS and links |
+| `HTTPSMS_API_KEY`, `HTTPSMS_FROM` | httpSMS gateway; unset = fake SMS in the log |
+| `CAREGIVER_SMS_TO` | fallback SMS number when a watch has no emergency contacts |
+| `RATE_LIMIT_PER_MIN` | API requests per minute per IP (default 300, 0 = off) |
+| `OPENROUTER_API_KEY` / `GEMINI_API_KEY`, `VOICE_PROVIDER` | AI voice (optional) |
+| `FIREBASE_SERVICE_ACCOUNT_FILE` | FCM push (optional) |
+| `MCP_SECRET_KEY` | MCP integrations (optional) |
+| `SEED_CAREGIVER_EMAIL`, `SEED_CAREGIVER_PASSWORD` | `npm run seed` demo account |
+
+Full list with comments: [backend/.env.example](backend/.env.example). App: `VITE_API_BASE`, `VITE_GOOGLE_MAPS_API_KEY`, `VITE_PUSH_ENABLED` ([app/README.md](app/README.md)).
+
+### Tests and performance
+
+```bash
+npm run install:all   # once: backend + app dependencies
+npm test              # all backend + app tests (one command)
+npm run coverage      # coverage reports in backend/coverage and app/coverage (backend threshold 60 %)
+npm run lint && npm run build
+npm run latency       # with the Docker stack running: alert latency + 50 concurrent events
+```
+
+- End-to-end flow test: [backend/test/e2e-flow.test.ts](backend/test/e2e-flow.test.ts) (sign up, pair, SOS with GPS, live alert, SMS, status, history filter, acknowledge, removal).
+- Latency (18 Dec, local Docker, simulated SOS): alert on the caregiver stream p95 44 ms, SMS marked sent p95 about 3 s (outbox polls every 3 s); [result](data/samples/latency-2026-12-18-docker-local.json). Real Wi-Fi/LTE watch latency is not measured yet.
+- Battery runtime (target 6 h) is not measured yet. Procedure: charge fully, boot the Wi-Fi demo build (heartbeat every 60 s), leave it running untouched, then filter the watch history by Heartbeat: runtime = last heartbeat minus first.
+
+### Development without Docker for the API
 
 ```bash
 # Database
 docker compose up -d db
 
 # Backend
-cd backend && cp .env.example .env && npm install && npm run migrate && npm run dev
+cd backend && cp .env.example .env && npm install && npm run migrate && npm run seed && npm run dev
 
 # Dashboard
 cd app && npm install && npm run dev

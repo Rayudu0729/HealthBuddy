@@ -86,6 +86,16 @@ const patchDeviceBody = z.object({
   notes: z.string().max(500).nullable().optional(),
 }).strict().refine((b) => Object.keys(b).length > 0, { message: 'at least one field required' });
 const limitQuery = z.coerce.number().int().min(1).max(200).default(50);
+/** R3 history filter: type=SOS,FALL (up to 10), from/to as ISO datetime or YYYY-MM-DD (to = end of that UTC day). */
+const day = /^\d{4}-\d{2}-\d{2}$/;
+const when = (end: boolean) => z.string().trim().refine((s) => day.test(s) || z.iso.datetime({ offset: true }).safeParse(s).success, 'must be ISO datetime or YYYY-MM-DD')
+  .transform((s) => new Date(day.test(s) ? `${s}T${end ? '23:59:59.999' : '00:00:00.000'}Z` : s));
+const eventsQuery = z.object({
+  limit: limitQuery,
+  type: z.string().trim().regex(/^[A-Z_]{2,30}(,[A-Z_]{2,30}){0,9}$/, 'comma-separated event types').optional(),
+  from: when(false).optional(),
+  to: when(true).optional(),
+});
 const loginBody = z.object({ email: z.string().min(1), password: z.string().min(1), client: z.enum(['web', 'native']).optional() });
 const pushRegisterBody = z.object({ token: z.string().min(1).max(4096), platform: z.enum(['android', 'ios']) });
 const pushUnregisterBody = z.object({ token: z.string().min(1).max(4096) });
@@ -532,9 +542,10 @@ export function createApp(deps: AppDeps) {
   });
   api.get('/devices/:deviceId/events', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);
-    const limit = limitQuery.safeParse(req.query.limit);
-    if (!limit.success) throw new HttpError(400, 'Invalid limit');
-    res.json({ events: await repo.listEvents(q, device.id, limit.data) });
+    const p = eventsQuery.safeParse(req.query);
+    if (!p.success) throw new HttpError(400, p.error.issues[0]?.path[0] === 'limit' ? 'Invalid limit' : 'Invalid filter: ' + p.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; '));
+    const { limit, type, from, to } = p.data;
+    res.json({ events: await repo.listEvents(q, device.id, limit, { types: type?.split(','), from, to }) });
   });
   api.get('/devices/:deviceId/alerts', caregiverAuth, VIEW, async (req, res) => {
     const device = await ownedDevice(req, res);

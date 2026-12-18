@@ -17,6 +17,8 @@ Status: implemented with tests; deployed to pocket-k3s (https://bindu.rayududev.
 
 - 18 Dec (Phase-2 R4): account roles caregiver / wearer (login made by the watch owner) / admin (`npm run set-role`); wrong role -> 403 + audit entry; per-IP API rate limit (`RATE_LIMIT_PER_MIN`, 300) plus login and /events limits -> 429; audit log (`GET /admin/audit`, admin page in the app); wearer SOS from the app; fake-SMS log masks phone and location. Seed adds wearer@ / admin@bindu.local. Tests: backend 151/151, app 75/75. Not deployed.
 
+- 18 Dec (Phase-2 R3 + NFR): event history filter by type and date (API `?type=&from=&to=`, app timeline filter); device status adds `worn` (last strap event) and `last_event`; end-to-end flow test; `npm run latency` (local Docker: alert on caregiver stream p95 44 ms, SMS marked sent ~3 s); coverage backend 95.5 % lines (threshold 60 %), app 55.7 %; `docker compose up --build` runs the whole stack seeded; root `npm test`. Tests: backend 153/153, app 77/77. Battery runtime and real-watch latency not measured.
+
 ## Open
 
 - Session cookie needs `secure` behind HTTPS; SSE reconnect after API restart untested.

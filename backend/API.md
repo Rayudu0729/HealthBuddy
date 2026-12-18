@@ -107,8 +107,8 @@ Caregiver:
 - POST /api/v1/auth/logout -> 204 (with a bearer token: revokes it)
 - GET  /api/v1/auth/me -> 200 {caregiver} | 401
 - GET  /api/v1/devices -> {devices: Device[]}
-- GET  /api/v1/devices/:deviceId -> {device: Device}
-- GET  /api/v1/devices/:deviceId/events?limit=50 -> {events: Event[]} newest first
+- GET  /api/v1/devices/:deviceId -> {device: Device} · Device includes `worn` (last STRAP_CLOSED = true / STRAP_OPEN = false, null if never) and `last_event` {type, at} (newest non-HEARTBEAT)
+- GET  /api/v1/devices/:deviceId/events?limit=50 -> {events: Event[]} newest first · R3 history filter: `type=SOS,FALL` (up to 10 types), `from`/`to` (ISO time, or YYYY-MM-DD = that UTC day start/end) on received time; bad values -> 400 "Invalid filter: …"
 - GET  /api/v1/devices/:deviceId/alerts?limit=50 -> {alerts: Alert[]} newest first
 - PATCH /api/v1/devices/:deviceId {language?, name?, age?, notes?} -> {device: Device} (see Wearer profile; publishes SSE device)
 - GET  /api/v1/devices/:deviceId/voice?limit=20 -> {exchanges: VoiceExchange[]} newest first (limit 1..200, default 20)

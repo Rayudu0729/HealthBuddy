@@ -8,6 +8,7 @@ import { AlertBanner, AlertStack, isCritical } from '../components/AlertBanner'
 import { Battery } from '../components/Battery'
 import { devicePath, openAlertCount } from '../components/Nav'
 import { StatusBadge } from '../components/StatusBadge'
+import { LastEvent, WornPill } from '../components/WearStatus'
 import { CardsSkeleton } from '../components/brand/Loader'
 import { btn, EmptyState, ErrorNote, PageTitle, Pill, REVEAL } from '../components/ui'
 import { useLive } from '../live'
@@ -83,8 +84,10 @@ export default function DeviceList() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={computeStatus(d.last_seen, now)} />
+                    <WornPill worn={d.worn} />
                     {open > 0 && <Pill tone="alert">{t('devices.openAlerts', { count: open })}</Pill>}
                   </div>
+                  <LastEvent event={d.last_event} now={now} />
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line/80 pt-3">
                     <span className="inline-flex items-center gap-1.5 text-muted">
                       <Clock className="size-4 shrink-0" aria-hidden />

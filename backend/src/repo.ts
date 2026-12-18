@@ -26,7 +26,12 @@ async function withOpenAlerts(q: Q, rows: any[]) {
   const out = [];
   for (const r of rows) {
     const v = await latestVitals(q, r.id);
+    // R3 live status: worn = last strap event (CLOSED = worn, OPEN = removed, none = unknown); last event = newest non-heartbeat.
+    const strap = await q("SELECT type FROM events WHERE device_id = $1 AND type IN ('STRAP_OPEN','STRAP_CLOSED') ORDER BY id DESC LIMIT 1", [r.id]);
+    const last = await q("SELECT type, received_at FROM events WHERE device_id = $1 AND type <> 'HEARTBEAT' ORDER BY id DESC LIMIT 1", [r.id]);
     out.push({
+      worn: strap.rows[0] ? strap.rows[0].type === 'STRAP_CLOSED' : null,
+      last_event: last.rows[0] ? { type: last.rows[0].type as string, at: iso(last.rows[0].received_at) } : null,
       id: r.id as string, name: r.name as string, last_seen: iso(r.last_seen), status: deviceStatus(r.last_seen),
       open_alerts: byId.get(r.id) ?? 0,
       battery: r.battery == null ? null : Number(r.battery), battery_at: iso(r.battery_at),
@@ -139,8 +144,17 @@ function parseDetail(v: unknown): Record<string, unknown> | null {
   try { return JSON.parse(String(v)); } catch { return null; }
 }
 
-export async function listEvents(q: Q, deviceId: string, limit: number) {
-  const { rows } = await q('SELECT * FROM events WHERE device_id = $1 ORDER BY id DESC LIMIT $2', [deviceId, limit]);
+/** Event history, newest first; optional filters (R3): types, received_at from / to (inclusive). */
+export async function listEvents(q: Q, deviceId: string, limit: number, f: { types?: string[]; from?: Date; to?: Date } = {}) {
+  const where = ['device_id = $1'];
+  const args: unknown[] = [deviceId];
+  if (f.types?.length) {
+    where.push(`type IN (${f.types.map((t) => { args.push(t); return `$${args.length}`; }).join(',')})`);
+  }
+  if (f.from) { args.push(f.from); where.push(`received_at >= $${args.length}`); }
+  if (f.to) { args.push(f.to); where.push(`received_at <= $${args.length}`); }
+  args.push(limit);
+  const { rows } = await q(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT $${args.length}`, args);
   return rows.map(mapEvent);
 }
 

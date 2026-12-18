@@ -12,8 +12,10 @@
     "seed": "tsx src/seed.ts",
     "set-role": "tsx src/setRole.ts",
     "simulate": "tsx src/simulate.ts",
+    "latency": "tsx src/latency.ts",
     "voice:live": "tsx src/voiceLive.ts",
-    "test": "node test/run.mjs"
+    "test": "node test/run.mjs",
+    "coverage": "node test/run.mjs --coverage"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -41,6 +43,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.1",
     "pg-mem": "^3.0.14",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
