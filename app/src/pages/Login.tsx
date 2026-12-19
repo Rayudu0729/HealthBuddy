@@ -1,44 +1,21 @@
-import { BellRing, ChevronDown, Globe, HeartPulse, Phone } from 'lucide-react'
+import { BellRing, HeartPulse, Phone } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { apiErrorText, ForgotForm, FormError, FormNotice, INPUT, LinkButton, ResetForm, SignupForm } from '../components/AuthForms'
 import { Spinner } from '../components/brand/Loader'
 import { Logo } from '../components/brand/Logo'
-import { Scene } from '../components/brand/Scene'
+import { PeopleStrip } from '../components/brand/People'
+import { LoginLanguage } from '../components/LoginLanguage'
 import { btn, EASE_OUT } from '../components/ui'
-import i18n, { currentLanguage, NATIVE_NAME, UI_LANGUAGES, type UiLanguage } from '../i18n'
 
 const rise = (delay: number) => ({
   initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.4, ease: EASE_OUT, delay },
 })
-
-/** Compact app-language picker for the sign-in screen (each language in its own script). */
-function LoginLanguage() {
-  const { t } = useTranslation()
-  return (
-    <label className="relative inline-flex min-h-11 items-center rounded-full border border-line bg-surface/80 shadow-xs">
-      <span className="sr-only">{t('lang.label')}</span>
-      <Globe className="pointer-events-none absolute left-3 size-5 text-muted" aria-hidden />
-      <select
-        className="min-h-11 cursor-pointer appearance-none rounded-full bg-transparent py-1 pr-10 pl-10 text-base font-semibold text-ink"
-        value={currentLanguage()}
-        onChange={(e) => void i18n.changeLanguage(e.target.value as UiLanguage)}
-      >
-        {UI_LANGUAGES.map((l) => (
-          <option key={l} value={l} lang={l}>
-            {NATIVE_NAME[l]}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted" aria-hidden />
-    </label>
-  )
-}
 
 function SignInForm({ notice, onSignup, onForgot }: { notice: string | null; onSignup: () => void; onForgot: () => void }) {
   const { t } = useTranslation()
@@ -102,7 +79,7 @@ export default function Login() {
   const location = useLocation()
   const navigate = useNavigate()
   const resetToken = location.pathname === '/reset-password' ? new URLSearchParams(location.search).get('token') : null
-  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : 'signin')
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : location.hash === '#signup' ? 'signup' : 'signin')
   const [notice, setNotice] = useState<string | null>(null)
   const go = (m: Mode) => {
     setNotice(null)
@@ -120,13 +97,11 @@ export default function Login() {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <aside className="login-hero pt-safe relative isolate min-h-88 overflow-hidden lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:p-12">
-        <Scene className="absolute inset-x-0 bottom-12 -z-10 h-56 w-full lg:bottom-0 lg:h-[58%]" />
-        <div className="absolute inset-x-0 bottom-0 -z-20 h-14 bg-(--scene-hill-c) lg:hidden" aria-hidden="true" />
+        <PeopleStrip className="absolute inset-x-4 bottom-18 -z-10 h-48 lg:inset-x-12 lg:bottom-12 lg:h-[38%]" />
         <div className="px-safe relative flex flex-col gap-4 pt-6 lg:gap-0 lg:p-0">
-          <Logo variant="horizontal" size={44} animated title="Bindu" className="self-start max-lg:h-9 max-lg:w-auto" />
-          <motion.p className="max-w-sm font-display text-2xl leading-snug font-semibold tracking-[-0.01em] lg:hidden" {...rise(0.5)}>
-            {t('login.headline')}
-          </motion.p>
+          <Link to="/" className="inline-flex min-h-11 items-center self-start">
+            <Logo variant="horizontal" size={44} animated title="Bindu" className="max-lg:h-9 max-lg:w-auto" />
+          </Link>
           <div className="mt-10 hidden max-w-lg lg:block">
             <motion.span className="mb-5 block h-0.5 w-12 origin-left rounded-full bg-gold" aria-hidden="true" {...rise(0.6)} />
             <motion.h2 className="text-display-lg" {...rise(0.65)}>

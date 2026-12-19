@@ -77,6 +77,9 @@ Light mode is dawn at home (warm ivory, teal, gold); dark mode is the same place
 - **Page headers:** `<SceneHeader>` keeps text over plain sky or a veil, never over the picture. Red alert cards always stay above it.
 - **Segmented stat row** for numbers, solid teal for the active nav item, card radius 1.75 rem, buttons 1 rem.
 
+### Photos (19 Dec)
+The public home page, sign-in and the signed-in home show who wears Bindu (`app/src/components/brand/People.tsx`). Photos are cropped and resized only, from Pexels (free to use under the [Pexels license](https://www.pexels.com/license/)): older woman [15759710](https://www.pexels.com/photo/elderly-woman-smiling-15759710/), white cane [4971098](https://www.pexels.com/photo/shallow-focus-of-a-blind-woman-walking-on-the-street-with-her-cane-4971098/), school children [31237612](https://www.pexels.com/photo/japanese-schoolchildren-walking-in-uniforms-31237612/), biker [38411636](https://www.pexels.com/photo/motorcyclist-riding-at-dusk-on-open-road-38411636/). The people shown are models, not users: never present them as customers or testimonials.
+
 ## Typography
 
 - **Wordmark:** Fraunces variable, wght 560, opsz 144, SOFT 0, WONK 0, tracking +0.02em, outlined into paths. No font is loaded for the logo.

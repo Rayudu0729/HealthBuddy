@@ -16,6 +16,7 @@ import AlertsPage from './pages/AlertsPage'
 import DeviceList from './pages/DeviceList'
 import DevicePage from './pages/DevicePage'
 import InvitePage from './pages/InvitePage'
+import Landing from './pages/Landing'
 import Login from './pages/Login'
 import SettingsPage from './pages/SettingsPage'
 
@@ -67,6 +68,16 @@ function Shell() {
   )
 }
 
+/** Signed out: the public home page on "/", sign-in on every other address (invite and reset links keep their URL). */
+function SignedOut() {
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="*" element={<Login />} />
+    </Routes>
+  )
+}
+
 /**
  * `ready`: the UI language has loaded (see main.tsx). The splash covers only real start-up work
  * (language + /me); there is no minimum time. Nothing that can raise an alert is mounted until then,
@@ -79,7 +90,7 @@ export default function App({ ready = true }: { ready?: boolean }) {
     <>
       <Backdrop />
       {/* admins get the audit log only: no watch, health or location data */}
-      {!booting && (caregiver ? caregiver.role === 'admin' ? <AdminPage /> : <Shell /> : <Login />)}
+      {!booting && (caregiver ? caregiver.role === 'admin' ? <AdminPage /> : <Shell /> : <SignedOut />)}
       <AppSplash show={booting} />
     </>
   )

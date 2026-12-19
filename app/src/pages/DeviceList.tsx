@@ -11,8 +11,9 @@ import { devicePath, openAlertCount } from '../components/Nav'
 import { StatusBadge } from '../components/StatusBadge'
 import { currentWorn, LastEvent, WornPill } from '../components/WearStatus'
 import { Bone, CardsSkeleton } from '../components/brand/Loader'
+import { PeopleStrip } from '../components/brand/People'
 import { WatchArt } from '../components/brand/Scene'
-import { btn, EmptyState, ErrorNote, Pill, REVEAL, SceneHeader } from '../components/ui'
+import { btn, EmptyState, ErrorNote, Pill, REVEAL } from '../components/ui'
 import { useLive } from '../live'
 import { computeStatus, fmtInt, fmtPercent, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
@@ -83,17 +84,21 @@ export default function DeviceList() {
       </AlertStack>
       <motion.div layout="position" className="flex flex-col gap-4 sm:gap-5">
         <div>
-          <SceneHeader scene="inset-x-0 bottom-14 h-52 sm:top-0 sm:h-auto">
-            <div className="flex flex-col items-start p-5 pb-52 sm:min-h-88 sm:p-8 sm:pb-24">
+          <motion.div
+            variants={REVEAL}
+            className="overflow-hidden rounded-card border border-line/60 bg-(--scene-sky-a) shadow-card lg:grid lg:min-h-88 lg:grid-cols-[2fr_3fr]"
+          >
+            <div className="flex flex-col items-start p-5 sm:p-8 lg:self-center lg:pb-24">
               <p className="flex items-center gap-2.5 font-semibold text-gold-ink">
                 <span className="h-0.5 w-6 shrink-0 rounded-full bg-gold" aria-hidden="true" />
                 {t(greetingKey(now), { name: caregiver?.name || caregiver?.email || '' })}
               </p>
-              <h2 className="text-display mt-2 sm:max-w-[70%]">{t('devices.title')}</h2>
-              <p className="mt-1.5 text-ink sm:max-w-xs">{t('devices.subtitle')}</p>
+              <h2 className="text-display mt-2">{t('devices.title')}</h2>
+              <p className="mt-1.5 text-ink">{t('devices.subtitle')}</p>
               {addWatch && <div className="mt-4 max-sm:hidden">{addWatch}</div>}
             </div>
-          </SceneHeader>
+            <PeopleStrip className="h-60 px-3 pb-3 sm:h-72 lg:h-full lg:p-3" />
+          </motion.div>
           {!(loaded && devices.length === 0) && !(error && !loaded) && (
             <motion.dl
               variants={REVEAL}

@@ -212,7 +212,7 @@
   "login": {
     "headline": "Stay close to the people you care for.",
     "feature1": "SOS and fall alerts the moment they happen",
-    "feature2": "Heart rate, SpO₂ and battery at a glance",
+    "feature2": "Heart rate and battery at a glance",
     "feature3": "Call the watch straight from here",
     "title": "Sign in",
     "subtitle": "Caregiver dashboard",
@@ -593,5 +593,48 @@
     "summary": "Watch summary",
     "openAlerts": "Open alerts",
     "lowestBattery": "Lowest battery"
+  },
+  "landing": {
+    "title": "One watch for everyone you care about.",
+    "intro": "One button calls for help, and the alert reaches the family.",
+    "pick": "Who will wear it?",
+    "elder": {
+      "name": "Older people",
+      "line": "Help, even when the phone is in the other room.",
+      "a": "If a fall is detected, the family is alerted unless it is cancelled within 15 seconds",
+      "b": "One button sends an SOS",
+      "c": "Recent heart rate in the app"
+    },
+    "blind": {
+      "name": "Blind and low-vision people",
+      "line": "Feel what is close. No screen needed.",
+      "a": "Vibrates faster as an obstacle gets closer",
+      "b": "Ask for the time or the battery level and hear the answer",
+      "c": "An extra hint beside the cane, not a replacement for it"
+    },
+    "child": {
+      "name": "School children",
+      "line": "On the way to school, with family two presses away.",
+      "a": "Get an alert when they leave a safe zone",
+      "b": "They can call the family without a phone",
+      "c": "See the watch on the map"
+    },
+    "biker": {
+      "name": "Bikers",
+      "line": "Long rides, with someone who knows where you are.",
+      "a": "An SOS carries the last known location",
+      "b": "Family can follow the ride live, up to 15 minutes at a time",
+      "c": "A warning before the watch battery runs out"
+    },
+    "others": "Also for anyone who lives, works or travels alone.",
+    "howTitle": "From the wrist to the family",
+    "how1": "The watch notices",
+    "how1Text": "Someone presses SOS, or the watch detects a possible fall.",
+    "how2": "The alert goes out",
+    "how2Text": "The watch sends it over the internet, and keeps trying if the connection drops.",
+    "how3": "The family sees it",
+    "how3Text": "It appears live in the app, with the location when there is one.",
+    "note": "Bindu is designed first for older people. Use by blind people, children and bikers is still being tested. It does not detect road crashes. Location needs a watch with GPS.",
+    "photos": "Photos: Pexels."
   }
 }
