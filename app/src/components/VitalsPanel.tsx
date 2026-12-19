@@ -95,13 +95,11 @@ export function VitalsSkeleton() {
   )
 }
 
-/** Latest HR (and SpO2 when the reading has it) with age, sparklines and a short history list. `history` is newest first. */
+/** Latest HR / SpO2 with age, sparklines and a short history list. `history` is newest first. */
 export function VitalsPanel({ device, history, now }: { device: Device; history: Vitals[]; now: number }) {
   const { t } = useTranslation()
   const latest = history[0] ?? (device.vitals ? { ...device.vitals, id: -1 } : null)
   const chrono = history.slice(0, 30).reverse()
-  // HR-only readings (HW-827) have no SpO2: show that tile only when the latest reading has one.
-  const spo2 = latest?.spo2 ?? null
   return (
     <Card>
       <CardTitle icon={Activity} right={<Pill tone="warn">{t('vitals.uncalibrated')}</Pill>}>
@@ -111,15 +109,13 @@ export function VitalsPanel({ device, history, now }: { device: Device; history:
         <p className="text-muted">{t('vitals.none')}</p>
       ) : (
         <>
-          <div className={`grid grid-cols-1 gap-3 ${spo2 != null ? 'min-[400px]:grid-cols-2' : ''}`}>
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             <Metric icon={HeartPulse} label={t('vitals.hr')} value={latest.hr} unit={t('vitals.bpm')}>
               <Sparkline values={chrono.map((v) => v.hr)} label={t('vitals.hrTrend')} />
             </Metric>
-            {spo2 != null && (
-              <Metric icon={Droplets} label={t('vitals.spo2')} value={spo2} unit={t('vitals.spo2Unit')}>
-                <Sparkline values={chrono.flatMap((v) => (v.spo2 == null ? [] : [v.spo2]))} label={t('vitals.spo2Trend')} />
-              </Metric>
-            )}
+            <Metric icon={Droplets} label={t('vitals.spo2')} value={latest.spo2} unit={t('vitals.spo2Unit')}>
+              <Sparkline values={chrono.map((v) => v.spo2)} label={t('vitals.spo2Trend')} />
+            </Metric>
           </div>
           <p className="mt-3 text-muted">{t('vitals.measured', { ago: timeAgo(latest.measured_at, now) })}</p>
           {history.length > 1 && (
@@ -131,7 +127,7 @@ export function VitalsPanel({ device, history, now }: { device: Device; history:
                 {history.slice(0, 20).map((v) => (
                   <li key={v.id} className="flex flex-wrap justify-between gap-x-4 px-3 py-2">
                     <span className="text-muted">{fmtTime(v.measured_at)}</span>
-                    <span className="font-semibold tabular-nums">{v.spo2 == null ? t('vitals.rowHr', { hr: fmtInt(v.hr) }) : t('vitals.row', { hr: fmtInt(v.hr), spo2: fmtPercent(v.spo2) })}</span>
+                    <span className="font-semibold tabular-nums">{t('vitals.row', { hr: fmtInt(v.hr), spo2: fmtPercent(v.spo2) })}</span>
                   </li>
                 ))}
               </ul>

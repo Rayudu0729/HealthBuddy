@@ -76,8 +76,8 @@ const eventBody = z.object({
   if ((b.lat === undefined) !== (b.lon === undefined) || (b.fix_age_s !== undefined && b.lat === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['lat'], message: 'lat and lon must be sent together (fix_age_s only with them)' });
   }
-  if (b.type === 'VITALS' && b.hr === undefined) {
-    ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250); spo2 (50..100) is optional' });
+  if (b.type === 'VITALS' && (b.hr === undefined || b.spo2 === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250) and spo2 (50..100)' });
   }
 });
 const patchDeviceBody = z.object({
@@ -253,7 +253,7 @@ export function createApp(deps: AppDeps) {
       if (b.type === 'VITALS') {
         const v = await tq(
           'INSERT INTO vitals (device_id, event_id, hr, spo2, measured_at, received_at) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-          [deviceId, b.event_id, b.hr, b.spo2 ?? null, new Date(b.ts), new Date()],
+          [deviceId, b.event_id, b.hr, b.spo2, new Date(b.ts), new Date()],
         );
         vitals = repo.mapVitals(v.rows[0]);
       }

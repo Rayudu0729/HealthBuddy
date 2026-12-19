@@ -20,7 +20,7 @@ Status: MPU6050 and VL53L1X work; VL53L1X accuracy unresolved, calibration on ho
 
 ## Forearm OLED bench
 
-The 0.96-inch, 128×64 OLED shares the XIAO ESP32-S3 Plus I²C bus with the MPU6050, DRV2605L and VL53L1X (the HW-827 pulse sensor that replaced the MAX30102 on 19 Dec is analog, on D0). Wire it with USB and battery disconnected. Use existing bus pull-ups and keep jumpers under 10 cm.
+The 0.96-inch, 128×64 OLED shares the XIAO ESP32-S3 Plus I²C bus with the MPU6050, MAX30102, DRV2605L and VL53L1X. Wire it with USB and battery disconnected. Use existing bus pull-ups and keep jumpers under 10 cm.
 
 | OLED header | XIAO connection |
 | --- | --- |

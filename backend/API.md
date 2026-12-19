@@ -6,7 +6,7 @@ Device ingestion:
 - POST /api/v1/events  header Authorization: Bearer <device token>
   body {event_id: uuid, type: "SOS"|"FALL"|"FALL_CANCELLED"|"HEARTBEAT"|"STRAP_OPEN"|"STRAP_CLOSED"|"VITALS"|"BATTERY_LOW"|"STANDUP_WARNING"|"MISSED_CALL",
         value?: number, ts: ISO-8601, mode?: "DAY"|"NIGHT"|"ALERT"|"SAFETY", source?: "simulated",
-        hr?: int 20..250, spo2?: int 50..100 (optional), battery?: int 0..100,
+        hr?: int 20..250, spo2?: int 50..100, battery?: int 0..100,
         lat?: number -90..90, lon?: number -180..180, fix_age_s?: int 0..86400}   (JSON integers: 72, not 72.0 or "72")
   201 new {event: Event, alert: Alert|null}; 200 duplicate (same device+event_id), same shape as the existing record; 401 missing/bad/revoked token; 400 invalid body.
   FALL_CANCELLED: store event; an open FALL alert for the device -> "cancelled" (no new SMS).
@@ -17,8 +17,8 @@ Device ingestion:
      MCP_TOOL_CALL (value = duration ms, detail {server, tool, ok, error, duration_ms}; never the arguments): an MCP tool run by the voice assistant (see MCP integrations). Not accepted from devices (400).
   Location (optional, any type; the watch sends it on SOS / FALL with a GPS fix < 10 min old): lat + lon in degrees (both or neither); fix_age_s = fix age at the event, only with lat/lon; else 400. Stored on the event and its alert. SOS / FALL SMS then ends with " Location: https://maps.google.com/?q=<lat>,<lon> (GPS fix <n> s old)" (6 decimals).
      Example: {"event_id":"<uuid>","type":"SOS","lat":17.385044,"lon":78.486671,"fix_age_s":12,"ts":"2026-12-06T10:00:00Z","mode":"ALERT"}
-  VITALS: one heart-rate measurement. Required: hr (int bpm 20..250), else 400. Optional: spo2 (int % 50..100); the HW-827 watch sends HR only and spo2 is stored as null (older rows keep their SpO2). Send value = hr (shown in the generic event list). ts = measurement time. Stored as event + vitals row; no alert, no SMS; SSE `vitals`. Readings are uncalibrated (demo); the dashboard labels them so.
-     Example: {"event_id":"<uuid>","type":"VITALS","value":74,"hr":74,"ts":"2026-12-06T10:00:00Z","mode":"DAY"}
+  VITALS: one HR / SpO2 measurement. Required: hr (int bpm 20..250) and spo2 (int % 50..100), else 400. Send value = hr (shown in the generic event list). ts = measurement time. Stored as event + vitals row; no alert, no SMS; SSE `vitals`. Readings are uncalibrated (demo); the dashboard labels them so.
+     Example: {"event_id":"<uuid>","type":"VITALS","value":74,"hr":74,"spo2":97,"ts":"2026-12-06T10:00:00Z","mode":"DAY"}
   battery (optional, any type; send on every HEARTBEAT): int 0..100, else 400. The device's battery updates only if the event ts >= the stored battery time (late offline-queue uploads don't overwrite newer readings).
   BATTERY_LOW: value = battery % (int 0..100; also updates the device battery). Send once when crossing the low threshold (firmware choice; dashboard warns below 15 %). Stored + shown; no alert, no SMS.
   STANDUP_WARNING: stand-up guard told the user to sit (value optional, e.g. seconds standing). Stored + shown in history; no alert, no SMS.
@@ -196,8 +196,8 @@ Native app (Capacitor):
 Shapes (snake_case, timestamps ISO strings, null when unknown):
 Device = {id, name, last_seen: string|null, status: "online"|"stale"|"offline", open_alerts: number,
           battery: number|null (0..100), battery_at: string|null (device ts of that reading), language: "en"|"hi"|"te",
-          vitals: {hr: number, spo2: number|null, measured_at: string}|null (latest reading), age: number|null, notes: string|null}
-Vitals = {id: number, device_id, event_id, hr: number, spo2: number|null, measured_at (device ts), received_at}
+          vitals: {hr: number, spo2: number, measured_at: string}|null (latest reading), age: number|null, notes: string|null}
+Vitals = {id: number, device_id, event_id, hr: number, spo2: number, measured_at (device ts), received_at}
 Event  = {id: number, device_id, event_id, type, value: number|null, mode: string|null, source: "device"|"simulated", device_ts, received_at,
           lat: number|null, lon: number|null, fix_age_s: number|null, direction: "incoming"|"outgoing"|null (MISSED_CALL only),
           detail: object|null (MCP_TOOL_CALL: {server, tool, ok: bool, error: string|null, duration_ms})}

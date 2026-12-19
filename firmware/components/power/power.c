@@ -27,7 +27,6 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
-#include "adc1.h"
 #include "bindu_pins.h"
 #endif
 
@@ -42,6 +41,7 @@ static volatile int s_battery_pct = -1;   // -1 = unknown / not wired
 
 #ifdef CONFIG_BINDU_BATTERY_ENABLE
 
+static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
 static adc_channel_t s_chan;
 static float s_smooth_mv;
@@ -70,14 +70,17 @@ static int mv_to_pct(float mv)
 
 static void battery_init(void)
 {
-    // ADC1 unit shared with the HW-827 pulse sensor (component adc1).
-    esp_err_t err = adc1_add_channel(BINDU_PIN_BATTERY_ADC, ADC_ATTEN_DB_12, &s_chan);
-    if (err == ESP_ERR_INVALID_ARG) {
+    adc_unit_t unit;
+    esp_err_t err = adc_oneshot_io_to_channel(BINDU_PIN_BATTERY_ADC, &unit, &s_chan);
+    if (err != ESP_OK || unit != ADC_UNIT_1) {
         ESP_LOGE(TAG, "GPIO%d is not an ADC1 pin - battery monitor off", BINDU_PIN_BATTERY_ADC);
         return;
     }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "ADC init failed (%s) - battery monitor off", esp_err_to_name(err));
+    adc_oneshot_unit_init_cfg_t ucfg = { .unit_id = ADC_UNIT_1 };
+    adc_oneshot_chan_cfg_t ccfg = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT };
+    if (adc_oneshot_new_unit(&ucfg, &s_adc) != ESP_OK ||
+        adc_oneshot_config_channel(s_adc, s_chan, &ccfg) != ESP_OK) {
+        ESP_LOGE(TAG, "ADC init failed - battery monitor off");
         return;
     }
     adc_cali_curve_fitting_config_t cal = {
@@ -97,7 +100,7 @@ static int read_battery_mv(void)
     int sum = 0, n = 0;
     for (int i = 0; i < 16; i++) {
         int raw = 0;
-        if (adc1_read(s_chan, &raw) == ESP_OK) {
+        if (adc_oneshot_read(s_adc, s_chan, &raw) == ESP_OK) {
             sum += raw;
             n++;
         }

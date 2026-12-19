@@ -185,16 +185,20 @@ static uint32_t draw_alert(display_alert_t kind, int value)
 static uint32_t draw_vitals(void)
 {
     char buf[24];
-    int hr = 0;
+    int hr = 0, spo2 = 0;
     int64_t age_s = 0;
-    bool have = vitals_get_latest(&hr, &age_s);   // HW-827: heart rate only, no SpO2
+    bool have = vitals_get_latest(&hr, &spo2, &age_s);
 
     title_bar("Vitals");
     gfx_text(2, 17, "HR", 1, C_ON);
+    gfx_text(2, 33, "SpO2", 1, C_ON);
     if (have) {
         snprintf(buf, sizeof(buf), "%d", hr);
         int w = gfx_text(34, 13, buf, 2, C_ON);
         gfx_text(36 + w, 20, "bpm", 1, C_ON);
+        snprintf(buf, sizeof(buf), "%d", spo2);
+        w = gfx_text(34, 29, buf, 2, C_ON);
+        gfx_text(36 + w, 36, "%", 1, C_ON);
         if (age_s < 60) {
             snprintf(buf, sizeof(buf), "just now");
         } else if (age_s < 3600) {
@@ -202,11 +206,12 @@ static uint32_t draw_vitals(void)
         } else {
             snprintf(buf, sizeof(buf), "%d h ago", (int)(age_s / 3600));
         }
-        gfx_text(34, 33, buf, 1, C_ON);
+        gfx_text(GFX_W - gfx_text_width(buf, 1), 17, buf, 1, C_ON);
     } else {
         // Never a placeholder number: an absent reading is shown as absent.
         gfx_text(34, 13, "--", 2, C_ON);
-        gfx_text(34, 33, "No reading", 1, C_ON);
+        gfx_text(34, 29, "--", 2, C_ON);
+        gfx_text(GFX_W - gfx_text_width("No reading", 1), 17, "No reading", 1, C_ON);
     }
     gfx_line(0, 52, GFX_W - 1, 52, C_ON);
     gfx_text_center(55, "Not a medical device", 1, C_ON);

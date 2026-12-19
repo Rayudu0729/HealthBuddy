@@ -9,13 +9,13 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 ## Code (commit 3d53c4c, 6 Dec) — compile/test only
 
 - **Firmware** (Wi-Fi, LTE and wake-word builds pass):
-  - LTE/Wi-Fi uplink with an NVS-persisted event queue (LTE bring-up awaits a replacement modem)
+  - LTE/Wi-Fi uplink with an NVS-persisted event queue (replacement modem works on a plain ESP32; XIAO retest pending)
   - 18 Dec (Phase-2 R1, code only): SOS hold 3 s, fall cancel window 15 s
-  - strap-open reed sensor, heart rate from an HW-827 analog pulse sensor on D0 (19 Dec, replaces the MAX30102; heart rate only, no SpO2; buzzer moved to GPIO42; code only, not compiled with ESP-IDF or tested on hardware), VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
+  - strap-open reed sensor, MAX30102 vitals on the I2C bus (20 Dec: switched back from the HW-827 analog pulse sensor, which is dropped; code only, not compiled with ESP-IDF or tested on hardware), VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, triple-tap = talk until silence (17 Dec, code only), double-tap = call caregiver, press = accept/hang up), optional wake word
   - fall model (18 Dec, code only, not built with ESP-IDF, untested on hardware): random forest trained on public WEDA-FALL data replaces the impact-then-still rule. On unseen people it caught 92.6 % of acted falls with 3.1 % false alarms; the old rule got 76.9 % / 18.4 % ([ml/fall](../ml/fall/README.md)). The old rule still runs and is logged for comparison
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old. Showcase overlay `tools/sdkconfig.wifi-neo6m` (19 Dec, not compiled yet): Wi-Fi uplink, NEO-6M on the modem's D6/D7 wires, no modem ([wiring](forearm-wiring-wifi-neo6m.svg))
-  - 19 Dec bench: replacement A7672S board gave 0 bytes on UART; its 1S LiPo read 5.32 V on a meter that already read rails ~12 % high. Modem parked until the meter and cell are checked
+  - 19 Dec bench: the replacement A7672S (A7672S-FASE, firmware A7672M7_V1.11.1) gave 0 UART bytes through the XIAO while fed from a LiPo on its BAT pad. On a plain ESP32 with 5 V on its VCC pin it worked: Jio registered (CSQ 24–26), SMS accepted, a call connected, HTTP 200; GNSS on but no fix yet indoors. The [LTE wiring](forearm-wiring-lte.svg) now feeds modem VCC from the XIAO 5V pin (USB bench only), with VDD and the BAT pad open; not yet retested on the XIAO
   - memory (19 Dec, not compiled or measured on hardware): Wi-Fi / TLS / BLE buffers and the call jitter buffer moved to PSRAM, free-memory and per-task stack log every minute, AI replies no longer fall back to internal RAM ([firmware README](../firmware/README.md), Memory)
   - optional modem GNSS as GPS source (A7672S, `BINDU_GPS_SOURCE_MODEM`), with LTE uplink (`tools/sdkconfig.lte-gnss`) or, since 19 Dec, Wi-Fi uplink with the modem used only as GPS (`tools/sdkconfig.wifi-gnss`, no SIM). The 19 Dec changes are checked on a PC only (parser samples, simulated modem), not compiled with ESP-IDF or run on hardware
   - on-demand location (16 Dec, code only, not compiled here): polls `/api/v1/device/location/poll` every `BINDU_LOCATE_POLL_S` (30 s) while the link is up; answers "Locate now" and uploads the last fix every 15 s during tracking; reports "no fix" / "disabled" without GPS
@@ -100,7 +100,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 1. Bench-test the Wi-Fi uplink with the local backend.
 2. Arrange the OpenRouter key, gateway phone, Firebase files and tunnel.
 3. Build the APK and try it on a phone.
-4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone, fit antennas, feed the LiPo into the modem BAT pad (check polarity), then bench the A7672S over UART.
+4. Bench-test the received parts individually. Verify the Jio SIM in an LTE phone, fit antennas, feed the modem VCC pin 5 V from the XIAO 5V pin (USB), then bench the A7672S over UART.
 
 ## Scope and architecture
 

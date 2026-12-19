@@ -161,7 +161,7 @@ export default function DeviceList() {
                   <div>
                     <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
                       <Stat icon={HeartPulse} label={t('vitals.hr')} value={d.vitals ? fmtInt(d.vitals.hr) : '—'} unit={d.vitals ? t('vitals.bpm') : undefined} />
-                      <Stat icon={Droplets} label={t('vitals.spo2')} value={d.vitals?.spo2 != null ? fmtPercent(d.vitals.spo2) : '—'} />
+                      <Stat icon={Droplets} label={t('vitals.spo2')} value={d.vitals ? fmtPercent(d.vitals.spo2) : '—'} />
                       <Stat icon={BatteryMedium} label={t('battery.title')} value={d.battery == null ? '—' : fmtPercent(d.battery)} alert={d.battery != null && d.battery < LOW_BATTERY} />
                     </dl>
                     <p className="mt-2 text-sm text-muted">

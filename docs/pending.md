@@ -8,7 +8,7 @@ Combined from audits of the firmware, backend/deploy and app, plus the 13 Dec be
 |---|---|---|---|
 | 1 | Rewire audio and the Call button onto the back pads: amp DIN → GPIO38 (D11), Call/AI → GPIO11 (D19). Then rerun audio-check with `AUDIO_CHECK_AMP_DIN=38`, `AUDIO_CHECK_BUTTON=11` | You | Back pads verified 13 Dec (`D:\Bindu\pad-finder\recheck-summary.txt`); D7–D19 solder bridge removed. Frees D6/D7 for the LTE UART |
 | 2 | SOS GPIO2 stuck LOW | You | 20 of 20 idle samples read LOW (current-status.md); it was HIGH on 2 Dec. Check for a short or bridge near D1 |
-| 3 | HW-827 heart rate untested (replaced MAX30102 on 19 Dec) | You + Code | Wire S to D0, buzzer to GPIO42; log raw ADC on a finger and tune `MIN_AMP`/`MAX_AMP` in vitals_algo.c |
+| 3 | MAX30102 gives no finger reading | You + Code | Capture raw IR. Check the 1.8 V/3.3 V pull-up note; maybe lower `CONTACT_IR_MIN` (vitals_algo.c) |
 | 4 | Test the main firmware audio: gain, volume, amp on VUSB (silent on 3V3) | You | README still says "5V (or 3V3, quieter)", which is misleading |
 | 5 | Voice on the watch: AI assistant, calls, prompts, missed-call cue | You | Code only. Live voice uses Sarvam |
 | 6 | Tune the fall threshold (`IMPACT_G 2.5f // TODO`) and the stand-up thresholds | You + Code | Needs on-wrist recordings |

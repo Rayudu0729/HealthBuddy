@@ -147,8 +147,7 @@
     "spo2Unit": "% SpO₂",
     "hrTrend": "இதயத் துடிப்பு போக்கு",
     "spo2Trend": "SpO₂ போக்கு",
-    "row": "{{hr}} bpm, {{spo2}}",
-    "rowHr": "{{hr}} bpm"
+    "row": "{{hr}} bpm, {{spo2}}"
   },
   "call": {
     "title": "அழைப்பு",

@@ -63,7 +63,7 @@ typedef struct {
     sync_event_type_t type;
     bool has_value;
     float value;
-    int hr;                 // VITALS only (HW-827: no SpO2)
+    int hr, spo2;           // VITALS only
     int battery;            // HEARTBEAT / BATTERY_LOW: percent, -1 = unknown
     bindu_mode_t mode;
     int64_t mono_us;        // esp_timer time when reported
@@ -393,9 +393,9 @@ esp_err_t sync_report_event(sync_event_type_t type, float value, bool has_value)
     return queue_event(&p);
 }
 
-esp_err_t sync_report_vitals(int hr_bpm)
+esp_err_t sync_report_vitals(int hr_bpm, int spo2_pct)
 {
-    pending_t p = { .type = SYNC_EVT_VITALS, .hr = hr_bpm, .battery = -1 };
+    pending_t p = { .type = SYNC_EVT_VITALS, .hr = hr_bpm, .spo2 = spo2_pct, .battery = -1 };
     return queue_event(&p);
 }
 
@@ -438,8 +438,8 @@ static void build_body(const pending_t *p, char *buf, size_t len)
 
     char value[160] = "";
     if (p->type == SYNC_EVT_VITALS) {
-        // {"type":"VITALS","value":<hr>,"hr":<bpm>,...} (no spo2: the HW-827 cannot measure it)
-        snprintf(value, sizeof(value), ",\"value\":%d,\"hr\":%d", p->hr, p->hr);
+        // {"type":"VITALS","value":<hr>,"hr":<bpm>,"spo2":<pct>,...}
+        snprintf(value, sizeof(value), ",\"value\":%d,\"hr\":%d,\"spo2\":%d", p->hr, p->hr, p->spo2);
     } else if (p->has_value) {
         snprintf(value, sizeof(value), ",\"value\":%.2f", p->value);
     }

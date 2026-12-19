@@ -147,8 +147,7 @@
     "spo2Unit": "% SpO₂",
     "hrTrend": "గుండె వేగం ధోరణి",
     "spo2Trend": "SpO₂ ధోరణి",
-    "row": "{{hr}} bpm, {{spo2}}",
-    "rowHr": "{{hr}} bpm"
+    "row": "{{hr}} bpm, {{spo2}}"
   },
   "call": {
     "title": "కాల్",

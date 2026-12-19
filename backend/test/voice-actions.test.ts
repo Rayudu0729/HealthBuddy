@@ -42,10 +42,6 @@ describe('emergency detection and prompt', () => {
     expect(stale).toMatch(/Always reply in Hindi/);
     expect(stale).toMatch(/about 2 hours ago \(at .*\)\. This is older than 10 minutes/);
     expect(stale).toMatch(/battery is low/);
-    const hrOnly = buildSystemPrompt({ language: 'en', vitals: { hr: 70, spo2: null, measured_at: '2026-12-06T10:30:00Z' }, battery: null, battery_at: null, now });
-    expect(hrOnly).toMatch(/heart rate 70 beats per minute, measured just now\./);
-    expect(hrOnly).not.toMatch(/SpO2/);
-    expect(hrOnly).toMatch(/heart rate under 50 or over 120\)/);
     expect(buildSystemPrompt({ language: 'en', vitals: null, battery: null, battery_at: null, now })).toMatch(/No heart rate or SpO2 reading/);
   });
 });

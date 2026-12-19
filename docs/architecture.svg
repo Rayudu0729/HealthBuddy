@@ -24,7 +24,7 @@
   <rect class="box" x="40" y="116" width="240" height="62"/>
   <text class="t" x="52" y="138">Sensors: MPU6050 IMU, VL53L1X</text>
   <text class="t" x="52" y="156">distance, strap reed switch,</text>
-  <text class="t" x="52" y="172">HW-827 pulse, battery</text>
+  <text class="t" x="52" y="172">MAX30102 heart rate, battery</text>
   <rect class="box" x="40" y="190" width="240" height="78"/>
   <text class="t" x="52" y="212">Fall model: 60-tree random forest</text>
   <text class="t" x="52" y="230">in C → 15 s cancel countdown</text>

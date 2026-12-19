@@ -4,7 +4,6 @@ import path from 'path';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BusMessage } from '../src/bus';
-import { mapVitals } from '../src/repo';
 import { ev, setup } from './helpers';
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -56,27 +55,9 @@ describe('VITALS events', () => {
     expect((await c.q('SELECT * FROM vitals')).rows).toHaveLength(3);
   });
 
-  it('accepts HR-only VITALS (HW-827) and stores spo2 as null', async () => {
-    const r = await post(ev('VITALS', { value: 74, hr: 74, ts: '2026-12-06T11:00:00Z' }));
-    expect(r.status).toBe(201);
-    expect(r.body.alert).toBeNull();
-    expect((await c.q('SELECT spo2 FROM vitals')).rows).toEqual([{ spo2: null }]);
-    const a = await login();
-    const list = await a.get('/api/v1/devices/dev-a/vitals');
-    expect(list.body.vitals[0]).toMatchObject({ hr: 74, spo2: null });
-    const dev = await a.get('/api/v1/devices/dev-a');
-    expect(dev.body.device.vitals).toEqual({ hr: 74, spo2: null, measured_at: '2026-12-06T11:00:00.000Z' });
-  });
-
-  it('mapVitals keeps a missing spo2 as null (never 0)', () => {
-    const row = { id: 1, device_id: 'd', event_id: 'e', hr: 70, measured_at: new Date('2026-12-06T10:00:00Z'), received_at: new Date('2026-12-06T10:00:01Z') };
-    expect(mapVitals({ ...row, spo2: null }).spo2).toBeNull();
-    expect(mapVitals({ ...row, spo2: 96 }).spo2).toBe(96);
-  });
-
-  it('requires integer hr in range; spo2 optional but range-checked', async () => {
+  it('requires integer hr and spo2 in range', async () => {
     expect((await post(ev('VITALS', { value: 72 }))).status).toBe(400);
-    expect((await post(ev('VITALS', { spo2: 97 }))).status).toBe(400);
+    expect((await post(ev('VITALS', { hr: 72 }))).status).toBe(400);
     expect((await post(ev('VITALS', { hr: 72.5, spo2: 97 }))).status).toBe(400);
     expect((await post(ev('VITALS', { hr: 72, spo2: 101 }))).status).toBe(400);
     expect((await post(ev('VITALS', { hr: 300, spo2: 97 }))).status).toBe(400);

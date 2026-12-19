@@ -29,8 +29,7 @@ COM17 was the earlier computer's port; COM3 was verified on 13 November (board t
 |---|---|---|
 | MPU-6050 | I2C 0x68; VCC 3V3, GND, SDA GPIO5 (D4), SCL GPIO6 (D5) | ±8 g, ~44 Hz filter, 100 Hz. Clone WHO_AM_I 0x74 accepted |
 | DRV2605L | I2C 0x5A, same SDA/SCL | ERM coin motor on OUT+/OUT-; EN high. Optional: if missing, buzzer only |
-| Active buzzer | MTMS back pad = GPIO42 (+), GND (-) | Active high (`BUZZER_ACTIVE_LEVEL` in `feedback.h`). Moved from D0 on 19 Dec for the HW-827 |
-| HW-827 pulse sensor | S → D0 = GPIO1 (ADC1), + → 3V3, − → GND | Analog, heart rate only |
+| Active buzzer | D0 = GPIO1 (+), GND (-) | Active high (`BUZZER_ACTIVE_LEVEL` in `feedback.h`) |
 | SOS button | D1 = GPIO2 to GND | Internal pull-up; hold 3 s |
 | CANCEL button | D2 = GPIO3 to GND | Internal pull-up; short press |
 
@@ -78,12 +77,12 @@ A second fall during the countdown is ignored; CANCEL outside a countdown is ign
 - **Strap reed switch** (component `strap`): normally-open reed to GND on GPIO4 (XIAO D3, menuconfig *Bindu strap sensor*), internal pull-up, magnet closes it when fastened. LOW = closed, HIGH = open. A change must hold 200 ms, then `STRAP_OPEN` / `STRAP_CLOSED` goes through the uplink. At boot the state is reported once after 3 s stable (an unwired pin floats open). Until wired, disable with `CONFIG_BINDU_STRAP_ENABLE=n`. GPIO4 is also SCL of the temporary tof-check diagnostic only.
 - **Uplink queue** survives reboot: FALL / SOS / FALL_CANCELLED / STRAP_* are mirrored to NVS (namespace `sync`, blob `queue`, max 16), removed on delivery, reloaded at boot with the same event_id. HEARTBEAT is never stored.
 
-## Vitals (HW-827 pulse sensor, 19 Dec, code only: not compiled with ESP-IDF, not tested on hardware)
-- Component `vitals`: HW-827 analog pulse sensor, S → D0/GPIO1 (`BINDU_PIN_PULSE_ADC`, ADC1 only, -1 = off), + → 3V3, − → GND. Heart rate only: the HW-827 has no SpO2. It replaces the MAX30102 (driver removed). Its LED is always on (powered from 3V3).
-- ADC1 is shared with the battery monitor through component `adc1` (one oneshot unit, reads behind a mutex). Bridge builds (`BINDU_CALL_BRIDGE`) need D0 for the call ADC, so the pulse pin defaults to -1 there.
-- Every `BINDU_VITALS_INTERVAL_S` (default 300) a ~20 s measurement samples the pin at 100 Hz (12-bit, 12 dB). Skipped in SAFETY mode. `vitals_measure_now()` starts one on demand; `vitals_get_latest(&hr,&age_s)` returns the last good reading.
-- Algorithm (`vitals_algo.c`): drop a railed pin (< 40 or > 4055 counts), DC removal + 4-sample moving average, peaks above 40 % of the envelope, median of the last 7 beat intervals. Nothing is reported unless the pulse amplitude is 12..1400 counts for 3 s and at least 5 intervals agree within ±20 %. Checked on a PC with synthetic signals (72/55/110 bpm read correctly; flat, unwired, random noise and irregular rhythm report nothing); thresholds are first guesses, untested on a real finger.
-- Uplink: `{"device_id":...,"event_id":...,"type":"VITALS","value":<hr>,"hr":<bpm>,"ts":...,"mode":...}` (no `spo2`; the backend accepts HR-only VITALS since 19 Dec). Not stored in NVS; at most 4 queued; dropped when the queue is full of alerts.
+## Vitals (MAX30102, arrived 10 Dec, not yet tested)
+- Component `vitals`: MAX30102 at 0x57 on the shared I2C bus. VIN 3V3, GND, SDA GPIO5, SCL GPIO6 (INT unused). Many breakouts have 1.8 V pull-ups or a regulator quirk: check the board's SDA/SCL pull-ups go to 3.3 V (otherwise remove them and rely on the bus pull-ups).
+- Absent sensor: the task logs `MAX30102 not found` and ends; boot is not delayed or failed.
+- Every `BINDU_VITALS_INTERVAL_S` (default 300) a ~20 s measurement runs (SpO2 mode, 100 Hz, 18-bit, 411 us); LEDs shut down between measurements. Skipped in SAFETY mode. `vitals_measure_now()` starts one on demand; `vitals_get_latest(&hr,&spo2,&age_s)` returns the last good reading.
+- Nothing is reported without finger contact or with an unstable signal. SpO2 is uncalibrated (`110 - 25*R`), demo only.
+- Uplink: `{"device_id":...,"event_id":...,"type":"VITALS","value":<hr>,"hr":<bpm>,"spo2":<pct>,"ts":...,"mode":...}`. Not stored in NVS; at most 4 queued; dropped when the queue is full of alerts.
 - Disable with `CONFIG_BINDU_VITALS_ENABLE=n` (menu *Bindu vitals*).
 
 ## Pin allocation (XIAO ESP32-S3 Plus)
@@ -91,9 +90,8 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 
 | Function | GPIO (XIAO label) | State |
 |---|---|---|
-| I2C SDA / SCL (MPU, DRV2605L, VL53L1X, OLED, 100 kHz) | 5 (D4) / 6 (D5) | in use |
-| HW-827 pulse signal (ADC1) | 1 (D0) | in use (19 Dec) |
-| Buzzer | 42 (MTMS back pad) | in use (moved from D0 on 19 Dec) |
+| I2C SDA / SCL (MPU, DRV2605L, MAX30102, VL53L1X, 100 kHz) | 5 (D4) / 6 (D5) | in use |
+| Buzzer | 1 (D0) | in use |
 | SOS / CANCEL button | 2 (D1) / 3 (D2) | in use |
 | Strap reed | 4 (D3) | in use |
 | Modem UART TX / RX (LTE or modem GNSS) | 43 (D6) / 44 (D7) | in use (LTE / modem GNSS) |
@@ -103,7 +101,7 @@ Every pin is a Kconfig symbol (menu *Bindu pin allocation*; strap and modem pins
 | Call / AI button | 11 (back pad D19 on XIAO ESP32-S3 Plus) | buttons -> voice |
 | MPU INT (optional) | 12 (back pad D12) | reserved |
 | Battery ADC | 10 (ADC1) | in use if wired |
-| Call bridge ADC / sigma-delta out (`BINDU_CALL_BRIDGE` only; HW-827 then off) | 1 (D0) / 41 (MTDI pad) | LTE bridge build |
+| Call bridge ADC / sigma-delta out (`BINDU_CALL_BRIDGE` only; buzzer then GPIO42) | 1 (D0) / 41 (MTDI pad) | LTE bridge build |
 | GPS UART2 RX / TX (NEO-6M, only if `BINDU_GPS_ENABLE`) | 40 / 39 (back pads) | optional, off by default; modem GNSS uses the modem UART (43 / 44) instead |
 
 Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 (flash/PSRAM). GPIO3 is only a JTAG strapping pin at reset (fine for the button). The Plus's back pads D11+ are free GPIOs; the ADC1 battery pin must be GPIO1-10 (Wi-Fi owns ADC2). Verify back-pad numbers against your board revision before soldering. Mic and amp share BCLK/WS (one I2S bus, full duplex).
@@ -123,11 +121,11 @@ Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 
 - Haptics (DRV2605L): < 0.5 m continuous, 0.5-1 m fast, 1-2 m slow, > 2 m silent. Optional buzzer pulse: `BINDU_OBST_BUZZER` (default n).
 - Suspended (switched off silently) in ALERT mode / fall window and while the strap is open.
 - Tuning (menu *Bindu obstacle warning*): forearm and bend gyro axes (defaults X / Y: set to your strap orientation), horizontal tolerance, steady time, gyro limit, bend threshold, timeouts, distance bands. `BINDU_OBST_DEBUG_LOG=y` logs arming, ignored bends and toggles.
-- Shared I2C: the ESP-IDF i2c master driver locks per transaction, so MPU, DRV2605L, VL53L1X and the OLED can be used from different tasks. Only the fall task reads the MPU; the gesture uses `fall_detect_get_sample()`.
+- Shared I2C: the ESP-IDF i2c master driver locks per transaction, so MPU, DRV2605L, MAX30102 and VL53L1X can be used from different tasks. Only the fall task reads the MPU; the gesture uses `fall_detect_get_sample()`.
 
 ## Stand-up guard
 - `fall_detect.c` raises `BINDU_EVT_STAND_UP` when the wrist was still 3 s (posture reference), then a rise burst (|a| deviates > 0.25 g) with the gravity direction changing by > 25 deg and holding steady 2 s. Never while a fall impact is being evaluated.
-- `alerts.c` turns it into `BINDU_EVT_STANDUP_WARNING` when vitals are fresh (< 10 min) with HR > 100 (no SpO2 limit since the HW-827), or always with `BINDU_STANDUP_DEMO_ALWAYS` (default n; an existing `sdkconfig` keeps its old y). Gentle double pulse, uplink event `STANDUP_WARNING` (not persisted), cooldown 2 min. Skipped in ALERT mode. The voice component plays the cached `sit_down` prompt.
+- `alerts.c` turns it into `BINDU_EVT_STANDUP_WARNING` when vitals are fresh (< 10 min) with HR > 100 or SpO2 < 92, or always with `BINDU_STANDUP_DEMO_ALWAYS` (default n; an existing `sdkconfig` keeps its old y). Gentle double pulse, uplink event `STANDUP_WARNING` (not persisted), cooldown 2 min. Skipped in ALERT mode. The voice component plays the cached `sit_down` prompt.
 - Thresholds in menu *Bindu stand-up guard*; gesture thresholds are first guesses: tune on the wrist.
 
 ## Night mode and light sleep

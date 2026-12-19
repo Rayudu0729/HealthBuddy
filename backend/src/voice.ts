@@ -73,7 +73,7 @@ export const PROMPTS: Record<string, Record<Language, string>> = {
 
 export interface AssistantContext {
   language: Language;
-  vitals: { hr: number; spo2: number | null; measured_at: string } | null;
+  vitals: { hr: number; spo2: number; measured_at: string } | null;
   battery: number | null;
   battery_at: string | null;
   now?: Date;
@@ -284,15 +284,11 @@ export function buildSystemPrompt(ctx: AssistantContext, timeZone = 'Asia/Kolkat
   const v = ctx.vitals;
   if (v) {
     const age = now.getTime() - new Date(v.measured_at).getTime();
-    let s = v.spo2 == null
-      ? `Latest watch reading: heart rate ${v.hr} beats per minute, measured ${ago(age)}`
-      : `Latest watch reading: heart rate ${v.hr} beats per minute, blood oxygen (SpO2) ${v.spo2} percent, measured ${ago(age)}`;
+    let s = `Latest watch reading: heart rate ${v.hr} beats per minute, blood oxygen (SpO2) ${v.spo2} percent, measured ${ago(age)}`;
     s += age > STALE_VITALS_MS
       ? ` (at ${fmt(new Date(v.measured_at))}). This is older than 10 minutes: when you mention it, say when it was measured and offer a fresh measurement.`
       : '.';
-    s += v.spo2 == null
-      ? ' This is an uncalibrated demo sensor reading: mention it is approximate; if it looks worrying (heart rate under 50 or over 120) suggest resting and telling the family.'
-      : ' These are uncalibrated demo sensor readings: mention they are approximate; if they look worrying (heart rate under 50 or over 120, SpO2 under 92) suggest resting and telling the family.';
+    s += ' These are uncalibrated demo sensor readings: mention they are approximate; if they look worrying (heart rate under 50 or over 120, SpO2 under 92) suggest resting and telling the family.';
     lines.push(s);
   } else {
     lines.push(`No heart rate or SpO2 reading is available yet. If asked, offer to measure now (${mode === 'json' ? 'action "measure_vitals"' : 'measure_vitals tool'}).`);
