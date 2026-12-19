@@ -140,10 +140,27 @@ describe('production hosting', () => {
     expect(api404.status).toBe(404);
     expect(api404.body).toEqual({ error: 'Not found' });
 
+    const cfg = await request(c.app).get('/config.js');
+    expect(cfg.status).toBe(200);
+    expect(cfg.headers['content-type']).toContain('javascript');
+    expect(cfg.text).toBe('window.__BINDU_CONFIG__={"mapsApiKey":""};\n');
+
     const https = await request(c.app).post('/api/v1/auth/login').set('X-Forwarded-Proto', 'https').send({ email: 'a@x.io', password: 'pw12345' });
     expect(https.status).toBe(200);
     expect(String(https.headers['set-cookie'])).toMatch(/;\s*Secure/i);
     const plain = await request(c.app).post('/api/v1/auth/login').send({ email: 'a@x.io', password: 'pw12345' });
     expect(String(plain.headers['set-cookie'])).not.toMatch(/Secure/i);
+  });
+
+  it('serves the runtime Maps key at /config.js, escaped for a script tag', async () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'bindu-dist-'));
+    fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>Bindu</title>');
+    c = await setup({ config: { appDist: dist, mapsApiKey: 'AIza-test</script>' } });
+    const cfg = await request(c.app).get('/config.js');
+    expect(cfg.headers['cache-control']).toBe('no-cache');
+    expect(cfg.text).not.toContain('</script>');
+    const w: { __BINDU_CONFIG__?: { mapsApiKey: string } } = {};
+    new Function('window', cfg.text)(w);
+    expect(w.__BINDU_CONFIG__).toEqual({ mapsApiKey: 'AIza-test</script>' });
   });
 });

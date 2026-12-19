@@ -1,8 +1,8 @@
 /**
  * Google Maps without an npm dependency: a small script-tag loader for the Maps JavaScript API
  * (Device page map) and Static Maps URLs (inline previews on alert / event rows).
- * Key: VITE_GOOGLE_MAPS_API_KEY (baked in at build time; restrict it by HTTP referrer / app in
- * Google Cloud). Without a key the app shows plain "Map" links instead.
+ * Key: window.__BINDU_CONFIG__.mapsApiKey (served by the backend at /config.js from GOOGLE_MAPS_API_KEY),
+ * else VITE_GOOGLE_MAPS_API_KEY (baked in at build time). Restrict it by HTTP referrer / app in Google Cloud. Without a key the app shows plain "Map" links instead.
  */
 
 export interface LatLon {
@@ -50,7 +50,10 @@ type MapsWindow = Window & {
   gm_authFailure?: () => void
 }
 
-export const mapsApiKey = (): string => (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim()
+export const mapsApiKey = (): string => {
+  const runtime = (window as Window & { __BINDU_CONFIG__?: { mapsApiKey?: string } }).__BINDU_CONFIG__?.mapsApiKey
+  return (runtime || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim()
+}
 
 export const toLatLng = (p: LatLon): GLatLng => ({ lat: p.lat, lng: p.lon })
 

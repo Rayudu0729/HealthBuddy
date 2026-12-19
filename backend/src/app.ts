@@ -33,7 +33,7 @@ export interface AppDeps {
   db: Db;
   bus: Bus;
   config: Pick<Config, 'sessionSecret' | 'dashboardOrigin' | 'caregiverSmsTo'> & { voice?: VoiceConfig; mcp?: McpConfig }
-    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'pairTestCode' | 'rateLimitPerMin'>>;
+    & Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'pairTestCode' | 'rateLimitPerMin' | 'mapsApiKey'>>;
   /** true when FCM push is configured (reported to the app by POST /push/register). */
   pushEnabled?: () => boolean;
   /** express-session store; defaults to MemoryStore (tests). Server passes connect-pg-simple. */
@@ -1143,6 +1143,13 @@ export function createApp(deps: AppDeps) {
     const dist = path.resolve(config.appDist);
     const index = path.join(dist, 'index.html');
     if (!fs.existsSync(index)) throw new Error(`APP_DIST=${dist} has no index.html (build app/ first)`);
+    // Runtime config for the dashboard (index.html loads it before the app): the Maps key comes from
+    // GOOGLE_MAPS_API_KEY so it can change without a rebuild. A browser key is public anyway; restrict it by referrer.
+    const runtimeConfig = `window.__BINDU_CONFIG__=${JSON.stringify({ mapsApiKey: config.mapsApiKey || '' }).replace(/</g, '\\u003c')};\n`;
+    app.get('/config.js', (_req, res) => {
+      res.type('application/javascript').setHeader('Cache-Control', 'no-cache');
+      res.send(runtimeConfig);
+    });
     app.use(express.static(dist, {
       index: false,
       setHeaders: (r, p) => { if (p.includes(`${path.sep}assets${path.sep}`)) r.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },

@@ -24,7 +24,7 @@ export class FakeMailer implements Mailer {
   async send(m: MailMessage) { this.sent.push(m); }
 }
 
-export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp' | 'pairTestCode' | 'rateLimitPerMin'>>; pushEnabled?: boolean; now?: () => number } = {}) {
+export async function setup(opts: { smsTo?: string; voice?: VoiceConfig; fetch?: FetchFn; config?: Partial<Pick<Config, 'trustProxy' | 'cookieSecure' | 'appDist' | 'nativeOrigins' | 'mcp' | 'pairTestCode' | 'rateLimitPerMin' | 'mapsApiKey'>>; pushEnabled?: boolean; now?: () => number } = {}) {
   const mem = newDb();
   const { Pool } = mem.adapters.createPg();
   const db = new Pool() as unknown as Db;

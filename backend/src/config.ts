@@ -98,6 +98,8 @@ export const config = {
   cookieSecure: (e.COOKIE_SECURE === 'true' ? true : e.COOKIE_SECURE === 'false' ? false : 'auto') as boolean | 'auto',
   /** Built dashboard (app/dist) served at / when set; same origin, so cookies and the call WebSocket just work. */
   appDist: e.APP_DIST || '',
+  /** Browser Google Maps key served to the dashboard at runtime (GET /config.js); overrides the app's build-time key. */
+  mapsApiKey: (e.GOOGLE_MAPS_API_KEY || '').trim(),
 };
 if (e.NODE_ENV === 'production' && !e.SESSION_SECRET) {
   throw new Error('SESSION_SECRET must be set in production');
