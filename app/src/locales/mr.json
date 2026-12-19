@@ -147,7 +147,8 @@
     "spo2Unit": "% SpO₂",
     "hrTrend": "हृदय गतीचा कल",
     "spo2Trend": "SpO₂ चा कल",
-    "row": "{{hr}} bpm, {{spo2}}"
+    "row": "{{hr}} bpm, {{spo2}}",
+    "rowHr": "{{hr}} bpm"
   },
   "call": {
     "title": "कॉल",

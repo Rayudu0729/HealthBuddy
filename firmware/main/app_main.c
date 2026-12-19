@@ -2,6 +2,9 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdio.h>
 
 #include "binduos.h"
 #include "i2c_bus.h"
@@ -36,6 +39,21 @@ static void log_memory(void *arg)
     if (lowest < MEM_LOW_KB) {
         ESP_LOGW(TAG, "internal RAM was nearly full");
     }
+
+    // Least free stack each task has had since boot (bytes). A task near 0 is about to overflow.
+    static const char *const tasks[] = { "alerts", "bindu_bus", "buttons", "fall_detect", "voice", "wakeword",
+                                         "call_tx", "prompts", "sync", "gps", "display", "feedback",
+                                         "power", "strap", "vitals", "obstacle", "blesetup" };
+    char line[256];
+    int len = 0;
+    for (size_t i = 0; i < sizeof(tasks) / sizeof(tasks[0]) && len < (int)sizeof(line); i++) {
+        TaskHandle_t h = xTaskGetHandle(tasks[i]);
+        if (h != NULL) {
+            len += snprintf(line + len, sizeof(line) - len, " %s=%u", tasks[i],
+                            (unsigned)uxTaskGetStackHighWaterMark(h));
+        }
+    }
+    ESP_LOGI(TAG, "stack free min:%s", len > 0 ? line : " none");
 }
 
 void app_main(void)
@@ -60,7 +78,7 @@ void app_main(void)
     ESP_ERROR_CHECK(sync_init());
     ESP_ERROR_CHECK(display_init()); // after sync/power: the clock reads link + battery; non-fatal; display stays off if no OLED ACKs
     ESP_ERROR_CHECK(strap_init());   // after sync: it reports through the uplink
-    ESP_ERROR_CHECK(vitals_init());  // probes the MAX30102 in its own task; absent sensor is not an error
+    ESP_ERROR_CHECK(vitals_init());  // HW-827 on an ADC1 pin, sampled in its own task; pin -1 = off
     ESP_ERROR_CHECK(obstacle_init()); // probes the VL53L1X in its own task; absent sensor is not an error
 
     // Fail-safe OTA: reaching here means this firmware boots fine, so keep it.

@@ -10,7 +10,7 @@ const device: Device = {
   battery: 40, battery_at: null, language: 'en', vitals: null,
 }
 const now = Date.parse('2026-12-06T10:30:00Z')
-const reading = (id: number, hr: number, spo2: number, at: string): Vitals => ({
+const reading = (id: number, hr: number, spo2: number | null, at: string): Vitals => ({
   id, device_id: 'bindu-001', event_id: `e${id}`, hr, spo2, measured_at: at, received_at: at,
 })
 
@@ -33,6 +33,18 @@ it('renders latest vitals with age, sparklines and the uncalibrated label', () =
   expect(screen.getByText('Measured 5 minutes ago')).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Heart rate trend' })).toBeInTheDocument()
   expect(screen.getByText('History (2)')).toBeInTheDocument()
+})
+
+it('shows only heart rate for HR-only readings (no SpO2 tile, no 0)', () => {
+  const history = [reading(3, 76, null, '2026-12-06T10:25:00Z'), reading(2, 74, null, '2026-12-06T10:10:00Z'), reading(1, 72, 97, '2026-12-06T10:00:00Z')]
+  render(<VitalsPanel device={device} history={history} now={now} />)
+  expect(screen.getByText('76')).toBeInTheDocument()
+  expect(screen.queryByText('Blood oxygen')).toBeNull()
+  expect(screen.queryByRole('img', { name: 'SpO₂ trend' })).toBeNull()
+  expect(screen.queryByText('0')).toBeNull()
+  expect(screen.getByRole('img', { name: 'Heart rate trend' })).toBeInTheDocument()
+  expect(screen.getByText('76 bpm')).toBeInTheDocument()
+  expect(screen.getByText('72 bpm, 97%')).toBeInTheDocument()
 })
 
 it('shows a placeholder when there are no readings', () => {

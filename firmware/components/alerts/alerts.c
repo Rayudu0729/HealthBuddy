@@ -34,12 +34,12 @@ static QueueHandle_t s_alert_queue;
 // Stand-up guard policy. Returns true (and why) when this stand-up deserves a warning.
 static bool standup_risky(char *why, size_t len)
 {
-    int hr = 0, spo2 = 0;
+    int hr = 0;
     int64_t age_s = 0;
-    bool have = vitals_get_latest(&hr, &spo2, &age_s);
+    bool have = vitals_get_latest(&hr, &age_s);
     bool fresh = have && age_s < CONFIG_BINDU_STANDUP_VITALS_MAX_AGE_S;
-    if (fresh && (hr > CONFIG_BINDU_STANDUP_HR_MAX || spo2 < CONFIG_BINDU_STANDUP_SPO2_MIN)) {
-        snprintf(why, len, "vitals HR %d SpO2 %d", hr, spo2);
+    if (fresh && hr > CONFIG_BINDU_STANDUP_HR_MAX) {
+        snprintf(why, len, "vitals HR %d", hr);
         return true;
     }
 #ifdef CONFIG_BINDU_STANDUP_DEMO_ALWAYS

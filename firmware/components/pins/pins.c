@@ -21,6 +21,9 @@ static const pin_t PINS[] = {
     { "call button", BINDU_PIN_CALL_BUTTON },
     { "MPU INT", BINDU_PIN_MPU_INT },
     { "battery ADC", BINDU_PIN_BATTERY_ADC },
+#ifdef CONFIG_BINDU_VITALS_ENABLE
+    { "HW-827 pulse", BINDU_PIN_PULSE_ADC },
+#endif
     { "amp SD", BINDU_PIN_AMP_SD },
     { "power hold", BINDU_PIN_PWR_HOLD },
     { "power button", BINDU_PIN_PWR_BTN },

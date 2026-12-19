@@ -28,9 +28,9 @@ esp_err_t sync_init(void);
 // queues the event for delivery. Safe to call from any task (not from ISR).
 esp_err_t sync_report_event(sync_event_type_t type, float value, bool has_value);
 
-// VITALS spot measurement (HR bpm, SpO2 %). Best-effort like HEARTBEAT: not stored
+// VITALS spot measurement (HR bpm; the HW-827 has no SpO2). Best-effort like HEARTBEAT: not stored
 // in NVS, at most 4 queued, refused (ESP_ERR_NO_MEM) when the queue is full of alerts.
-esp_err_t sync_report_vitals(int hr_bpm, int spo2_pct);
+esp_err_t sync_report_vitals(int hr_bpm);
 
 // Non-blocking: true while the uplink transport is connected (Wi-Fi IP / LTE ready).
 bool sync_link_up(void);

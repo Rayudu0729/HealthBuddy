@@ -303,11 +303,30 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* App feel: no rubber-band bounce or pull-to-refresh at the page edges. */
+    overscroll-behavior-y: none;
   }
   body {
     @apply min-h-dvh bg-canvas font-sans text-base leading-relaxed text-ink antialiased;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
     font-feature-settings: 'ss01' on;
+  }
+  /* Touch screens: hide the page scrollbar, as native apps do. */
+  @media (pointer: coarse) {
+    html {
+      scrollbar-width: none;
+    }
+    html::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  /* Press-and-hold on a control presses it; it doesn't select text or open the link menu. */
+  button, a, [role='button'], nav {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
   h1, h2, h3 {
     text-wrap: balance;

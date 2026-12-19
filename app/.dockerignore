@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+ios
+.env
+.env.*
+!.env.example
+android/.gradle
+android/build
+android/app/build
+android/keystore
+android/keystore.properties
+android/app/google-services.json
+android/app/src/main/assets/public

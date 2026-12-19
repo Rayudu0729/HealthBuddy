@@ -110,10 +110,18 @@ export async function listContacts(q: Q, deviceId: string): Promise<{ name: stri
   return rows.map((r) => ({ name: r.name as string, phone: r.phone as string }));
 }
 
-/** SMS numbers for an alert of deviceId: its emergency contacts, else the server fallback (CAREGIVER_SMS_TO) if set. */
+/** SMS numbers for an alert of deviceId: its emergency contacts, else the phones of accounts linked
+ *  to it, else the server fallback (CAREGIVER_SMS_TO) if set. */
 export async function smsRecipients(q: Q, deviceId: string, fallback: string): Promise<string[]> {
   const phones = (await listContacts(q, deviceId)).map((c) => c.phone);
   if (phones.length) return phones;
+  const { rows } = await q(
+    `SELECT c.phone FROM caregiver_devices cd JOIN caregivers c ON c.id = cd.caregiver_id
+     WHERE cd.device_id = $1 AND c.phone IS NOT NULL AND c.phone <> '' ORDER BY c.id`,
+    [deviceId],
+  );
+  const linked = [...new Set(rows.map((r) => r.phone as string))];
+  if (linked.length) return linked;
   return fallback ? [fallback] : [];
 }
 
@@ -263,7 +271,8 @@ export async function lastLocation(q: Q, deviceId: string) {
 
 export function mapVitals(r: any) {
   return {
-    id: r.id as number, device_id: r.device_id as string, event_id: r.event_id as string, hr: Number(r.hr), spo2: Number(r.spo2),
+    id: r.id as number, device_id: r.device_id as string, event_id: r.event_id as string, hr: Number(r.hr),
+    spo2: r.spo2 == null ? null : Number(r.spo2),
     measured_at: iso(r.measured_at)!, received_at: iso(r.received_at)!,
   };
 }

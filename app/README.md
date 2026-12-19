@@ -58,6 +58,14 @@ The same React build wrapped with Capacitor 9 (`appId` `com.rayudu.bindu`, `webD
 
 1. Install Android Studio (JDK 21) and SDK platform **android-37** (`compileSdk` 37, min SDK 26).
 2. `npm run cap:sync` with `VITE_API_BASE` set, then `cd android; .\gradlew assembleDebug` → `android/app/build/outputs/apk/debug/app-debug.apk`, or `npm run cap:android` and Run on a USB-debugging phone.
+3. Release (production) APK: put the signing key at `android/keystore/bindu-release.jks` and its passwords in `android/keystore.properties` (`storeFile=../keystore/bindu-release.jks`, `storePassword`, `keyAlias=bindu`, `keyPassword`). Both are git-ignored: keep a backup, every update must use the same key. Then `.\gradlew assembleRelease` → `android/app/build/outputs/apk/release/app-release.apk` (shrunk with R8, signed v2). Without `keystore.properties` the release is unsigned.
+4. Release APK in Docker (no Android Studio, JDK or SDK needed; Docker with BuildKit). From the repo root; the key, its passwords and `google-services.json` go in as build secrets, never into an image layer:
+
+   ```powershell
+   docker build -f app/android/Dockerfile --target apk --output type=local,dest=output/apk --build-arg VITE_API_BASE=https://bindu.rayududev.live --secret id=keystore,src=app/android/keystore/bindu-release.jks --secret id=keystore_props,src=app/android/keystore.properties --secret id=google_services,src=app/android/app/google-services.json app
+   ```
+
+   → `output/apk/bindu-release.apk` (`--build-arg APK_NAME=...` to rename). Push is on by default (`VITE_PUSH_ENABLED`); the Maps key is `--build-arg VITE_GOOGLE_MAPS_API_KEY=...` (`app/.env` is not copied in).
 
 ### iOS (needs a Mac)
 
