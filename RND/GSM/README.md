@@ -14,6 +14,8 @@ With the backend set, the caregiver gets two SMS on SOS: one sent by the backend
 
 ## Wiring
 
+Diagram: [wiring.svg](wiring.svg)
+
 | XIAO ESP32-S3 Plus | A7672S board |
 | --- | --- |
 | D6 / GPIO43 (TX) | RXD |

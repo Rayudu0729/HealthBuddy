@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="920" viewBox="0 0 1200 920" role="img" aria-labelledby="t d" font-family="Arial,Helvetica,sans-serif">
+<title id="t">Bindu RND/GSM wiring: XIAO ESP32-S3 Plus + A7672S</title>
+<desc id="d">XIAO ESP32-S3 Plus wired to the A7672S LTE/GNSS board: XIAO 5V to modem VCC, GND to GND, D6/GPIO43 TX to modem RXD, D7/GPIO44 RX to modem TXD, SOS button from D1/GPIO2 to GND, optional PWRKEY from a free GPIO. LTE and GNSS antennas and a SIM on the modem. Powered from USB.</desc>
+<rect x="0" y="0" width="1200" height="920" fill="#eef3f8"/>
+<text x="30" y="44" font-size="26" font-weight="bold" fill="#16263a">Bindu RND/GSM — XIAO ESP32-S3 Plus + A7672S (no other parts)</text>
+<text x="30" y="70" font-size="13.5" fill="#4a5a6e">Pins match RND/GSM/main/Kconfig.projbuild defaults. Not yet powered or tested as drawn: check each wire with a meter before plugging in USB.</text>
+
+<!-- legend -->
+<g font-size="12.5" font-weight="bold" fill="#16263a">
+  <path d="M30 98 H56" stroke="#e8590c" stroke-width="5" stroke-linecap="round"/><text x="62" y="102.5">5V (USB)</text>
+  <path d="M140 98 H166" stroke="#2b2f36" stroke-width="5" stroke-linecap="round"/><text x="172" y="102.5">GND</text>
+  <path d="M225 98 H251" stroke="#2b8a3e" stroke-width="5" stroke-linecap="round"/><text x="257" y="102.5">ESP TX → modem RXD</text>
+  <path d="M410 98 H436" stroke="#0c8599" stroke-width="5" stroke-linecap="round"/><text x="442" y="102.5">modem TXD → ESP RX</text>
+  <path d="M600 98 H626" stroke="#495057" stroke-width="5" stroke-linecap="round"/><text x="632" y="102.5">GPIO signal</text>
+  <path d="M730 98 H756" stroke="#7b2cbf" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 6"/><text x="762" y="102.5">optional</text>
+</g>
+
+<!-- USB -->
+<rect x="20" y="210" width="70" height="40" rx="6" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="55" y="235" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">USB-C</text>
+<text x="55" y="270" font-size="11" fill="#4a5a6e" text-anchor="middle">PC / 5 V</text>
+<path d="M90 230 H120" stroke="#9aa5b1" stroke-width="8" stroke-linecap="round"/>
+
+<!-- XIAO -->
+<rect x="120" y="160" width="280" height="420" rx="14" fill="#1f3b57" stroke="#16263a" stroke-width="2"/>
+<text x="260" y="196" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">XIAO ESP32-S3 Plus</text>
+<text x="260" y="216" font-size="12" fill="#c9d6e3" text-anchor="middle">console + flash over USB</text>
+<g font-size="13" font-weight="bold" fill="#ffffff" text-anchor="end">
+  <text x="388" y="235">5V</text>
+  <text x="388" y="285">GND</text>
+  <text x="388" y="345">D6 / GPIO43 (TX)</text>
+  <text x="388" y="395">D7 / GPIO44 (RX)</text>
+  <text x="388" y="465">D1 / GPIO2</text>
+  <text x="388" y="515">free GPIO</text>
+</g>
+<g fill="#f1c40f" stroke="#16263a" stroke-width="1.5">
+  <circle cx="400" cy="230" r="6"/><circle cx="400" cy="280" r="6"/><circle cx="400" cy="340" r="6"/>
+  <circle cx="400" cy="390" r="6"/><circle cx="400" cy="460" r="6"/><circle cx="400" cy="510" r="6"/>
+</g>
+
+<!-- A7672S -->
+<rect x="760" y="160" width="320" height="420" rx="14" fill="#2f4f3a" stroke="#16263a" stroke-width="2"/>
+<text x="920" y="250" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">A7672S LTE + GNSS</text>
+<text x="920" y="270" font-size="12" fill="#cfe3d5" text-anchor="middle">KTRON board</text>
+<g font-size="13" font-weight="bold" fill="#ffffff">
+  <text x="776" y="235">VCC</text>
+  <text x="776" y="285">GND</text>
+  <text x="776" y="345">RXD</text>
+  <text x="776" y="395">TXD</text>
+  <text x="776" y="515">PWRKEY</text>
+</g>
+<g fill="#f1c40f" stroke="#16263a" stroke-width="1.5">
+  <circle cx="760" cy="230" r="6"/><circle cx="760" cy="280" r="6"/><circle cx="760" cy="340" r="6"/>
+  <circle cx="760" cy="390" r="6"/><circle cx="760" cy="510" r="6"/>
+</g>
+<rect x="900" y="420" width="150" height="70" rx="6" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="975" y="450" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">SIM (Jio)</text>
+<text x="975" y="470" font-size="11" fill="#4a5a6e" text-anchor="middle">voice + data, VoLTE</text>
+<text x="920" y="560" font-size="11" fill="#cfe3d5" text-anchor="middle">VDD and BAT pad: leave open</text>
+
+<!-- antennas -->
+<path d="M850 160 V120" stroke="#16263a" stroke-width="3"/>
+<path d="M830 120 L850 92 L870 120 Z" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="850" y="180" font-size="11" fill="#ffffff" text-anchor="middle">MAIN</text>
+<text x="880" y="112" font-size="12" font-weight="bold" fill="#16263a">LTE antenna</text>
+<path d="M1000 160 V120" stroke="#16263a" stroke-width="3"/>
+<rect x="982" y="96" width="36" height="24" rx="4" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="1000" y="180" font-size="11" fill="#ffffff" text-anchor="middle">GNSS</text>
+<text x="1028" y="112" font-size="12" font-weight="bold" fill="#16263a">GNSS antenna (sky view)</text>
+
+<!-- wires -->
+<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M406 230 H754" stroke="#e8590c"/>
+  <path d="M406 280 H754" stroke="#2b2f36"/>
+  <path d="M406 340 H754" stroke="#2b8a3e"/>
+  <path d="M406 390 H754" stroke="#0c8599"/>
+  <path d="M406 460 H520 V660 H548" stroke="#495057"/>
+  <path d="M652 660 H680 V280" stroke="#2b2f36"/>
+  <path d="M406 510 H754" stroke="#7b2cbf" stroke-dasharray="10 7"/>
+</g>
+<circle cx="680" cy="280" r="7" fill="#2b2f36"/>
+<g font-size="12" font-weight="bold" fill="#16263a" text-anchor="middle">
+  <text x="560" y="222">5V → VCC (USB bench only)</text>
+  <text x="560" y="332">TX → RXD</text>
+  <text x="560" y="382">RX ← TXD</text>
+  <text x="580" y="502">PWRKEY (optional)</text>
+</g>
+
+<!-- SOS button -->
+<rect x="548" y="630" width="104" height="60" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<circle cx="600" cy="660" r="16" fill="#d62839" stroke="#16263a" stroke-width="2"/>
+<text x="600" y="712" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">SOS button</text>
+<text x="600" y="728" font-size="11" fill="#4a5a6e" text-anchor="middle">to GND, internal pull-up</text>
+
+<!-- notes -->
+<rect x="30" y="760" width="1140" height="140" rx="10" fill="#ffffff" stroke="#c5d0db" stroke-width="1.5"/>
+<g font-size="13" fill="#16263a">
+  <text x="50" y="788" font-weight="bold">Notes</text>
+  <text x="50" y="812">• Cross the UART: XIAO TX (GPIO43) → modem RXD, modem TXD → XIAO RX (GPIO44). Common GND is required.</text>
+  <text x="50" y="834">• Modem VCC from the XIAO 5V pin works only on USB power. The modem draws up to ~2 A peaks: use a good cable and USB port.</text>
+  <text x="50" y="856">• 19 Dec bench: fed from the LiPo BAT pad the modem gave 0 UART bytes via the XIAO; on 5 V VCC (plain ESP32) it worked. Retest this wiring on the XIAO.</text>
+  <text x="50" y="878">• Short press SOS = POST + SMS + call; hold 2 s = hang up. Check the board's UART level is 3.3 V; if 5 V TTL, level-shift modem TXD.</text>
+</g>
+</svg>
