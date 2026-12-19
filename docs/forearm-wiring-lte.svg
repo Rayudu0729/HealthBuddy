@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2000" height="2040" viewBox="0 0 2000 2040" role="img" aria-labelledby="t d">
 <title id="t">Bindu forearm demo: full wiring with A7672S LTE modem</title>
-<desc id="d">XIAO ESP32-S3 Plus (back view) with every wire drawn pin to pin: SSD1306 OLED, MPU-6050, MAX30102, VL53L1X and DRV2605L with coin motor on one I2C bus; buzzer, SOS, CANCEL, CALL buttons and strap reed; INMP441 mic and MAX98357A amp with speaker; 100k/100k battery-sense divider on GPIO10; KTRON A7672S LTE+GNSS board on UART1 and fed at its 2-hole battery pad; 1S LiPo through BMS and rocker switch; optional LTE call audio bridge.</desc>
+<desc id="d">XIAO ESP32-S3 Plus (back view) with every wire drawn pin to pin: SSD1306 OLED, MPU-6050, VL53L1X and DRV2605L with coin motor on one I2C bus; HW-827 analog pulse sensor on D0 (GPIO1); buzzer on MTMS (GPIO42), SOS, CANCEL, CALL buttons and strap reed; INMP441 mic and MAX98357A amp with speaker; 100k/100k battery-sense divider on GPIO10; KTRON A7672S LTE+GNSS board on UART1 and fed at its 2-hole battery pad; 1S LiPo through BMS and rocker switch; optional LTE call audio bridge.</desc>
 <rect x="0" y="0" width="2000" height="2040" fill="#eef3f8"/>
 <text x="30" y="44" font-size="28" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Bindu forearm demo — full wiring (XIAO ESP32-S3 Plus + A7672S LTE)</text>
 <text x="30" y="70" font-size="13.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Every wire is drawn pin to pin. Pins follow firmware/README.md and pins Kconfig (defaults). All parts on hand (17 Dec). Untested as a whole: bench-check each stage of docs/forearm-wiring-plan.md before the next.</text>
@@ -75,7 +75,7 @@
 <text x="1036" y="704" font-size="10" font-weight="bold" fill="#9fb3c8" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MTDI · G41</text>
 <rect x="1055" y="756" width="10" height="8" rx="1.5" fill="#9aa5b1" stroke="#fff" stroke-width="1.2"/>
 <text x="1036" y="764" font-size="10" font-weight="bold" fill="#9fb3c8" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MTMS · G42</text>
-<text x="990" y="732" font-size="9.5" font-weight="normal" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">bridge only</text>
+<text x="990" y="732" font-size="9.5" font-weight="normal" fill="#9fb3c8" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">G41 bridge only</text>
 <rect x="946" y="1081" width="28" height="18" rx="3" fill="#c9a227" stroke="#16263a" stroke-width="1.5"/>
 <text x="960" y="1094" font-size="9.5" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">BAT−</text>
 <rect x="1026" y="1081" width="28" height="18" rx="3" fill="#c9a227" stroke="#16263a" stroke-width="1.5"/>
@@ -85,7 +85,7 @@
 <text x="960" y="1156" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">little heat, check for bridges.</text>
 <path d="M860 610 L842 610" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="838" y="614" font-size="10.5" font-weight="bold" fill="#9aa5b1" text-anchor="end" font-family="Arial,Helvetica,sans-serif">5V: n.c.</text>
-<text x="560" y="134" font-size="13" font-weight="bold" fill="#1971c2" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²C BUS — five boards on the same SDA/SCL pair (100 kHz, all 3V3)</text>
+<text x="560" y="134" font-size="13" font-weight="bold" fill="#1971c2" text-anchor="start" font-family="Arial,Helvetica,sans-serif">I²C BUS — four boards on the same SDA/SCL pair (100 kHz, all 3V3); the HW-827 beside them is analog</text>
 <rect x="560" y="140" width="172" height="110" rx="8" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="570" y="160" font-size="13.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OLED 0.96" SSD1306</text>
 <text x="570" y="177" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x3C</text>
@@ -129,26 +129,23 @@
 <circle cx="895" cy="250" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <circle cx="895" cy="310" r="5" fill="#1971c2"/>
 <rect x="940" y="140" width="172" height="110" rx="8" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
-<text x="950" y="160" font-size="13.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">MAX30102 (heart)</text>
-<text x="950" y="177" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x57</text>
-<text x="950" y="192" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">INT: n.c.</text>
-<text x="950" y="206" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">board pull-ups → 3V3</text>
-<text x="965" y="242" font-size="10" font-weight="bold" fill="#d62839" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">VIN</text>
+<text x="950" y="160" font-size="13.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">HW-827 (pulse)</text>
+<text x="950" y="177" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">analog, heart rate only</text>
+<text x="950" y="192" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">no SpO2 · LED always on</text>
+<text x="950" y="206" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S → D0 · G1 (ADC1)</text>
+<text x="965" y="242" font-size="10" font-weight="bold" fill="#d62839" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">+</text>
 <path d="M965 250 L965 330" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="965" cy="250" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <circle cx="965" cy="330" r="5" fill="#d62839"/>
-<text x="1005" y="242" font-size="10" font-weight="bold" fill="#2b2f36" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">GND</text>
+<text x="1005" y="242" font-size="10" font-weight="bold" fill="#2b2f36" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">−</text>
 <path d="M1005 250 L1005 350" fill="none" stroke="#2b2f36" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1005" cy="250" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <circle cx="1005" cy="350" r="5" fill="#2b2f36"/>
-<text x="1045" y="242" font-size="10" font-weight="bold" fill="#d4a000" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SCL</text>
-<path d="M1045 250 L1045 290" fill="none" stroke="#d4a000" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="1045" cy="250" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
-<circle cx="1045" cy="290" r="5" fill="#d4a000"/>
-<text x="1085" y="242" font-size="10" font-weight="bold" fill="#1971c2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">SDA</text>
-<path d="M1085 250 L1085 310" fill="none" stroke="#1971c2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1085" y="242" font-size="10" font-weight="bold" fill="#e8590c" text-anchor="middle" font-family="Arial,Helvetica,sans-serif">S</text>
+<path d="M1085 250 L1085 560 L1230 560 L1230 610" fill="none" stroke="#e8590c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1085" cy="250" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
-<circle cx="1085" cy="310" r="5" fill="#1971c2"/>
+<circle cx="1230" cy="610" r="5" fill="#e8590c"/>
+<text x="1092" y="552" font-size="10.5" font-weight="bold" fill="#e8590c" text-anchor="start" font-family="Arial,Helvetica,sans-serif" paint-order="stroke" stroke="#eef3f8" stroke-width="5" stroke-linejoin="round">PULSE S → D0 · G1</text>
 <rect x="1130" y="140" width="172" height="110" rx="8" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="1140" y="160" font-size="13.5" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">VL53L1X (distance)</text>
 <text x="1140" y="177" font-size="11.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">addr 0x29</text>
@@ -217,9 +214,8 @@
 <text x="356" y="560" font-size="11" font-weight="bold" fill="#2b2f36" text-anchor="start" font-family="Arial,Helvetica,sans-serif">GND</text>
 <rect x="1300" y="590" width="180" height="40" rx="8" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="1310" y="607" font-size="13" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Buzzer module</text>
-<text x="1310" y="622" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S ← D0 · + 3V3 · − GND</text>
-<path d="M1140 610 L1300 610" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="1300" cy="610" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
+<text x="1310" y="622" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S ← MTMS · G42 · + 3V3 · − GND</text>
+<path d="M1140 610 L1275 610" fill="none" stroke="#e8590c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="1300" y="660" width="180" height="40" rx="8" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <text x="1310" y="677" font-size="13" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">SOS button</text>
 <text x="1310" y="692" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">hold 1.5 s</text>
@@ -235,7 +231,7 @@
 <text x="1310" y="832" font-size="10.5" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">magnet closes = strap on</text>
 <path d="M1140 820 L1300 820" fill="none" stroke="#495057" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1300" cy="820" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
-<text x="1294" y="604" font-size="10" font-weight="bold" fill="#16263a" text-anchor="end" font-family="Arial,Helvetica,sans-serif">S</text>
+<text x="1316" y="645" font-size="10" font-weight="bold" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S</text>
 <path d="M1460 590 L1460 330" fill="none" stroke="#d62839" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1460" cy="590" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
 <circle cx="1460" cy="330" r="5" fill="#d62839"/>
@@ -517,9 +513,8 @@
 <text x="1702" y="993.5" font-size="12" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">on I²C. Nothing on this sheet has</text>
 <text x="1702" y="1013" font-size="12" font-weight="normal" fill="#16263a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">been tested together.</text>
 <rect x="30" y="1700" width="1960" height="296" rx="8" fill="#fff" stroke="#c2255c" stroke-width="1.5" stroke-dasharray="6 4"/>
-<path d="M1060 764 L1060 785 L1290 785 L1290 645 L1310 645 L1310 630" fill="none" stroke="#495057" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 6"/>
+<path d="M1060 764 L1060 785 L1290 785 L1290 645 L1310 645 L1310 630" fill="none" stroke="#495057" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1310" cy="630" r="4" fill="#fff" stroke="#16263a" stroke-width="1.5"/>
-<text x="1318" y="648" font-size="10" font-weight="normal" fill="#495057" text-anchor="start" font-family="Arial,Helvetica,sans-serif">S in bridge build (off D0)</text>
 <circle cx="1275" cy="610" r="5" fill="#0c8599"/>
 <path d="M1275 610 L1275 1790" fill="none" stroke="#0c8599" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 6"/>
 <path d="M1055 700 L1045 700 L1045 800 L1080 800 L1080 1890" fill="none" stroke="#2b8a3e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 6"/>
@@ -581,7 +576,7 @@
 <text x="1072" y="1894" font-size="11.5" font-weight="bold" fill="#2b8a3e" text-anchor="end" font-family="Arial,Helvetica,sans-serif">MTDI · G41</text>
 <text x="1700" y="1882" font-size="11.5" font-weight="bold" fill="#2b8a3e" text-anchor="start" font-family="Arial,Helvetica,sans-serif" paint-order="stroke" stroke="#eef3f8" stroke-width="5" stroke-linejoin="round">wearer audio → modem M+</text>
 <text x="46" y="1936" font-size="13" font-weight="bold" fill="#c2255c" text-anchor="start" font-family="Arial,Helvetica,sans-serif">OPTIONAL — LTE call audio bridge, dashed wires (only with tools/sdkconfig.lte-bridge; the normal build leaves them out). Values are starting points, untested.</text>
-<text x="46" y="1956" font-size="12" font-weight="bold" fill="#c92a2a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">In this build: buzzer S moves from D0 to MTMS · G42 (centre back pad), D0 · G1 becomes the ADC input, sigma-delta out on MTDI · G41.</text>
+<text x="46" y="1956" font-size="12" font-weight="bold" fill="#c92a2a" text-anchor="start" font-family="Arial,Helvetica,sans-serif">In this build: the HW-827 S wire comes off D0 (pulse sensor off), D0 · G1 becomes the ADC input, sigma-delta out on MTDI · G41. Buzzer stays on MTMS · G42.</text>
 <text x="46" y="1976" font-size="11" font-weight="normal" fill="#4a5a6e" text-anchor="start" font-family="Arial,Helvetica,sans-serif">Modem S− stays open; the watch plays caregiver audio on the MAX98357A speaker. INMP441 → sigma-delta (16 kHz) on G41 → filter → modem mic input.</text>
 <text x="1156" y="1046" font-size="11" font-weight="bold" fill="#2b8a3e" text-anchor="start" font-family="Arial,Helvetica,sans-serif" paint-order="stroke" stroke="#eef3f8" stroke-width="5" stroke-linejoin="round">D6 · G43 = ESP TX → modem RX</text>
 <text x="1060" y="1534" font-size="11" font-weight="bold" fill="#0c8599" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" paint-order="stroke" stroke="#eef3f8" stroke-width="5" stroke-linejoin="round">D7 · G44 = ESP RX ← modem TX (UART1, 115200; PPP build switches to 921600)</text>

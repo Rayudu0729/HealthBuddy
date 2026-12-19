@@ -5,16 +5,12 @@ menu "Bindu stand-up guard"
         default n
         help
             Raise STANDUP_WARNING on every detected sit/lie -> stand transition, even when
-            vitals are normal or missing. Off: only the HR/SpO2 limits below trigger it.
+            vitals are normal or missing. Off: only the HR limit below trigger it.
             An sdkconfig that already exists keeps its old value.
 
     config BINDU_STANDUP_HR_MAX
         int "Warn when heart rate is above (bpm)"
         default 100
-
-    config BINDU_STANDUP_SPO2_MIN
-        int "Warn when SpO2 is below (%)"
-        default 92
 
     config BINDU_STANDUP_VITALS_MAX_AGE_S
         int "Vitals older than this are ignored (s)"

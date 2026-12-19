@@ -381,10 +381,10 @@ static void ai_round(void)
 
 static void vitals_tick(void)
 {
-    int hr, spo2;
+    int hr;
     int64_t age_s;
     int64_t now = esp_timer_get_time();
-    bool fresh = vitals_get_latest(&hr, &spo2, &age_s) && (now - s_vitals_t0_us) > (age_s + 1) * 1000000;
+    bool fresh = vitals_get_latest(&hr, &age_s) && (now - s_vitals_t0_us) > (age_s + 1) * 1000000;
     if (fresh || now >= s_vitals_deadline_us) {
         ESP_LOGI(TAG, "vitals %s - resending the question", fresh ? "measured" : "timed out");
         set_state(ST_IDLE);

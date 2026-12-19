@@ -147,7 +147,8 @@
     "spo2Unit": "% SpO₂",
     "hrTrend": "ಹೃದಯ ಬಡಿತದ ಪ್ರವೃತ್ತಿ",
     "spo2Trend": "SpO₂ ಪ್ರವೃತ್ತಿ",
-    "row": "{{hr}} bpm, {{spo2}}"
+    "row": "{{hr}} bpm, {{spo2}}",
+    "rowHr": "{{hr}} bpm"
   },
   "call": {
     "title": "ಕರೆ",

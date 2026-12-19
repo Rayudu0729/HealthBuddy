@@ -9,12 +9,13 @@ const opt = (args: string[], name: string) => {
   return i >= 0 ? Number(args[i + 1]) : undefined;
 };
 
-/** Extra body fields per type (demo values, overridable with --hr/--spo2/--battery). */
+/** Extra body fields per type (demo values, overridable with --hr/--battery; VITALS is HR-only unless --spo2 is given). */
 function extras(type: string, args: string[]): Record<string, unknown> {
   const battery = opt(args, '--battery');
   if (type === 'VITALS') {
     const hr = opt(args, '--hr') ?? rnd(62, 92);
-    return { value: hr, hr, spo2: opt(args, '--spo2') ?? rnd(94, 99) };
+    const spo2 = opt(args, '--spo2');
+    return spo2 === undefined ? { value: hr, hr } : { value: hr, hr, spo2 };
   }
   if (type === 'HEARTBEAT') return { battery: battery ?? rnd(20, 100) };
   if (type === 'BATTERY_LOW') return { value: battery ?? 12 };

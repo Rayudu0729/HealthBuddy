@@ -1,11 +1,12 @@
-menu "Bindu vitals (MAX30102)"
+menu "Bindu vitals (HW-827 pulse sensor)"
 
     config BINDU_VITALS_ENABLE
-        bool "Enable MAX30102 heart rate + SpO2"
+        bool "Enable HW-827 heart rate"
         default y
         help
-            If the sensor does not answer at 0x57 the vitals task logs
-            "MAX30102 not found" and exits; boot is never blocked.
+            Analog pulse sensor on an ADC1 pin (Bindu pin allocation > HW-827 pulse
+            signal). Heart rate only; the HW-827 has no SpO2. An unset pin (-1) turns
+            vitals off; boot is never blocked.
 
     config BINDU_VITALS_INTERVAL_S
         int "Spot measurement interval (s)"
@@ -13,7 +14,7 @@ menu "Bindu vitals (MAX30102)"
         range 30 86400
         default 300
         help
-            A ~20 s measurement runs this often (not in SAFETY mode). The LEDs are
-            off (shutdown mode) between measurements.
+            A ~20 s measurement (100 Hz ADC sampling) runs this often (not in SAFETY
+            mode). The HW-827 LED stays lit: it is powered all the time.
 
 endmenu

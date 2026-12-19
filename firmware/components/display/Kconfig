@@ -6,7 +6,7 @@ menu "Bindu display (I2C OLED)"
         help
             0.96in / 1.3in 128x64 monochrome OLED, 4-pin I2C header (VCC 3.3 V, GND,
             SCL, SDA) on the shared I2C bus (BINDU_PIN_I2C_SDA / SCL, with the MPU-6050,
-            DRV2605L, MAX30102 and VL53L1X). The module has its own charge pump.
+            DRV2605L and VL53L1X). The module has its own charge pump.
             At boot the address is probed; if nothing ACKs the display stays off and
             boot continues. Untested on hardware.
 

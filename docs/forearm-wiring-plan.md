@@ -25,7 +25,6 @@ Every row uses SDA → D4/GPIO5 (blue), SCL → D5/GPIO6 (yellow), and the suppl
 | --- | --- | --- |
 | SSD1306 OLED | V2 → 3V3 (red), V1 → GND (black) | 0x3C; confirm V1 continuity to module 1− |
 | MPU6050 | VCC → 3V3 (red), GND → GND (black) | 0x68; INT open |
-| MAX30102 | VIN → 3V3 (red), GND → GND (black) | 0x57; INT open |
 | DRV2605L | VIN → 3V3 (red), GND → GND (black) | 0x5A; IN open and motor deferred. If the module exposes a separate EN, README requires it high; verify its board wiring first |
 | VL53L1X | VIN → 3V3 (red), GND → GND (black) | 0x29; XSHUT and module GPIO1/INT open |
 
@@ -50,12 +49,13 @@ Every row uses SDA → D4/GPIO5 (blue), SCL → D5/GPIO6 (yellow), and the suppl
 
 | Part pin | Destination | Colour |
 | --- | --- | --- |
-| Active buzzer + / − | XIAO D0/GPIO1 / GND | Brown / black |
+| Active buzzer + / − | XIAO MTMS back pad/GPIO42 / GND | Brown / black |
+| HW-827 pulse S / + / − | XIAO D0/GPIO1 / 3V3 / GND | Orange / red / black |
 | Coin motor leads | DRV2605L OUT+ / OUT− | Pink / grey |
 
-**Meter gate.** Confirm buzzer polarity, motor lead continuity and no unintended short from either motor output to GND or 3V3. Verify the driver's 3V3 rail with power on. GPIO1 is the buzzer in the normal build. The optional LTE call bridge uses it as an ADC and moves the buzzer to GPIO42. Keep the bridge disabled for this plan.
+**Meter gate.** Confirm buzzer polarity, motor lead continuity and no unintended short from either motor output to GND or 3V3. Verify the driver's 3V3 rail with power on. Since 19 Dec the buzzer is on GPIO42 and GPIO1 is the HW-827 pulse signal (ADC1). The optional LTE call bridge uses GPIO1 as its ADC instead (pulse sensor off). Keep the bridge disabled for this plan.
 
-**Flash and pass.** Run Stage 2 pin-check and require `D0: beeping the buzzer 3 times now` plus three audible beeps. Reflash the Stage 1 build and require `DRV2605L ready (ERM, library 1)` and a physical motor pulse during the `Bindu ready` boot cue. If silent, check buzzer polarity, driver ACK/enable, motor leads and supply sag during the cue.
+**Flash and pass.** Run Stage 2 pin-check (it still beeps D0: update it or bench the buzzer on GPIO42 before relying on this step) and require three audible beeps. Reflash the Stage 1 build and require `DRV2605L ready (ERM, library 1)` and a physical motor pulse during the `Bindu ready` boot cue. If silent, check buzzer polarity, driver ACK/enable, motor leads and supply sag during the cue.
 
 ## 5. I²S audio
 

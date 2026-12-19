@@ -12,7 +12,7 @@ export interface Device {
   /** assistant / prompt language */
   language: Language
   /** latest vitals reading, uncalibrated */
-  vitals: { hr: number; spo2: number; measured_at: string } | null
+  vitals: { hr: number; spo2: number | null; measured_at: string } | null
   /** wearer profile (caregiver free text; never used by the assistant) */
   age?: number | null
   notes?: string | null
@@ -29,7 +29,8 @@ export interface Vitals {
   device_id: string
   event_id: string
   hr: number
-  spo2: number
+  /** null for heart-rate-only readings (HW-827 pulse sensor) */
+  spo2: number | null
   measured_at: string
   received_at: string
 }

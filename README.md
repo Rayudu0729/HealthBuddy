@@ -13,7 +13,7 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | Stand-up guard (warns on fast stand-up / poor vitals) | Done | No |
 | Alert uplink over Wi-Fi or A7670C LTE, with NVS-persisted queue | Done | Wi-Fi only; LTE modem not arrived |
 | Strap-open notice (reed switch) | Done | No (parts not arrived) |
-| Heart rate / SpO₂ (MAX30102) | Done | No (sensor ordered) |
+| Heart rate (HW-827 pulse sensor; no SpO₂) | Code only (19 Dec) | No |
 | Gesture-activated obstacle warning (VL53L1X + haptics) | Done | Sensor ranges but reads ~32 % short |
 | Battery level and low-battery alert | Done | No |
 | AI voice assistant via OpenRouter (hold button to talk), voice prompts in en/hi/te | Done | No (audio parts not arrived) |

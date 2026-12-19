@@ -271,7 +271,8 @@ export async function lastLocation(q: Q, deviceId: string) {
 
 export function mapVitals(r: any) {
   return {
-    id: r.id as number, device_id: r.device_id as string, event_id: r.event_id as string, hr: Number(r.hr), spo2: Number(r.spo2),
+    id: r.id as number, device_id: r.device_id as string, event_id: r.event_id as string, hr: Number(r.hr),
+    spo2: r.spo2 == null ? null : Number(r.spo2),
     measured_at: iso(r.measured_at)!, received_at: iso(r.received_at)!,
   };
 }

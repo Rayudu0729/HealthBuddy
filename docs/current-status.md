@@ -11,7 +11,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 - **Firmware** (Wi-Fi, LTE and wake-word builds pass):
   - LTE/Wi-Fi uplink with an NVS-persisted event queue (LTE bring-up awaits a replacement modem)
   - 18 Dec (Phase-2 R1, code only): SOS hold 3 s, fall cancel window 15 s
-  - strap-open reed sensor, MAX30102 vitals, VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
+  - strap-open reed sensor, heart rate from an HW-827 analog pulse sensor on D0 (19 Dec, replaces the MAX30102; heart rate only, no SpO2; buzzer moved to GPIO42; code only, not compiled with ESP-IDF or tested on hardware), VL53L1X obstacle warning (gesture + haptics), stand-up guard, battery ADC
   - I2S audio, OpenRouter AI voice (hold = talk, triple-tap = talk until silence (17 Dec, code only), double-tap = call caregiver, press = accept/hang up), optional wake word
   - fall model (18 Dec, code only, not built with ESP-IDF, untested on hardware): random forest trained on public WEDA-FALL data replaces the impact-then-still rule. On unseen people it caught 92.6 % of acted falls with 3.1 % false alarms; the old rule got 76.9 % / 18.4 % ([ml/fall](../ml/fall/README.md)). The old rule still runs and is logged for comparison
   - optional NEO-6M GPS (off by default, UART on back pads GPIO40/39): SOS/FALL carry the last fix if < 10 min old
