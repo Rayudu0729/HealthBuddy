@@ -1,0 +1,10 @@
+# Overlay for the Wi-Fi uplink + NEO-6M GPS on UART2 (no modem, no SIM):
+#   idf.py -B build-wifineo -DSDKCONFIG=build-wifineo/sdkconfig
+#   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;tools/sdkconfig.wifi-neo6m" build
+# The NEO-6M takes the modem's D6/D7 wires (free without LTE or modem GNSS):
+#   NEO-6M TX -> D7 / GPIO44, NEO-6M RX <- D6 / GPIO43, VCC 3V3, GND.
+# Wiring: docs/forearm-wiring-wifi-neo6m.svg. Untested on hardware.
+CONFIG_BINDU_GPS_ENABLE=y
+CONFIG_BINDU_GPS_SOURCE_NEO6M=y
+CONFIG_BINDU_PIN_GPS_RX=44
+CONFIG_BINDU_PIN_GPS_TX=43
