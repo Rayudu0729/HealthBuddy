@@ -156,6 +156,11 @@ static uint32_t draw_alert(display_alert_t kind, int value)
             gfx_text_center(14, "NOT PAIRED", 2, C_ON);
             gfx_text_center(31, "Alert NOT sent", 1, C_ON);
             gfx_text_center(41, "to a caregiver", 1, C_ON);
+        } else if (sync_alerts_delivered() > (uint32_t)value && !sync_alert_pending()) {
+            // value = sync_alerts_delivered() before this alert was queued; with no SOS/FALL
+            // left in the queue, this one was accepted by the backend.
+            gfx_text_center(20, "Alert sent", 2, C_ON);
+            gfx_text_center(38, "to caregiver", 1, C_ON);
         } else {
             gfx_text_center(15, "Alert queued", 1, C_ON);
             if (sync_link_up()) {

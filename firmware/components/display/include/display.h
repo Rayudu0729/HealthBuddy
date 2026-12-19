@@ -13,8 +13,8 @@
 
 typedef enum {
     DISPLAY_ALERT_FALL_COUNTDOWN,  // value = seconds left in the cancel window
-    DISPLAY_ALERT_FALL_QUEUED,     // fall alert handed to the uplink
-    DISPLAY_ALERT_SOS_QUEUED,      // SOS handed to the uplink
+    DISPLAY_ALERT_FALL_QUEUED,     // fall alert handed to the uplink; value = sync_alerts_delivered() before queuing
+    DISPLAY_ALERT_SOS_QUEUED,      // SOS handed to the uplink; same value as FALL_QUEUED
     DISPLAY_ALERT_CANCELLED,       // shown ~3 s, then the clock
 } display_alert_t;
 
