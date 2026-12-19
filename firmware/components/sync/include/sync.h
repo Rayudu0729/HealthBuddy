@@ -8,6 +8,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include "esp_err.h"
 
 typedef enum {
@@ -34,6 +35,12 @@ esp_err_t sync_report_vitals(int hr_bpm);
 
 // Non-blocking: true while the uplink transport is connected (Wi-Fi IP / LTE ready).
 bool sync_link_up(void);
+
+// Count of SOS / FALL events the backend has accepted (HTTP 2xx) since boot. Read it before
+// queuing an alert; a higher value later means that alert (or a newer one) was delivered.
+uint32_t sync_alerts_delivered(void);
+// True while an SOS or FALL is still queued (not yet accepted by the backend).
+bool sync_alert_pending(void);
 
 // ---- Pairing (see pairing.c) ----
 // Device token: a non-empty CONFIG_BINDU_DEVICE_TOKEN always wins (pairing disabled);

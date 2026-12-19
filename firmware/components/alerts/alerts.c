@@ -111,9 +111,10 @@ static void alert_task(void *arg)
                 next_tick += pdMS_TO_TICKS(TICK_PERIOD_MS);
                 if (countdown_s == 0) {
                     snprintf(msg, sizeof(msg), "FALL %.1f g", pending_fall_g);
+                    uint32_t delivered = sync_alerts_delivered();   // screen shows "Alert sent" once it grows
                     send_alert(msg, SYNC_EVT_FALL, pending_fall_g, true);
                     fall_sent = true;
-                    display_show_alert(DISPLAY_ALERT_FALL_QUEUED, 0);
+                    display_show_alert(DISPLAY_ALERT_FALL_QUEUED, (int)delivered);
                 } else {
                     ESP_LOGW(TAG, "Fall alert in %d s - press CANCEL", countdown_s);
                     feedback_play(FEEDBACK_FALL_COUNTDOWN_TICK);
@@ -162,7 +163,7 @@ static void alert_task(void *arg)
                 ESP_LOGD(TAG, "CANCEL ignored - no alert pending");
             }
             break;
-        case BINDU_EVT_SOS_BUTTON:
+        case BINDU_EVT_SOS_BUTTON: {
             if (countdown_s > 0) {
                 ESP_LOGW(TAG, "SOS overrides pending fall countdown");
                 countdown_s = 0;
@@ -172,10 +173,12 @@ static void alert_task(void *arg)
             bindu_set_mode(BINDU_MODE_ALERT);
             alert_deadline_us = esp_timer_get_time() + (int64_t)ALERT_MAX_S * 1000000;
             feedback_play(FEEDBACK_SOS_CONFIRMED);
+            uint32_t delivered = sync_alerts_delivered();   // screen shows "Alert sent" once it grows
             send_alert("SOS", SYNC_EVT_SOS, 0.0f, false);
-            display_show_alert(DISPLAY_ALERT_SOS_QUEUED, 0);
+            display_show_alert(DISPLAY_ALERT_SOS_QUEUED, (int)delivered);
             bindu_publish(BINDU_EVT_SOS_SENT, 0.0f);   // voice: "help is on the way"
             break;
+        }
         case BINDU_EVT_MISSED_CALL:
             // Incoming caregiver call stopped ringing unanswered; the backend logs it.
             // voice.c plays the cached "missed call" prompt.

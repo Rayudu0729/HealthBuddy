@@ -2,29 +2,29 @@
 
 Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision users, and their caregivers. Built for HackWithAditya 2026 (HealthTech track).
 
-**Status (6 December 2026):** feature code for the forearm demo is written; everything builds and the backend/app tests pass, but **none of the new code has run on hardware yet**. The compact watch and custom PCB are a later phase. Details: [docs/current-status.md](docs/current-status.md) · [phase index](Phases/README.md) · [parts](docs/parts-list.md).
+**Status (19 December 2026, Phase-2):** the forearm demo watch runs and sends SOS, fall, strap-open and heartbeat events to the live backend (https://bindu.rayududev.live), which sends caregiver SMS; backend 169 and app 96 tests pass. Proof for every Phase-2 check: [EVIDENCE.md](EVIDENCE.md). Not yet done: 6 h battery run, fall-model accuracy on the watch itself, GPS on the watch. The compact watch and custom PCB are a later phase. Details: [docs/current-status.md](docs/current-status.md) · [phase index](Phases/README.md) · [parts](docs/parts-list.md).
 
 ## Features
 
 | Feature | Code | Hardware-tested |
 | --- | --- | --- |
-| SOS button → caregiver alert | Done | Yes (2 Dec bench, Wi-Fi) |
+| SOS button (hold 3 s) → caregiver alert | Done | Yes (Wi-Fi; 18–19 Dec on the live backend) |
 | Fall detection with cancel countdown | Done; trained model since 18 Dec ([results](ml/fall/README.md)) | Countdown and old rule: yes (bench). Model: no |
 | Stand-up guard (warns on fast stand-up / poor vitals) | Done | No |
 | Alert uplink over Wi-Fi or A7670C LTE, with NVS-persisted queue | Done | Wi-Fi only; LTE modem not arrived |
-| Strap-open notice (reed switch) | Done | No (parts not arrived) |
+| Strap-open notice (reed switch) | Done | Yes (48 removal alerts on the live backend) |
 | Heart rate (HW-827 pulse sensor; no SpO₂) | Code only (19 Dec) | No |
 | Gesture-activated obstacle warning (VL53L1X + haptics) | Done | Sensor ranges but reads ~32 % short |
 | Battery level and low-battery alert | Done | No |
 | AI voice assistant via OpenRouter (hold button to talk), voice prompts in en/hi/te | Done | No (audio parts not arrived) |
 | Live caregiver call (double-tap to call, press to accept/hang up) | Done | No |
 | Wake word (optional build) | Done | No |
-| Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Runs locally |
-| SMS to caregiver via httpSMS gateway phone | Backend done | No (gateway phone not set up) |
+| Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Live at https://bindu.rayududev.live |
+| SMS to caregiver via httpSMS gateway phone | Done | Yes (44/44 production SMS sent, p50 1–3 s) |
 | GPS location (NEO-6M or modem GNSS, optional) on SOS/FALL, maps link in SMS; caregiver "Locate now" and live tracking (15 s fixes, auto-stop after 10 min) on an embedded Google Map | Done | No (GPS not wired) |
 | Safe / unsafe zones on the map: alert on leaving a safe or entering an unsafe zone | Done | No (simulated locations only) |
 | Missed-call alert (both directions, SMS if wearer unanswered) | Done | No |
-| Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | No (no APK built or run) |
+| Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | Signed release APK built; not yet installed on a phone |
 | Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |
 | MCP integrations: voice assistant uses caregiver-connected tools | Done | In-process test server only |
 | Brand and premium UI (logo, icons, splash, dark mode) | Done | Screenshots only |
@@ -33,6 +33,8 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 No clinical-accuracy, fall-prevention or clear-path claims are made.
 
 ## Architecture
+
+![Bindu architecture](docs/architecture.svg)
 
 Watch (Wi-Fi/LTE) → Express API + PostgreSQL → React dashboard (SSE live updates) and httpSMS → Android gateway phone → caregiver SMS. Voice and calls go through the backend (Wi-Fi only for now). API keys stay server-side.
 

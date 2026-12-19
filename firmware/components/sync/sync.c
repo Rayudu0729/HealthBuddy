@@ -117,6 +117,7 @@ static uint32_t s_boot_count;
 static uint32_t s_seq;
 static uint8_t s_mac[6];
 static char s_url[160];
+static volatile uint32_t s_alerts_delivered;   // SOS/FALL accepted by the backend (display)
 static volatile bool s_repair_req;   // BINDU_EVT_REPAIR_REQUEST seen, handled in the sync task
 
 static const char *type_name(sync_event_type_t t)
@@ -821,6 +822,9 @@ static void sync_task(void *arg)
                                      status, status == 200 ? ", duplicate" : "");
                         }
                         pop_head(p.event_id);
+                        if (p.type == SYNC_EVT_SOS || p.type == SYNC_EVT_FALL) {
+                            s_alerts_delivered++;
+                        }
                         backoff_ms = 0;
                         wait_ms = 0;
                     } else if (err == ESP_OK && status == 401 && !pairing_kconfig_token()) {
@@ -901,6 +905,22 @@ static void sync_task(void *arg)
 bool sync_link_up(void)
 {
     return uplink_transport_is_up();
+}
+
+uint32_t sync_alerts_delivered(void)
+{
+    return s_alerts_delivered;
+}
+
+bool sync_alert_pending(void)
+{
+    if (!s_lock) {
+        return false;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool any = count_type_locked(SYNC_EVT_SOS) > 0 || count_type_locked(SYNC_EVT_FALL) > 0;
+    xSemaphoreGive(s_lock);
+    return any;
 }
 
 esp_err_t sync_init(void)
