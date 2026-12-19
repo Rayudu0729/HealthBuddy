@@ -1,0 +1,78 @@
+menu "Bindu GSM (ESP32-S3 + A7672S)"
+
+config GSM_TX_GPIO
+    int "ESP32-S3 TX GPIO (to modem RXD)"
+    range 0 48
+    default 43
+    help
+        GPIO43 = XIAO D6/TX.
+
+config GSM_RX_GPIO
+    int "ESP32-S3 RX GPIO (from modem TXD)"
+    range 0 48
+    default 44
+    help
+        GPIO44 = XIAO D7/RX.
+
+config GSM_PWRKEY_GPIO
+    int "Modem PWRKEY GPIO, -1 = not wired (press the board key by hand)"
+    range -1 48
+    default -1
+
+config GSM_PWRKEY_ACTIVE_HIGH
+    bool "PWRKEY GPIO high = key pressed (through a transistor)"
+    depends on GSM_PWRKEY_GPIO >= 0
+    default y
+    help
+        Off = drive the PWRKEY pin low to press it (direct connection).
+
+config GSM_SOS_GPIO
+    int "SOS button GPIO (to GND, internal pull-up)"
+    range 0 48
+    default 2
+
+config GSM_BAUD
+    int "Modem UART baud"
+    default 115200
+
+config GSM_APN
+    string "APN"
+    default "jionet"
+
+config GSM_CAREGIVER_NUMBER
+    string "Caregiver number (+91..., SMS + call target)"
+    default ""
+    help
+        Empty = no SMS or call. Incoming calls are answered only from this number.
+
+config GSM_BACKEND_URL
+    string "Backend base URL (e.g. http://1.2.3.4:3000), empty = no HTTP"
+    default ""
+
+config GSM_DEVICE_TOKEN
+    string "Device token (Authorization: Bearer)"
+    default ""
+
+config GSM_SOS_SMS
+    bool "SOS: send SMS"
+    default y
+
+config GSM_SOS_POST
+    bool "SOS: POST event to backend"
+    default y
+
+config GSM_SOS_CALL
+    bool "SOS: call caregiver"
+    default y
+
+config GSM_HEARTBEAT_MIN
+    int "HEARTBEAT POST every N minutes, 0 = off"
+    range 0 1440
+    default 10
+
+config GSM_GNSS_POLL_S
+    int "GNSS poll interval (s)"
+    range 5 600
+    default 30
+
+endmenu
