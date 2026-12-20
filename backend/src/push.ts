@@ -64,13 +64,14 @@ export async function createFcmSender(serviceAccountFile: string): Promise<PushS
   };
 }
 
-const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', STRAP_OPEN: 'Watch removed', BATTERY_LOW: 'Low battery', MISSED_CALL: 'Missed call', ZONE_LEFT: 'Left safe zone', ZONE_UNSAFE: 'Entered unsafe zone' };
+const TITLES: Record<string, string> = { SOS: 'SOS', FALL: 'Possible fall', STRAP_OPEN: 'Watch removed', BATTERY_LOW: 'Low battery', MISSED_CALL: 'Missed call', CALL_RINGING: 'Incoming call', ZONE_LEFT: 'Left safe zone', ZONE_UNSAFE: 'Entered unsafe zone' };
 
 /** Alert row or a plain event (BATTERY_LOW); alert_id is set only for alerts. */
 export interface PushSource { id: number; device_id: string; event_id?: string; type: string; value?: number | null; zone?: string | null }
 
 export function pushMessageFor(src: PushSource | Alert, deviceName: string, isAlert = true): PushMessage {
-  const body = src.type === 'MISSED_CALL' ? `${deviceName} tried to call you`
+  const body = src.type === 'CALL_RINGING' ? `${deviceName} is calling you`
+    : src.type === 'MISSED_CALL' ? `${deviceName} tried to call you`
     : src.type === 'FALL' ? `${deviceName}: possible fall detected. Please check now.`
     : src.type === 'STRAP_OPEN' ? `${deviceName}: watch strap opened / watch removed. Please check.`
     : src.type === 'BATTERY_LOW' ? `${deviceName}: battery low${src.value != null ? ` (${src.value}%)` : ''}. Please charge the watch.`
@@ -110,7 +111,13 @@ export function startPushNotifier(o: { db: Db; bus: Bus; sender: PushSender; onD
     Promise.resolve().then(() => handle(src, isAlert)).catch((e) => console.error('[push]', e)).finally(() => o.onDone?.());
   };
   return o.bus.subscribe((m) => {
-    if (m.kind === 'alert') {
+    if (m.kind === 'call') {
+      // Wearer/watch started a call: ring the caregivers' phones even when the app is closed.
+      const c = m.data as { device_id: string; state: string; initiator: string };
+      if (c.state !== 'ringing' || c.initiator !== 'device') return;
+      const id = Date.now();
+      fire(`c${c.device_id}-${id}`, { id, device_id: c.device_id, type: 'CALL_RINGING' }, false);
+    } else if (m.kind === 'alert') {
       const a = m.data as Alert;
       if (!PUSH_TYPES.has(a.type) || a.state !== 'open' || seen.has(`a${a.id}`)) return;
       if (!a.created_at || Date.now() - new Date(a.created_at).getTime() > MAX_AGE_MS) return;
