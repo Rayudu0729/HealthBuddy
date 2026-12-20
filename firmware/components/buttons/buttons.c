@@ -10,11 +10,13 @@
 #include "binduos.h"
 #include "buttons.h"
 #include "feedback.h"
+#include "obstacle.h"
 
 static const char *TAG = "buttons";
 
 #define POLL_MS          10
 #define DEBOUNCE_SAMPLES 3
+#define SOS_CLICK_MAX_MS 750
 #define REPAIR_HOLD_MS   (CONFIG_BINDU_REPAIR_HOLD_S * 1000)
 
 typedef struct {
@@ -60,6 +62,9 @@ static void buttons_task(void *arg)
                 ESP_LOGI(TAG, "SOS pressed - hold %d ms", SOS_HOLD_MS);
                 sos_held_ms = 0;
                 sos_sent = false;
+            } else if (!sos_sent && sos_held_ms <= SOS_CLICK_MAX_MS) {
+                ESP_LOGI(TAG, "short SOS press - obstacle toggle requested");
+                obstacle_request_toggle();
             } else if (!sos_sent) {
                 ESP_LOGI(TAG, "SOS released early - ignored");
             }

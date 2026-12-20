@@ -8,6 +8,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stdatomic.h>
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -47,6 +48,12 @@ static const char *TAG = "obstacle";
 #endif
 
 static volatile bool s_active;
+static atomic_bool s_request_toggle;
+
+void obstacle_request_toggle(void)
+{
+    atomic_store(&s_request_toggle, true);
+}
 
 bool obstacle_is_active(void)
 {
@@ -135,8 +142,13 @@ static void obstacle_task(void *arg)
             lockout_ms -= dt;
         }
 
-        // --- suspension: ALERT / fall window / strap open ---
+        bool request_toggle = atomic_exchange(&s_request_toggle, false);
+
+        // --- suspension: ALERT / strap open ---
         if (suspended()) {
+            if (request_toggle) {
+                ESP_LOGI(TAG, "obstacle toggle request ignored (%s)", strap_is_open() ? "strap open" : "ALERT");
+            }
             if (s_active) {
                 ESP_LOGW(TAG, "suspended (%s) - warning OFF", strap_is_open() ? "strap open" : "ALERT");
                 VL53L1X_StopRanging(ST_DEVICE);
@@ -208,7 +220,7 @@ static void obstacle_task(void *arg)
             toggle = true;
         }
 
-        if (toggle) {
+        if (toggle || request_toggle) {
             armed = false;
             steady_ms = armed_ms = lowered_ms = 0;
             lockout_ms = LOCKOUT_MS;
@@ -287,6 +299,8 @@ esp_err_t obstacle_init(void)
 }
 
 #else
+
+void obstacle_request_toggle(void) {}
 
 bool obstacle_is_active(void)
 {

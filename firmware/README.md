@@ -117,7 +117,7 @@ Avoid: GPIO0 (BOOT), 45/46 (strapping), 19/20 (USB D-/D+), 21 (user LED), 26-37 
 
 ## Obstacle warning (VL53L1X, component `obstacle`)
 - VL53L1X at 0x29 on the shared I2C bus (100 kHz), ST ULD v3.5.5 vendored in `components/obstacle/vl53l1x` with its licence. Long-distance mode, 8x8 SPAD ROI, ~14 Hz. Absent sensor: logged, task ends.
-- **ON/OFF:** hold the forearm roughly horizontal (sensor forward) and steady 1.5 s, then bend the wrist briskly. ON = triple pulse; OFF = long buzz. The same gesture turns it off; it also turns off after the arm hangs lowered 5 s or after 60 s.
+- **ON/OFF:** tap SOS for up to 750 ms, or hold the forearm roughly horizontal (sensor forward) and steady for 1.5 s, then bend the wrist briskly. ON = triple pulse. OFF = long buzz. The warning also switches off after the arm hangs lowered for 5 s or after 60 s.
 - Haptics (DRV2605L): < 0.5 m continuous, 0.5-1 m fast, 1-2 m slow, > 2 m silent. Optional buzzer pulse: `BINDU_OBST_BUZZER` (default n).
 - Suspended (switched off silently) in ALERT mode / fall window and while the strap is open.
 - Tuning (menu *Bindu obstacle warning*): forearm and bend gyro axes (defaults X / Y: set to your strap orientation), horizontal tolerance, steady time, gyro limit, bend threshold, timeouts, distance bands. `BINDU_OBST_DEBUG_LOG=y` logs arming, ignored bends and toggles.
