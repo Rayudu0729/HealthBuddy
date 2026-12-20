@@ -6,6 +6,7 @@ Status: deferred. Current plan is a forearm demo from parts on hand ([current-st
 
 - Audio firmware: INMP441/MAX98357A I2S, hold-to-talk AI, double-tap call, optional wake word. One mic/amp/speaker serves AI and caregiver web-app calls.
 - 17 Dec: caregiver calls dropped about 80 ms after accept (socket closed 1006). Fix in `voice_call.c`, code only: audio send timeout 20 → 200 ms (a timed-out send aborts the websocket), Wi-Fi power save off during calls. Next: build, flash and check a sustained call.
+- 20 Dec: a call ended about a second after accept when an audio write timed out. The Wi-Fi build now drops a microphone frame if the socket times out before its header is sent. Partial writes still close the socket.
 - 17 Dec (later): caregiver voice quiet and choppy. Code only: call RX gain (300%), jitter prefill 6 / size 25, mic sent from a separate task. Next: build, flash, tune gain on the bench.
 - 19 Dec: call delay stayed high after a late burst, and background noise ducked the wearer's mic. Code only: watch and app remove the standing delay, ducking checked before the RX gain, ducked mic level 30%. Next: build, flash, try a real call.
 - 17 Dec: triple-tap = assistant (listens until silence, reuses the wake-word VAD); double-tap call now waits 0.5 s for a possible third tap. Code only. OpenRouter credits are empty (402).

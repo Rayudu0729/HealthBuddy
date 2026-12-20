@@ -22,6 +22,7 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "esp_websocket_client.h"
 #include "esp_wifi.h"
 #include "binduos.h"
@@ -32,8 +33,7 @@ static const char *TAG = "call_ws";
 #define JMAX            CONFIG_BINDU_CALL_JITTER_MAX_FRAMES
 #define BACKOFF_MIN_MS  1000
 #define BACKOFF_MAX_MS  30000
-// esp_websocket_client aborts the whole connection when a send times out with nothing written,
-// so a short Wi-Fi stall must delay a frame, not end the call. Untested value.
+// The call transport drops an audio frame if the socket never becomes writable.
 #define AUDIO_SEND_TIMEOUT_MS 200
 
 static esp_websocket_client_handle_t s_client;
@@ -68,15 +68,25 @@ static volatile uint32_t s_tx_dropped;
 static void sender_task(void *arg)
 {
     static int16_t frame[AUDIO_FRAME_SAMPLES];
+    int64_t last_timeout_log_us = -1000000;
     for (;;) {
         if (xQueueReceive(s_txq, frame, portMAX_DELAY) != pdTRUE) {
             continue;
         }
         xSemaphoreTake(s_send_lock, portMAX_DELAY);
-        if (s_client != NULL && s_connected &&
-            esp_websocket_client_send_bin(s_client, (const char *)frame, FRAME_BYTES,
-                                          pdMS_TO_TICKS(AUDIO_SEND_TIMEOUT_MS)) != FRAME_BYTES) {
-            s_tx_dropped++;
+        if (s_client != NULL && s_connected) {
+            int sent = esp_websocket_client_send_bin(s_client, (const char *)frame, FRAME_BYTES,
+                                                     pdMS_TO_TICKS(AUDIO_SEND_TIMEOUT_MS));
+            if (sent != FRAME_BYTES) {
+                s_tx_dropped++;
+            }
+            if (sent == 0 && s_connected) {
+                int64_t now = esp_timer_get_time();
+                if (now - last_timeout_log_us >= 1000000) {
+                    ESP_LOGW(TAG, "Audio write timed out before sending a frame; call kept open");
+                    last_timeout_log_us = now;
+                }
+            }
         }
         xSemaphoreGive(s_send_lock);
     }
