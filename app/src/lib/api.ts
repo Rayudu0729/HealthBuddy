@@ -1,3 +1,4 @@
+import type { PhoneFix } from './phoneLocation'
 import i18n from '../i18n'
 import { apiUrl, getToken, isNative, setToken } from './platform'
 import type {
@@ -137,7 +138,8 @@ export const api = {
     req<void>(`/devices/${encodeURIComponent(id)}/caregivers/${encodeURIComponent(String(caregiverId))}`, { method: 'DELETE' }),
   addWearer: (id: string, body: { name: string; email: string; password: string }) =>
     req<{ wearer: { id: number; name: string; email: string } }>(`/devices/${encodeURIComponent(id)}/wearer`, { method: 'POST', body: JSON.stringify(body) }),
-  sos: (id: string) => req<{ event: DeviceEvent; alert: Alert | null }>(`/devices/${encodeURIComponent(id)}/sos`, { method: 'POST' }),
+  sos: (id: string, fix: PhoneFix | null = null) =>
+    req<{ event: DeviceEvent; alert: Alert | null }>(`/devices/${encodeURIComponent(id)}/sos`, { method: 'POST', body: JSON.stringify(fix ?? {}) }),
   audit: (f: { action?: string; from?: string; to?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams()
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v))

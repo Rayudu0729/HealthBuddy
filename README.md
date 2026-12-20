@@ -2,7 +2,7 @@
 
 Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision users, and their caregivers. Built for HackWithAditya 2026 (HealthTech track).
 
-**Status (19 December 2026, Phase-2):** the forearm demo watch runs and sends SOS, fall, strap-open and heartbeat events to the live backend (https://bindu.rayududev.live), which sends caregiver SMS; backend 169 and app 96 tests pass. Proof for every Phase-2 check: [EVIDENCE.md](EVIDENCE.md). Not yet done: 6 h battery run, fall-model accuracy on the watch itself, GPS on the watch. The compact watch and custom PCB are a later phase. Details: [docs/current-status.md](docs/current-status.md) · [phase index](Phases/README.md) · [parts](docs/parts-list.md).
+**Status (20 December 2026, Phase-2):** the forearm demo watch runs and sends SOS, fall, strap-open and heartbeat events to the live backend (https://bindu.rayududev.live), which sends caregiver SMS; backend 169 and app 104 tests pass. Proof for every Phase-2 check: [EVIDENCE.md](EVIDENCE.md). Next: 6 h battery run, fall-model accuracy on the watch itself, GPS on the watch (an SOS from the app already carries the phone's location). The compact watch and custom PCB are a later phase. Details: [docs/current-status.md](docs/current-status.md) · [phase index](Phases/README.md) · [parts](docs/parts-list.md).
 
 ## Features
 
@@ -11,19 +11,20 @@ Bindu is a standalone 4G wrist-wearable for older adults, blind and low-vision u
 | SOS button (hold 3 s) → caregiver alert | Done | Yes (Wi-Fi; 18–19 Dec on the live backend) |
 | Fall detection with cancel countdown | Done; trained model since 18 Dec ([results](ml/fall/README.md)) | Countdown and old rule: yes (bench). Model: no |
 | Stand-up guard (warns on fast stand-up / poor vitals) | Done | No |
-| Alert uplink over Wi-Fi or A7670C LTE, with NVS-persisted queue | Done | Wi-Fi only; LTE modem not arrived |
+| Alert uplink over Wi-Fi or A7672S LTE, with NVS-persisted queue | Done | Wi-Fi: yes, live backend. LTE: modem works on a separate ESP32 board (19 Dec), not yet from the watch |
 | Strap-open notice (reed switch) | Done | Yes (48 removal alerts on the live backend) |
 | Heart rate / SpO₂ (MAX30102) | Code only (20 Dec switch back) | No |
 | Gesture-activated obstacle warning (VL53L1X + haptics) | Done | Sensor ranges but reads ~32 % short |
-| Battery level and low-battery alert | Done | No |
-| AI voice assistant via OpenRouter (hold button to talk), voice prompts in en/hi/te | Done | No (audio parts not arrived) |
-| Live caregiver call (double-tap to call, press to accept/hang up) | Done | No |
+| Battery level and low-battery alert | Done | Low-battery events received from the real watch (14 on the live backend); level not calibrated |
+| AI voice assistant via OpenRouter (hold button to talk), voice prompts in en/hi/te | Done | Speaker and mic: yes (bench, 13 Dec). Assistant on the watch: no |
+| Live caregiver call (double-tap to call, press to accept/hang up) | Done | A 25 s call held on 17 Dec; later audio fixes not retested |
 | Wake word (optional build) | Done | No |
 | Caregiver dashboard: live events, vitals, battery, call panel, language | Done | Live at https://bindu.rayududev.live |
 | SMS to caregiver via httpSMS gateway phone | Done | Yes (44/44 production SMS sent, p50 1–3 s) |
 | GPS location (NEO-6M or modem GNSS, optional) on SOS/FALL, maps link in SMS; caregiver "Locate now" and live tracking (15 s fixes, auto-stop after 10 min) on an embedded Google Map | Done | No (GPS not wired) |
+| Phone location on an SOS sent from the wearer's app | Done (20 Dec) | Checked in Chrome; not yet on a phone |
 | Safe / unsafe zones on the map: alert on leaving a safe or entering an unsafe zone | Done | No (simulated locations only) |
-| Missed-call alert (both directions, SMS if wearer unanswered) | Done | No |
+| Missed-call alert (both directions, SMS if wearer unanswered) | Done | 1 event from the real watch on the live backend |
 | Caregiver mobile app (Capacitor Android/iOS, notifications, FCM push) | Done | Signed release APK built; not yet installed on a phone |
 | Dashboard in 6 languages (en/hi/te/mr/ta/kn) | Done | Translations need native review |
 | MCP integrations: voice assistant uses caregiver-connected tools | Done | In-process test server only |
@@ -97,7 +98,8 @@ npm run latency       # with the Docker stack running: alert latency + 50 concur
 ```
 
 - End-to-end flow test: [backend/test/e2e-flow.test.ts](backend/test/e2e-flow.test.ts) (sign up, pair, SOS with GPS, live alert, SMS, status, history filter, acknowledge, removal).
-- Latency (18 Dec, local Docker, simulated SOS): alert on the caregiver stream p95 44 ms, SMS marked sent p95 about 3 s (outbox polls every 3 s); [result](data/samples/latency-2026-12-18-docker-local.json). Real Wi-Fi/LTE watch latency is not measured yet.
+- Flow test of the app's real pages: [app/src/App.flow.test.tsx](app/src/App.flow.test.tsx) (sign-in, live SOS, acknowledge, wearer SOS with location, language switch).
+- Latency (18 Dec, local Docker, simulated SOS): alert on the caregiver stream p95 44 ms, SMS marked sent p95 about 3 s (outbox polls every 3 s); [result](data/samples/latency-2026-12-18-docker-local.json). Real watch over Wi-Fi: about 4–7 s from watch to SMS ([EVIDENCE.md](EVIDENCE.md)); LTE is not measured yet.
 - Battery runtime (target 6 h) is not measured yet. Procedure: charge fully, boot the Wi-Fi demo build (heartbeat every 60 s), leave it running untouched, then filter the watch history by Heartbeat: runtime = last heartbeat minus first.
 
 ### Development without Docker for the API
@@ -135,7 +137,7 @@ Open items (keys, gateway phone, Firebase files, `MCP_SECRET_KEY`, Android SDK 3
 - 17 Dec — baseline freeze
 - 18–20 Dec — 48-hour on-site build
 
-Submission: [project-submission.html](docs/project-submission.html) · [PDF](output/pdf/Bindu-Project.pdf) · [full plan](docs/HackWithAditya-Plan.html)
+Submission proof: [EVIDENCE.md](EVIDENCE.md) · [current status](docs/current-status.md). Earlier documents: [November abstract](docs/project-submission.html) · [original plan](docs/HackWithAditya-Plan.html)
 
 ## Credits
 

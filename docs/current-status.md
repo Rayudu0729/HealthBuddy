@@ -1,6 +1,6 @@
 # Bindu — Current project status
 
-Updated 19 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
+Updated 20 December 2026. This is the single overview; phase files and other docs link here instead of repeating it.
 
 ## Direction
 
@@ -37,6 +37,7 @@ For the hackathon (about a week away) build a **forearm demo from the parts on h
 
 - **Zones:** Safe / unsafe zones (19 Dec, tests and simulated locations only, not deployed, no real GPS): caregiver taps the map to place a circle (5 m to 500 m, default 5 m for testing); leaving a safe or entering an unsafe zone raises an alert, SMS and push. The map itself is untested with a real Google key. GPS error is often larger than 5 to 10 m, so small zones will give false or late alerts. See [API.md](../backend/API.md).
 
+- **Phone GPS on app SOS (20 Dec, tests and Chrome only, not deployed):** the wearer's SOS button sends the phone's position if allowed (max 4 s wait), stored on the event and alert and linked in the SMS. Android and iOS location permissions added; APK not rebuilt. Tests now 169 backend / 104 app, app lines 76.8 %; Lighthouse 100 on 7 pages at 360 px ([result](../data/samples/lighthouse-a11y-360-2026-12-20.json)).
 - **Phase-2 R3 + NFR (18 Dec):** history filter by type/date, worn / last-event status, end-to-end flow test, latency script (local Docker: alert on caregiver stream p95 44 ms, queue to fake SMS sender ~3 s, no real SMS sent; [result](../data/samples/latency-2026-12-18-docker-local.json)), coverage (backend 95.5 % lines), one-command `docker compose up --build`. Not measured: 6 h battery runtime, latency from a real watch. Run steps: [README](../README.md#quick-start-one-command).
 
 - **Phase-2 R5 (18 Dec, deployed to pocket-k3s `push-12182151`):** app in en/hi/te (+mr/ta/kn) with language switch; Read aloud on alerts and watch status, new SOS/fall alerts read aloud by themselves (phone voice te-IN/hi-IN, else server TTS `POST /api/v1/speak`); 5-step onboarding with language choice, replay in Settings; Lighthouse accessibility 100 on login, watches, watch, alerts and settings at 360 px ([result](../data/samples/lighthouse-a11y-360-2026-12-18.json)). Server TTS on the cluster made 4.5 s of Telugu audio in ~3 s (not yet listened to on a phone); Telugu wording needs a native-speaker check.

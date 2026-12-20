@@ -22,6 +22,7 @@ import { SpeakButton, statusSpeech } from '../components/ReadAloud'
 import { btn, Card, CardTitle, ErrorNote, Pill, Reveal, SceneHeader, Stagger, type PillTone } from '../components/ui'
 import { useLive } from '../live'
 import { api } from '../lib/api'
+import { phoneFix } from '../lib/phoneLocation'
 import { computeStatus, fmtTime, timeAgo } from '../lib/time'
 import { useNow } from '../lib/useNow'
 import type { Alert, DeviceEvent, ToolCallDetail, VoiceAction } from '../types'
@@ -101,7 +102,7 @@ function SosCard({ deviceId, className = '' }: { deviceId: string; className?: s
     setBusy(true)
     setErr(null)
     try {
-      await api.sos(deviceId)
+      await api.sos(deviceId, await phoneFix())
       setSent(true)
     } catch (x) {
       setErr(apiErrorText(x, t, {}, t('sos.failed')))
@@ -113,6 +114,7 @@ function SosCard({ deviceId, className = '' }: { deviceId: string; className?: s
     <Card className={className}>
       <CardTitle icon={Siren}>{t('sos.title')}</CardTitle>
       <p className="mb-3 text-muted">{t('sos.help')}</p>
+      <p className="mb-3 text-sm text-muted">{t('sos.locationNote')}</p>
       <button className={btn('danger', 'min-h-14 w-full text-lg')} onClick={() => void send()} disabled={busy}>
         {busy ? <Spinner /> : <Siren className="size-6" aria-hidden />}
         {t('sos.button')}

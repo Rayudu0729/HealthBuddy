@@ -1,0 +1,36 @@
+{
+  "tool": "Lighthouse 12.8.2",
+  "category": "accessibility",
+  "viewport": "360x740 mobile, local stack (Node + PostgreSQL), signed in as demo caregiver unless noted",
+  "at": "2026-12-20T08:34:57.638Z",
+  "pages": {
+    "/ (signed out)": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/login": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/devices/bindu-001": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/alerts": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/settings": {
+      "score": 100,
+      "failed_audits": []
+    },
+    "/watches/add": {
+      "score": 100,
+      "failed_audits": []
+    }
+  }
+}

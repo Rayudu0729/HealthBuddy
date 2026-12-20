@@ -43,3 +43,6 @@ GoogleService-Info.plist
 *firebase-adminsdk*.json
 service-account.json
 backend/secrets/
+
+# Hackathon upload files (built from the repo)
+output/submission/

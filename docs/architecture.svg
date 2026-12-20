@@ -38,7 +38,7 @@
   <text class="t" x="52" y="376">Uplink queue (sync)</text>
   <text class="s" x="52" y="394">• NVS-persisted, retried until 2xx</text>
   <text class="s" x="52" y="410">• unique event_id → idempotent</text>
-  <text class="s" x="52" y="426">• Wi-Fi now, A7670C LTE option</text>
+  <text class="s" x="52" y="426">• Wi-Fi now, A7672S LTE option</text>
   <text class="s" x="52" y="442">• device token from pairing</text>
   <text class="s" x="52" y="458">• heartbeat + battery every 60 s</text>
 

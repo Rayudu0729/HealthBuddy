@@ -80,6 +80,21 @@ describe('roles', () => {
     expect((await owner.post(`/api/v1/alerts/${r.body.alert.id}/acknowledge`)).status).toBe(200);
   });
 
+  it('app SOS carries the phone GPS fix to the event, the alert and the SMS; bad coordinates get 400', async () => {
+    const { owner, wearer } = await ownerAndWearer();
+    const r = await wearer.post('/api/v1/devices/w1/sos').send({ lat: 17.385044, lon: 78.486671, fix_age_s: 3 });
+    expect(r.status).toBe(201);
+    expect(r.body.event).toMatchObject({ type: 'SOS', source: 'app', lat: 17.385044, lon: 78.486671, fix_age_s: 3 });
+    expect(r.body.alert).toMatchObject({ lat: 17.385044, lon: 78.486671 });
+    expect((await c.q('SELECT content FROM sms_outbox')).rows[0].content).toContain('?q=17.385044,78.486671 (GPS fix 3 s old)');
+    expect((await owner.get('/api/v1/devices/w1/events')).body.events[0]).toMatchObject({ type: 'SOS', lat: 17.385044 });
+
+    for (const bad of [{ lat: 17.3 }, { fix_age_s: 3 }, { lat: 91, lon: 0 }, { type: 'FALL' }]) {
+      expect((await wearer.post('/api/v1/devices/w1/sos').send(bad)).status).toBe(400);
+    }
+    expect((await c.q('SELECT COUNT(*) AS n FROM sms_outbox')).rows[0].n).toBe(1);
+  });
+
   it('wearer login: owner only, one per watch, listed in access, removed with the watch', async () => {
     const { owner, wearerId } = await ownerAndWearer();
     expect((await owner.post('/api/v1/devices/w1/wearer').send({ name: 'B', email: 'b@x.io', password: 'longpassword' })).status).toBe(409);

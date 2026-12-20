@@ -1,5 +1,7 @@
 # Pending work — 13 Dec 2026
 
+Working list from 13 December; some items are done since. Current state: [current-status.md](current-status.md).
+
 Combined from audits of the firmware, backend/deploy and app, plus the 13 Dec bench checks. **You** = needs hardware, accounts or config; **Code** = repo change. Nothing below has been shown working on hardware unless a bench log says so.
 
 ## 1. Hardware (forearm demo)

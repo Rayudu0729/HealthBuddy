@@ -5,4 +5,4 @@
 - [Build tracker](build-tracker.md) — milestones
 - [Parts status](parts-list.md), [orders](order-list-2026-12-04.md)
 - [Compact watch (later phase)](compact-watch-findings-2026-12-06.md)
-- [Submission PDF](../output/pdf/Bindu-Project.pdf), `project-submission.html`, `HackWithAditya-Plan.html`
+- November submission, before Phase 2: [PDF](../output/pdf/Bindu-Project.pdf), `project-submission.html`, `HackWithAditya-Plan.html`

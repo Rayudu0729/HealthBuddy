@@ -1,0 +1,35 @@
+{
+  "api": "http://localhost:3300/api/v1",
+  "at": "2026-12-20T08:32:49.988Z",
+  "runs": 10,
+  "post_events_ms": {
+    "n": 10,
+    "min": 8,
+    "p50": 10,
+    "p95": 19,
+    "max": 19
+  },
+  "alert_on_caregiver_stream_ms": {
+    "n": 10,
+    "min": 6,
+    "p50": 9,
+    "p95": 15,
+    "max": 15
+  },
+  "sms_sent_ms": null,
+  "sms_not_sent_within_15s": 10,
+  "load": {
+    "requests": 50,
+    "ok": 50,
+    "rate_limited": 0,
+    "total_ms": 199,
+    "per_s": 252,
+    "latency_ms": {
+      "n": 50,
+      "min": 48,
+      "p50": 182,
+      "p95": 196,
+      "max": 197
+    }
+  }
+}

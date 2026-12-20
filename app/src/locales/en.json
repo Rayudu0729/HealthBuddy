@@ -475,6 +475,7 @@
     "busy": "Accepting…"
   },
   "sos": {
+    "locationNote": "Your phone's location is added if you allow it.",
     "title": "Emergency SOS",
     "help": "Sends an SOS alert to all caregivers and emergency contacts, like holding the watch button.",
     "button": "Send SOS",

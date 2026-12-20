@@ -52,7 +52,7 @@ it('uses the phone voice when it has the language', async () => {
 
 it('falls back to the server voice when the phone has no voice for the language', async () => {
   vi.stubGlobal('speechSynthesis', { getVoices: () => [voice('en-US')], cancel: vi.fn(), speak: vi.fn() })
-  const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(['RIFF']), { headers: { 'Content-Type': 'audio/wav' } }))
+  const fetchMock = vi.fn().mockResolvedValue(new Response('RIFF', { headers: { 'Content-Type': 'audio/wav' } }))
   vi.stubGlobal('fetch', fetchMock)
   const play = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('Audio', class {

@@ -2,7 +2,7 @@
 
 Proof for each Phase-2 check, R1–R5 and NFR. Every row names a file, test or measurement in this repo or on the live
 server. Status is one of **Met**, **Partly met** or **Not met**. Where a check is not fully met, the row says so.
-Captured 19 Dec 2026.
+Captured 19 Dec 2026; tests, coverage, Lighthouse and local latency re-measured on 20 Dec.
 
 Live system: https://bindu.rayududev.live (backend on k3s, image `push-12190010`). Real watch on it: `bindu-9588fe`.
 
@@ -18,7 +18,7 @@ Live system: https://bindu.rayududev.live (backend on k3s, image `push-12190010`
 | R2.2 | Lightweight model running on the ESP32 | Partly met | 60-tree random forest in plain C on the watch; parity test vs trained model; not yet measured on the watch |
 | R2.3 | Held-out fall recall ≥ 90 %, false alarms ≤ 5 % | Met | Leave-one-person-out: 92.6 % recall, 3.1 % false alarms |
 | R2.4 | Obstacle: faster vibration when closer, ≥ 3 levels | Met in code | 3 pulse levels: 120 / 300 / 700 ms |
-| R3.1 | Events stored with time and location | Met | `events.device_ts`, `received_at`, `lat`/`lon`; tests with GPS |
+| R3.1 | Events stored with time and location | Met (phone GPS) | Wearer's app SOS carries the phone's GPS fix; `events.device_ts`, `received_at`, `lat`/`lon`; tests |
 | R3.2 | App shows battery, worn / not worn, last event | Met | Watch status card; tests |
 | R3.3 | SMS/push for SOS and fall within 15 s | Met | Production: 44/44 SMS sent; SOS p50 1.2 s, fall p50 3.3 s, max 7.6 s |
 | R3.4 | History filter by type and date | Met | `HistoryFilter.test.tsx`, e2e test |
@@ -28,10 +28,10 @@ Live system: https://bindu.rayududev.live (backend on k3s, image `push-12190010`
 | R4.4 | Audit log of critical actions, admin-only | Met | `audit_log` table, `/api/v1/admin/audit`; tests |
 | R5.1 | English, Telugu, Hindi with a language switch | Met | `app/src/locales/{en,te,hi}.json` (+mr/ta/kn); key-parity test |
 | R5.2 | Key alert read aloud in the chosen language | Met | Read aloud (phone te-IN/hi-IN voice, else server TTS) |
-| R5.3 | 360 px, no horizontal scroll, Lighthouse ≥ 90 | Met | Lighthouse accessibility 100 on 5 pages at 360 px |
+| R5.3 | 360 px, no horizontal scroll, Lighthouse ≥ 90 | Met | Lighthouse accessibility 100 on 7 pages at 360 px (20 Dec) |
 | R5.4 | Onboarding ≤ 5 steps, replayable | Met | 5-step onboarding; replay in Settings |
 | NFR.1 | Alert latency < 10 s; ≥ 6 h on battery | Partly met | Latency met (real watch about 4 s to SMS); battery not measured |
-| NFR.2 | Tests with one command, coverage ≥ 60 % | Met | `npm test`: 169 backend + 96 app tests pass; backend lines 95.7 % |
+| NFR.2 | Tests with one command, coverage ≥ 60 % | Met | `npm test`: 169 backend + 104 app tests pass; lines covered: backend 95.6 %, app 76.8 % |
 | NFR.3 | End-to-end test of the main flow | Met | `backend/test/e2e-flow.test.ts` |
 | NFR.4 | One-command setup + README | Met | `docker compose up --build`; README run steps, env vars, test commands |
 
@@ -93,7 +93,8 @@ Details: [ml/fall/README.md](ml/fall/README.md). Raw numbers: [results.json](ml/
 ## R3 — Backend and app
 
 - **Storage:** every event has the device time, the server time and optional `lat`/`lon`/`fix_age_s`. A GPS location adds a maps link to the SMS.
-  - Tests: `api.test.ts` ("stores an optional GPS location…") and `location.test.ts`.
+  - Phone GPS (20 Dec): an SOS from the wearer's app sends the phone's position if allowed. The app waits at most 4 s for it, so location never holds back an SOS ([phoneLocation.ts](app/src/lib/phoneLocation.ts)). Checked in Chrome with a set position; not yet on a phone.
+  - Tests: `api.test.ts` ("stores an optional GPS location…"), `roles.test.ts` ("app SOS carries the phone GPS fix…"), `phoneLocation.test.ts` and `location.test.ts`.
   - The real watch has no GPS wired yet, so its production events have no location.
 - **Live status:** battery, worn / not worn (from the strap) and last event, pushed over SSE. Tests: `DeviceExtras.test.tsx`, `live.test.ts`.
 - **SMS** (httpSMS gateway phone, test tier):
@@ -140,12 +141,13 @@ Tests: [roles.test.ts](backend/test/roles.test.ts) and `accounts.test.ts`.
 - **Read aloud:** alerts and watch status are spoken in the chosen language.
   - It uses the phone's te-IN / hi-IN voice when the phone has one; otherwise the server's TTS (`POST /api/v1/speak`).
   - New SOS and fall alerts are read aloud on their own. Test: `ReadAloud.test.tsx`.
-- **360 px:** Lighthouse 12.8.2 accessibility score is 100 on login, watches, watch, alerts and settings at 360×740 ([result](data/samples/lighthouse-a11y-360-2026-12-18.json)).
+- **360 px:** Lighthouse accessibility score is 100 on home, login, watches, watch, alerts, settings and add watch at 360×740, measured after the 19 Dec redesign ([result](data/samples/lighthouse-a11y-360-2026-12-20.json)).
 - **Onboarding:** 5 steps, starting with language choice. It can be replayed from Settings.
 
 ## NFR — Performance, tests, setup
 
-- **Latency (simulated, local Docker):**
+- **Latency (20 Dec, simulated, local Node + PostgreSQL, no SMS gateway):** alert on the caregiver stream p50 9 ms, p95 15 ms over 10 runs; 50 of 50 concurrent events accepted ([result](data/samples/latency-2026-12-20-local.json)).
+- **Latency (18 Dec, simulated, local Docker):**
   - Alert on the caregiver stream: p95 44 ms.
   - SMS marked sent: p95 about 3 s.
   - 50 concurrent events: all OK.
@@ -155,25 +157,26 @@ Tests: [roles.test.ts](backend/test/roles.test.ts) and `accounts.test.ts`.
   - Server to SMS sent: 1.2–3.3 s.
   - Total about 4–7 s, under the 10 s target.
 - **Battery:** the 6 h run is **not measured yet**. The procedure is in the README.
-- **Tests (19 Dec):**
-  - `npm test` runs everything: backend 169/169 pass (18 files), app 96/96 pass (21 files).
+- **Tests (20 Dec, clean clone, Node 22):**
+  - `npm test` runs everything: backend 169/169 pass (18 files), app 104/104 pass (25 files).
   - `npm run lint` is clean.
 - **Coverage** (`npm run coverage`):
 
   | Part | Lines | Statements |
   | --- | --- | --- |
-  | Backend | 95.7 % | 89.3 % |
-  | App | 59.3 % | 56.4 % |
+  | Backend | 95.6 % | 89.2 % |
+  | App | 76.8 % | 73.3 % |
 
+- **App flow test:** [App.flow.test.tsx](app/src/App.flow.test.tsx) runs the real pages: sign-in, live SOS, acknowledge, wearer SOS with location, language switch.
 - **End-to-end test:** [e2e-flow.test.ts](backend/test/e2e-flow.test.ts) covers sign-up, pairing, emergency contact, SOS with GPS, live alert, SMS with a map link, status, history filter, acknowledge and removal.
 - **Setup:** `docker compose up --build` starts Postgres and the API with the dashboard, seeded with demo logins. The [README](README.md) has run steps, env vars and test commands.
 - **Firmware build:** the Wi-Fi demo compiles with ESP-IDF v5.5 (19 Dec).
 - **Android release APK:** built and signed (3.5 MB, targetSdk 37); not yet installed on a phone.
 
-## Not done yet
+## Next steps
 
-- 6 h battery run on the watch.
-- Fall-model accuracy measured on the Bindu watch itself.
+- 6 h battery run on the watch (not measured yet).
+- Fall-model accuracy on the Bindu watch itself (not measured yet).
 - Skin-contact or IR wear sensor; a reed switch is used instead.
-- GPS wired on the watch.
+- GPS wired on the watch; until then location comes from the phone.
 - A native-speaker review of the Telugu text.

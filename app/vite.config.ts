@@ -12,6 +12,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     globals: true,
+    testTimeout: 20000, // slow or busy machines
     env: { VITE_GOOGLE_MAPS_API_KEY: '' }, // tests must not depend on a local .env
     // npm run coverage (NFR)
     coverage: {

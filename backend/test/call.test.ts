@@ -1,7 +1,7 @@
 import http from 'http';
 import type { AddressInfo } from 'net';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import type { BusMessage } from '../src/bus';
 import { attachCallServer } from '../src/call';
@@ -189,7 +189,8 @@ describe('call flow', () => {
     const d = await device();
     d.send({ type: 'call' });
     expect(await d.next()).toEqual({ type: 'hangup' }); // ring timeout
-    await tick(100);
+    const alerted = () => busLog.some((m) => m.kind === 'alert' && (m.data as { type: string }).type === 'MISSED_CALL');
+    await vi.waitFor(() => expect(alerted()).toBe(true), { timeout: 5000 });
     const ev = (await c.q("SELECT type, direction FROM events WHERE type = 'MISSED_CALL'")).rows;
     expect(ev).toEqual([{ type: 'MISSED_CALL', direction: 'outgoing' }]);
     const alerts = (await c.q('SELECT * FROM alerts')).rows;
@@ -198,7 +199,6 @@ describe('call flow', () => {
     const sms = (await c.q('SELECT * FROM sms_outbox')).rows;
     expect(sms).toHaveLength(1);
     expect(sms[0].content).toMatch(/^Bindu \(Watch dev-a\) tried to call you\. Last known location: https:\/\/maps\.google\.com\/\?q=17\.385000,78\.486700 /);
-    expect(busLog.some((m) => m.kind === 'alert' && (m.data as { type: string }).type === 'MISSED_CALL')).toBe(true);
   });
 
   it('caregiver rejecting the wearer call is a missed outgoing call; wearer cancelling is not', async () => {

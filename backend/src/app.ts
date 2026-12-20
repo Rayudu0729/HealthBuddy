@@ -80,6 +80,14 @@ const eventBody = z.object({
     ctx.addIssue({ code: 'custom', path: ['hr'], message: 'VITALS requires integer hr (20..250) and spo2 (50..100)' });
   }
 });
+/** Wearer SOS from the app: optional phone GPS fix (lat and lon together). */
+const appSosBody = z.object({
+  lat: z.number().finite().min(-90).max(90).optional(),
+  lon: z.number().finite().min(-180).max(180).optional(),
+  fix_age_s: z.number().int().min(0).max(86400).optional(),
+}).strict().refine((b) => (b.lat === undefined) === (b.lon === undefined) && (b.fix_age_s === undefined || b.lat !== undefined), {
+  path: ['lat'], message: 'lat and lon must be sent together (fix_age_s only with them)',
+});
 const patchDeviceBody = z.object({
   language: z.enum(repo.LANGUAGES).optional(),
   name: z.string().trim().min(1).max(60).optional(),
@@ -663,7 +671,9 @@ export function createApp(deps: AppDeps) {
   // ---- wearer: SOS from the app (same path as a watch SOS: alert, SMS, push) ----
   api.post('/devices/:deviceId/sos', caregiverAuth, requireRole('wearer'), limiter.limit('app-sos', (_req, res) => String(cg(res).id), 5, 60_000), async (req, res) => {
     const device = await ownedDevice(req, res);
-    const r = await ingest(device.id, { event_id: crypto.randomUUID(), type: 'SOS', ts: now().toISOString() }, 'app');
+    const p = appSosBody.safeParse(req.body ?? {});
+    if (!p.success) throw invalid(p.error);
+    const r = await ingest(device.id, { event_id: crypto.randomUUID(), type: 'SOS', ts: now().toISOString(), ...p.data }, 'app');
     await audit(req, res, 'sos.app', { deviceId: device.id });
     res.status(r.status).json(r.body);
   });
