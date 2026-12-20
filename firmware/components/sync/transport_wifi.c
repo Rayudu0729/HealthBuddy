@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "esp_event.h"
@@ -24,6 +25,16 @@ static const char *TAG = "uplink_wifi";
 
 static EventGroupHandle_t s_events;
 static bool s_started;
+static bool s_sntp_ready;
+
+static void on_time_sync(struct timeval *tv)
+{
+    struct tm local;
+    char stamp[32];
+    localtime_r(&tv->tv_sec, &local);
+    strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S %Z", &local);
+    ESP_LOGI(TAG, "Clock synced via SNTP: %s", stamp);
+}
 
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -41,6 +52,12 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *ev = data;
         ESP_LOGI(TAG, "Wi-Fi up, IP " IPSTR, IP2STR(&ev->ip_info.ip));
+        if (s_sntp_ready && !(xEventGroupGetBits(s_events) & GOT_IP_BIT)) {
+            esp_err_t err = esp_netif_sntp_start();
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "SNTP start failed (%s)", esp_err_to_name(err));
+            }
+        }
         xEventGroupSetBits(s_events, GOT_IP_BIT);
     }
 }
@@ -98,9 +115,15 @@ esp_err_t uplink_transport_init(void)
         return err;
     }
 
-    // Real wall-clock time for event ts; syncs once Wi-Fi is up.
+    // The hotspot can become available long after boot. Start or restart SNTP on IP acquisition.
     esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_BINDU_NTP_SERVER);
-    esp_netif_sntp_init(&sntp);
+    sntp.start = false;
+    sntp.sync_cb = on_time_sync;
+    err = esp_netif_sntp_init(&sntp);
+    s_sntp_ready = err == ESP_OK;
+    if (!s_sntp_ready) {
+        ESP_LOGW(TAG, "SNTP init failed (%s)", esp_err_to_name(err));
+    }
 
     s_started = true;
     if (have_creds) {

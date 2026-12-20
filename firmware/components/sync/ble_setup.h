@@ -6,6 +6,9 @@
 #include <stdbool.h>
 #include "esp_err.h"
 
+// Copies the eight-character setup code only while BLE provisioning is active.
+bool ble_setup_get_code(char code[9]);
+
 // Loads (or creates) the setup code and logs it with the BLE name. Needs NVS. Every boot.
 void ble_setup_log_code(void);
 

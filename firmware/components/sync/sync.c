@@ -902,6 +902,16 @@ static void sync_task(void *arg)
     }
 }
 
+bool sync_get_setup_code(char code[9])
+{
+#if CONFIG_BINDU_BLE_SETUP && !defined(CONFIG_BINDU_UPLINK_LTE)
+    return ble_setup_get_code(code);
+#else
+    (void)code;
+    return false;
+#endif
+}
+
 bool sync_link_up(void)
 {
     return uplink_transport_is_up();

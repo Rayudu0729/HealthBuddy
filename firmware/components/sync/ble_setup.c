@@ -212,6 +212,17 @@ static void setup_task(void *arg)
     }
 }
 
+bool ble_setup_get_code(char code[9])
+{
+    taskENTER_CRITICAL(&s_mux);
+    bool active = s_state == BS_ACTIVE;
+    if (active) {
+        memcpy(code, s_pop, sizeof(s_pop));
+    }
+    taskEXIT_CRITICAL(&s_mux);
+    return active;
+}
+
 bool ble_setup_owns_wifi(void)
 {
     taskENTER_CRITICAL(&s_mux);

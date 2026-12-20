@@ -12,6 +12,7 @@ Status: implemented with tests; deployed to pocket-k3s (https://bindu.rayududev.
 - 12 Dec (in progress): caregiver sign-up, password reset, watch pairing by code, per-watch emergency contacts, sharing by invite. Firmware pairing was confirmed in the 13 Dec bench test.
 - 13 Dec: BLE setup — Wi-Fi provisioning + pairing hand-off over BLE in firmware and app; code pairing kept as fallback.
 - 13 Dec bench: the XIAO advertised after reboot with saved Wi-Fi credentials and accepted Wi-Fi credentials from the Android app. Authentication timed out and the app could retry. On a phone hotspot the watch acquired an IP, obtained a pairing code over HTTPS, and confirmed pairing through pair/status. BLE provisioning stopped after pairing.
+- The OLED home screen shows the eight-character setup code during offline Bluetooth provisioning and the active six-digit backend code for manual pairing.
 - 13 Dec: FCM push for SOS / FALL / STRAP_OPEN / MISSED_CALL alerts and BATTERY_LOW events to the watch owner and every caregiver (best-effort; SMS stays primary), invalid tokens removed, Android channel `bindu_alerts`. App id is now `com.rayudu.bindu`. Deployed with FCM enabled; debug APK built.
 - Tests: backend 119/119 (pg-mem), app 61/61. `npm run simulate` sends labelled simulated events.
 

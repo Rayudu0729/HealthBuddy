@@ -242,6 +242,12 @@ pairing_state_t pairing_state(char code[7], int *expires_in_s)
     return st;
 }
 
+bool sync_get_pairing_code(char code[7])
+{
+    int expires_in_s;
+    return pairing_state(code, &expires_in_s) == PAIRING_CODE;
+}
+
 // ---------------------------------------------------------------- requests
 
 void pairing_url(char *out, size_t len, const char *path)

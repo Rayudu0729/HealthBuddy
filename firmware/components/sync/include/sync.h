@@ -51,6 +51,10 @@ bool sync_alert_pending(void);
 bool sync_get_token(char *out, size_t len);
 // True when a device token is available (menuconfig or paired).
 bool sync_is_paired(void);
+// Copies the current unexpired 6-digit pairing code. Callers use it only on success.
+bool sync_get_pairing_code(char code[7]);
+// Copies the eight-character Bluetooth setup code during provisioning.
+bool sync_get_setup_code(char code[9]);
 // While unpaired with a live code: copies the 6-digit code, the pairing secret and the
 // hardware id (12 lowercase hex) and returns true. Buffers: code[7], secret[48], hwid[13].
 bool sync_get_pairing(char code[7], char secret[48], char hwid[13]);

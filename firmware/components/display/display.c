@@ -133,6 +133,28 @@ static void title_bar(const char *title)
     gfx_text_center(2, title, 1, C_OFF);
 }
 
+static uint32_t draw_home(void)
+{
+    if (sync_is_paired()) {
+        return draw_clock();
+    }
+
+    char code[9];
+    if (sync_get_pairing_code(code)) {
+        title_bar("Pairing code");
+        gfx_text_center(21, code, 3, C_ON);
+        gfx_text_center(53, "Enter in Bindu app", 1, C_ON);
+    } else if (!sync_link_up() && sync_get_setup_code(code)) {
+        title_bar("Setup code");
+        gfx_text_center(23, code, 2, C_ON);
+        gfx_text_center(53, "Bindu app: Add watch", 1, C_ON);
+    } else {
+        draw_clock();
+    }
+    // Check for a new, expired or claimed code even between clock minute boundaries.
+    return 1000;
+}
+
 static uint32_t draw_alert(display_alert_t kind, int value)
 {
     char buf[16];
@@ -284,7 +306,7 @@ static void display_task(void *arg)
         case SCR_VITALS: wait_ms = draw_vitals(); break;
         case SCR_CALL:   wait_ms = draw_call(st.call, st.call_start_us); break;
         case SCR_CLOCK:
-        default:         wait_ms = draw_clock(); break;
+        default:         wait_ms = draw_home(); break;
         }
         esp_err_t err = oled_flush(gfx_fb(), false);
         if (err != ESP_OK) {
