@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="t d" font-family="Arial,Helvetica,sans-serif">
+<title id="t">Bindu ESP-NOW modem gateway wiring: A7672S + ESP32 + XIAO ESP32-S3 Plus</title>
+<desc id="d">An external 5 V 2 A supply feeds the A7672S VCC. A7672S TXD goes to ESP32 GPIO16 (RX2), A7672S RXD goes to ESP32 GPIO17 (TX2), and the grounds of the supply, modem and ESP32 are joined. The ESP32 talks wirelessly over ESP-NOW to the XIAO ESP32-S3 Plus. Both boards are powered and programmed over USB. LTE and GNSS antennas and a SIM are on the modem.</desc>
+<rect width="1200" height="820" fill="#eef3f8"/>
+<text x="30" y="44" font-size="26" font-weight="bold" fill="#16263a">Bindu ESP-NOW gateway — A7672S + ESP32 + XIAO ESP32-S3 Plus</text>
+<text x="30" y="70" font-size="13.5" fill="#4a5a6e">ESP32 ↔ A7672S wiring is the one tested on 19 Dec. The ESP-NOW link and the gateway sketches are not yet run on hardware.</text>
+
+<!-- legend -->
+<g font-size="12.5" font-weight="bold" fill="#16263a">
+  <path d="M30 98 H56" stroke="#e8590c" stroke-width="5" stroke-linecap="round"/><text x="62" y="102.5">5 V supply</text>
+  <path d="M150 98 H176" stroke="#2b2f36" stroke-width="5" stroke-linecap="round"/><text x="182" y="102.5">GND</text>
+  <path d="M230 98 H256" stroke="#2b8a3e" stroke-width="5" stroke-linecap="round"/><text x="262" y="102.5">ESP32 TX2 → modem RXD</text>
+  <path d="M440 98 H466" stroke="#0c8599" stroke-width="5" stroke-linecap="round"/><text x="472" y="102.5">modem TXD → ESP32 RX2</text>
+  <path d="M660 98 H686" stroke="#7b2cbf" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 8"/><text x="692" y="102.5">ESP-NOW (wireless)</text>
+</g>
+
+<!-- external supply -->
+<rect x="350" y="125" width="150" height="56" rx="8" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="425" y="148" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">5 V supply, 2 A</text>
+<text x="425" y="166" font-size="11" fill="#4a5a6e" text-anchor="middle">+ left    − right</text>
+<circle cx="380" cy="181" r="6" fill="#e8590c" stroke="#16263a" stroke-width="1.5"/>
+<circle cx="470" cy="181" r="6" fill="#2b2f36" stroke="#16263a" stroke-width="1.5"/>
+
+<!-- A7672S -->
+<rect x="40" y="160" width="260" height="400" rx="14" fill="#2f4f3a" stroke="#16263a" stroke-width="2"/>
+<text x="170" y="250" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">A7672S</text>
+<text x="170" y="270" font-size="12" fill="#cfe3d5" text-anchor="middle">LTE + 2G + GNSS board</text>
+<g font-size="13" font-weight="bold" fill="#ffffff" text-anchor="end">
+  <text x="288" y="235">VCC</text><text x="288" y="285">GND</text><text x="288" y="345">RXD</text><text x="288" y="395">TXD</text>
+</g>
+<g fill="#f1c40f" stroke="#16263a" stroke-width="1.5">
+  <circle cx="300" cy="230" r="6"/><circle cx="300" cy="280" r="6"/><circle cx="300" cy="340" r="6"/><circle cx="300" cy="390" r="6"/>
+</g>
+<rect x="70" y="430" width="150" height="70" rx="6" fill="#ffffff" stroke="#16263a" stroke-width="1.5"/>
+<text x="145" y="460" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">SIM (Jio)</text>
+<text x="145" y="480" font-size="11" fill="#4a5a6e" text-anchor="middle">APN jionet</text>
+<path d="M72 214 L90 186 L108 214 Z" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="90" y="232" font-size="11" fill="#ffffff" text-anchor="middle">LTE ant.</text>
+<rect x="184" y="190" width="32" height="24" rx="4" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="200" y="232" font-size="11" fill="#ffffff" text-anchor="middle">GNSS ant.</text>
+
+<!-- ESP32 -->
+<rect x="540" y="160" width="250" height="400" rx="14" fill="#1f3b57" stroke="#16263a" stroke-width="2"/>
+<text x="665" y="250" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">ESP32 Dev Module</text>
+<text x="665" y="270" font-size="12" fill="#c9d6e3" text-anchor="middle">gateway sketch</text>
+<g font-size="13" font-weight="bold" fill="#ffffff">
+  <text x="556" y="285">GND</text><text x="556" y="345">GPIO17 (TX2)</text><text x="556" y="395">GPIO16 (RX2)</text>
+</g>
+<g fill="#f1c40f" stroke="#16263a" stroke-width="1.5">
+  <circle cx="540" cy="280" r="6"/><circle cx="540" cy="340" r="6"/><circle cx="540" cy="390" r="6"/>
+</g>
+<text x="665" y="470" font-size="11" fill="#c9d6e3" text-anchor="middle">Powered and flashed over USB (COM10)</text>
+
+<!-- XIAO -->
+<rect x="940" y="160" width="240" height="400" rx="14" fill="#5a2d82" stroke="#16263a" stroke-width="2"/>
+<text x="1060" y="250" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">XIAO ESP32-S3 Plus</text>
+<text x="1060" y="270" font-size="12" fill="#e2d3f0" text-anchor="middle">client sketch</text>
+<text x="1060" y="470" font-size="11" fill="#e2d3f0" text-anchor="middle">Powered and flashed over USB</text>
+<text x="1060" y="490" font-size="11" fill="#e2d3f0" text-anchor="middle">Fit its external antenna</text>
+
+<!-- USB blocks -->
+<rect x="610" y="600" width="110" height="36" rx="6" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="665" y="623" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">USB</text>
+<path d="M665 600 V560" stroke="#9aa5b1" stroke-width="8" stroke-linecap="round"/>
+<rect x="1005" y="600" width="110" height="36" rx="6" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<text x="1060" y="623" font-size="13" font-weight="bold" fill="#16263a" text-anchor="middle">USB-C</text>
+<path d="M1060 600 V560" stroke="#9aa5b1" stroke-width="8" stroke-linecap="round"/>
+
+<!-- wires -->
+<g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M306 230 H380 V181" stroke="#e8590c"/>
+  <path d="M470 181 V280" stroke="#2b2f36"/>
+  <path d="M306 280 H534" stroke="#2b2f36"/>
+  <path d="M306 340 H534" stroke="#2b8a3e"/>
+  <path d="M306 390 H534" stroke="#0c8599"/>
+</g>
+<circle cx="470" cy="280" r="7" fill="#2b2f36"/>
+<g font-size="12" font-weight="bold" fill="#16263a" text-anchor="middle">
+  <text x="340" y="222">5 V → VCC</text>
+  <text x="420" y="332">modem RXD ← ESP32 TX2</text>
+  <text x="420" y="382">modem TXD → ESP32 RX2</text>
+</g>
+<text x="400" y="304" font-size="12" font-weight="bold" fill="#16263a" text-anchor="middle">common GND</text>
+
+<!-- ESP-NOW link -->
+<g fill="none" stroke="#7b2cbf" stroke-width="4" stroke-linecap="round">
+  <path d="M800 330 H930" stroke-dasharray="3 9"/>
+  <path d="M812 306 Q830 330 812 354"/><path d="M830 296 Q856 330 830 364"/>
+  <path d="M928 306 Q910 330 928 354"/><path d="M910 296 Q884 330 910 364"/>
+</g>
+<text x="865" y="400" font-size="13" font-weight="bold" fill="#7b2cbf" text-anchor="middle">ESP-NOW, ch 1</text>
+<text x="865" y="418" font-size="11" fill="#4a5a6e" text-anchor="middle">GNSS → client</text>
+<text x="865" y="434" font-size="11" fill="#4a5a6e" text-anchor="middle">commands ← client</text>
+
+<!-- notes -->
+<rect x="30" y="670" width="1140" height="130" rx="10" fill="#ffffff" stroke="#c5d0db" stroke-width="1.5"/>
+<g font-size="13" fill="#16263a">
+  <text x="50" y="698" font-weight="bold">Notes</text>
+  <text x="50" y="720">• Cross the UART (TX → RXD, TXD → RX) and join the grounds of the supply, modem and ESP32. Modem VCC needs about 2 A: use a proper 5 V supply.</text>
+  <text x="50" y="742">• The XIAO needs no wires to the modem; it only needs power and the same ESP-NOW channel. The GNSS antenna goes on the GNSS connector, outdoors.</text>
+  <text x="50" y="764">• Set CLIENT_MAC in the gateway and GATEWAY_MAC in the client before real use: unlocked, any nearby ESP-NOW device can send SMS and call commands.</text>
+  <text x="50" y="786">• Check the modem board's UART is 3.3 V logic; if its TXD is 5 V, level-shift it before the ESP32 RX2 pin.</text>
+</g>
+</svg>
